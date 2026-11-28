@@ -164,6 +164,10 @@ function trayDetailHarness(sensorRequest, deviceRequest, detail = {}) {
   });
   const loaded = new Module('tray-detail-test');
   loaded.require = (name) => {
+    if (name.endsWith('/RealtimeProvider')) return { useRealtimeRefresh: () => {} };
+    if (name.endsWith('/environmentHistoryApi')) return { useGetTrayEnvironmentQuery: () => ({ currentData: [] }) };
+    if (name.endsWith('/auth')) return { useAuth: () => ({ user: { id: '1' } }) };
+    if (name.endsWith('/sessionWorkflow')) return { statusLabel: value => value };
     if (name === 'react') return react;
     if (name === 'react-native') return {
       ActivityIndicator: placeholder, Pressable: placeholder, ScrollView: placeholder,

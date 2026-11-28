@@ -41,11 +41,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   const insets = useSafeAreaInsets();
   const isAuthRoute = segments[0] === '(auth)';
   const isHomeRoute = pathname === '/';
-  const shouldShowBack =
-    showBack && (Boolean(onBack) || router.canGoBack() || isAuthRoute || !showHome);
-  const shouldShowHome =
-    !shouldShowBack && !leftAction && showHome && !isAuthRoute && !isHomeRoute;
-  const hasLeadingAction = shouldShowBack || shouldShowHome || Boolean(leftAction);
+  const shouldShowBack = showBack || (!leftAction && showHome && !isAuthRoute && !isHomeRoute);
+  const hasLeadingAction = shouldShowBack || Boolean(leftAction);
 
   const handleBack = () => {
     if (onBack) {
@@ -73,20 +70,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             !hasLeadingAction && styles.leftContainerEmpty,
           ]}
         >
-          {shouldShowHome ? (
-            <AppIconButton
-              icon={
-                <Ionicons
-                  name="home-outline"
-                  size={21}
-                  color={theme.colors.text.primary}
-                />
-              }
-              onPress={() => router.replace('/' as Href)}
-              accessibilityLabel="Về trang chủ"
-              size="sm"
-            />
-          ) : null}
           {shouldShowBack ? (
             <AppIconButton
               icon={

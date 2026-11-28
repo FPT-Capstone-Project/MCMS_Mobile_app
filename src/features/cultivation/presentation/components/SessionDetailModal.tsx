@@ -1,3 +1,4 @@
+import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { trayQr, type GrowthOverview } from '../../data/trayQr';
 import { GROWTH_STAGE_LABELS } from '../../../../core/constants/growthStages';
 import { AppModal as Modal } from '../../../../shared/components/feedback/AppDialog';
@@ -163,6 +164,10 @@ const SessionDetailModalContent: React.FC<{
       setLoading(false);
     }
   }, [session]);
+
+  useRealtimeRefresh('cultivation:session.updated', fetchFullDetail, {
+    roomType: 'session', ids: [session.session_id],
+  });
 
   useEffect(() => {
     let isMounted = true;

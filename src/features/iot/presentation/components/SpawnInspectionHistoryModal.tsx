@@ -1,3 +1,4 @@
+import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { AppModal as Modal } from '../../../../shared/components/feedback/AppDialog';
 import { RequestExpertModal } from '../../../expert/presentation/RequestExpertModal';
 import type { ExpertRequestContext } from '../../../expert/domain/entities/expert-consultation';
@@ -86,6 +87,11 @@ const SpawnInspectionHistoryModalContent: React.FC<{
       setLoading(false);
     }
   }, [session.session_id]);
+
+  useRealtimeRefresh('cultivation:session.updated', loadHistory, {
+    roomType: 'session', ids: [session.session_id],
+    accepts: event => !!event.changeType?.startsWith('SPAWN_'),
+  });
 
   useEffect(() => {
     let isMounted = true;

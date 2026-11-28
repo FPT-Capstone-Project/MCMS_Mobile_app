@@ -1,3 +1,4 @@
+import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { AppModal as Modal } from '../../../../shared/components/feedback/AppDialog';
 import { GROWTH_STAGE_LABELS } from '../../../../core/constants/growthStages';
 import { cultivationNote } from '../../domain/cultivationNotes';
@@ -156,6 +157,11 @@ const DailyTrayInspectionHistoryModalContent: React.FC<{
       setLoading(false);
     }
   }, [session.session_id, selectedTrayId]);
+
+  useRealtimeRefresh('cultivation:session.updated', loadHistory, {
+    roomType: 'session', ids: [session.session_id],
+    accepts: event => !!event.changeType?.startsWith('TRAY_INSPECTION'),
+  });
 
   useEffect(() => {
     let isMounted = true;

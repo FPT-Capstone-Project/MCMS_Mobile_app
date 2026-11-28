@@ -1,3 +1,4 @@
+import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { AppAlert as Alert, AppModal as Modal } from '../../src/shared/components/feedback/AppDialog';
 import { TrayMushroomImage } from '../../src/features/iot/presentation/components/TrayMushroomImage';
 import { Ionicons } from '@expo/vector-icons';
@@ -157,6 +158,10 @@ export default function TrayScreen() {
       setLoadState('error');
     }
   }, [canControlIot]);
+  useRealtimeRefresh('cultivation:session.updated', loadRacks, {
+    roomType: 'session',
+    ids: racks.flatMap(rack => rack.trays.filter(tray => canControlIot || tray.usage === 'MY_CULTIVATION').map(tray => tray.sessionId)),
+  });
   useFocusEffect(
     useCallback(() => {
       void loadRacks();

@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Provider as ReduxProvider } from 'react-redux';
 import { store } from '../store';
+import { RealtimeProvider } from './RealtimeProvider';
 import { AppAlertHost } from '../../shared/components/feedback/AppDialog';
 
 export interface AppProviderProps {
@@ -21,7 +22,7 @@ export function AppProvider({ children }: AppProviderProps) {
       <ReduxProvider store={store}>
         <SafeAreaProvider>
           <StatusBar style="dark" />
-          {children}
+          <RealtimeProvider>{children}</RealtimeProvider>
           <AppAlertHost />
         </SafeAreaProvider>
       </ReduxProvider>

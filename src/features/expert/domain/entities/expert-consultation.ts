@@ -26,6 +26,7 @@ export interface ConsultationTreatment {
   action_description: string;
   result_description?: string | null;
   performed_at: string;
+  performed_by?: number | string;
   performed_by_name: string;
   media?: ExpertIssueMedia[];
   reviews?: TreatmentReview[];
@@ -35,6 +36,7 @@ export interface TreatmentReview {
   review_id: number | string;
   review_result: 'APPROVED' | 'NEEDS_MORE_ACTION' | 'NEEDS_MORE_INFORMATION' | 'RESOLVED';
   review_comment?: string | null;
+  reviewed_by?: number | string;
   reviewed_by_name?: string | null;
   created_at: string;
 }
@@ -58,6 +60,7 @@ export interface ExpertConsultation {
   responded_at?: string | null;
   messages?: ConsultationMessage[];
   treatments?: ConsultationTreatment[];
+  completion_review?: TreatmentReview;
 }
 
 export interface ExpertIssueMedia {

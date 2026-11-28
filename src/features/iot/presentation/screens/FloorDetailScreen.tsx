@@ -1,3 +1,4 @@
+import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { AppAlert as Alert, AppModal as Modal } from '../../../../shared/components/feedback/AppDialog';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -163,6 +164,14 @@ export const FloorDetailScreen: React.FC<FloorDetailScreenProps> = ({
       }
     }
   }, [floorId]);
+
+  useRealtimeRefresh('cultivation:session.updated', loadFloorData, {
+    roomType: 'session', ids: cultivationTrays.map(tray => tray.session_id),
+  });
+  useRealtimeRefresh('iot:sensor.updated', async () => {
+    const environment = await iotRepository.getFloorEnvironment(floorId);
+    if (currentFloorIdRef.current === floorId) setEnvData(environment);
+  }, { roomType: 'room', ids: [floor.room_id] });
 
   // Initial Load
   useEffect(() => {

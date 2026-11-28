@@ -1,3 +1,4 @@
+import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { AppAlert as Alert } from '../../../../shared/components/feedback/AppDialog';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -92,6 +93,11 @@ export const ManualSsrControlScreen: React.FC = () => {
       setRefreshing(false);
     }
   }, []);
+
+  const roomId = masters.find(master => master.masterId === selectedMasterId)?.cultivationRoomId;
+  const room = { roomType: 'room' as const, ids: [roomId], accepts: (event: { masterId?: string }) => event.masterId === selectedMasterId };
+  useRealtimeRefresh('iot:ssr.state.updated', () => loadSsrChannels(selectedMasterId), room);
+  useRealtimeRefresh('iot:master.status.updated', loadMasters, room);
 
   useFocusEffect(
     useCallback(() => {
