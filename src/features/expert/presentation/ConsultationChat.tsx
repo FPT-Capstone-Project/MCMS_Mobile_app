@@ -1,3 +1,4 @@
+import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import React, { useRef, useState } from 'react';
 import { AppState, Image, Pressable, View } from 'react-native';
 import type { ImagePickerAsset } from 'expo-image-picker';
@@ -17,7 +18,12 @@ export function ConsultationChat({ id, expert = false, onUpdate }: { id: number 
     const subscription = AppState.addEventListener('change', (state) => setActive(state === 'active'));
     return () => subscription.remove();
   }, []);
-  const { data, error: loadError, isFetching, refetch } = useConsultationChatQuery(id, { pollingInterval: active ? 5000 : 0, refetchOnMountOrArgChange: true });
+  const { data, error: loadError, isFetching, refetch } = useConsultationChatQuery(id, { pollingInterval: active ? 30000 : 0, refetchOnMountOrArgChange: true });
+  const awaitingAssignment = expert && !data?.expert_id;
+  useRealtimeRefresh('consultation:updated', refetch, {
+    roomType: 'consultation', ids: [Number(id)], enabled: !awaitingAssignment,
+  });
+  useRealtimeRefresh('consultation:queue.updated', refetch, { enabled: awaitingAssignment });
   React.useEffect(() => {
     if (data && !isFetching && !loadError) onUpdate?.(data);
   }, [data, isFetching, loadError, onUpdate]);
@@ -43,13 +49,13 @@ export function ConsultationChat({ id, expert = false, onUpdate }: { id: number 
   return <AppCard style={{ gap: 12 }}>
     <AppText variant="title" weight="bold">Trao đổi trong yêu cầu</AppText>
     <AppText variant="caption">{closed ? 'Yêu cầu đã hoàn tất. Lịch sử được giữ lại.' : 'Hai bên có thể trao đổi nhiều lần. Gửi tin nhắn không đóng yêu cầu.'}</AppText>
-    <AppButton title="Tải lại hội thoại" size="sm" variant="ghost" onPress={() => void refetch()} />
+    {!!loadError && <AppButton title="Thử tải lại hội thoại" size="sm" variant="ghost" onPress={() => void refetch()} />}
     {!!loadError && <AppText>Không tải được hội thoại. Vui lòng thử lại.</AppText>}
     {!data && !loadError && <AppText>Đang tải hội thoại…</AppText>}
     {data?.messages?.map((item) => {
       const mine = String(item.sender_id) === userId;
       return <View key={item.message_id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '92%', padding: 12, gap: 6, borderRadius: 12, backgroundColor: mine ? theme.colors.primary[50] : theme.colors.neutral[100] }}>
-        <AppText variant="caption" weight="bold">{mine ? 'Bạn' : item.sender_name} · {String(item.sender_id) === String(data.expert_id) ? 'Chuyên gia' : 'Trang trại'}</AppText>
+        <AppText variant="caption" weight="bold">{String(item.sender_id) === String(data.expert_id) ? 'Chuyên gia' : 'Trang trại'} · {item.sender_name || `Tài khoản #${item.sender_id}`}{mine ? ' (bạn)' : ''}</AppText>
         {!!item.message && <AppText selectable>{item.message}</AppText>}
         {item.media_url && <Pressable accessibilityRole="button" accessibilityLabel="Xem ảnh đính kèm" onPress={() => setPreview(item.media_url!)}>
           <Image source={{ uri: item.media_url }} style={{ width: 220, height: 180, borderRadius: 8 }} />

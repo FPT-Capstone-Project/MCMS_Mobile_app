@@ -1,3 +1,4 @@
+import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { useGetTrayEnvironmentQuery } from '../../../analytics/data/environmentHistoryApi';
 import { useAuth } from '../../../auth';
 import { Ionicons } from '@expo/vector-icons';
@@ -129,6 +130,17 @@ export function CustomerTrayDetail({
   const [deviceRefreshError, setDeviceRefreshError] = useState<string | null>(null);
   const [environmentRange, setEnvironmentRange] = useState<EnvironmentHistoryRange>(1);
   const detailRequestId = useRef(0);
+
+  useRealtimeRefresh('cultivation:session.updated', async () => {
+    if (!selectedTray.sessionId) return;
+    const requestId = detailRequestId.current;
+    const result = await trayRepository.getCustomerCultivationDetails(selectedTray.sessionId, selectedTray.orderId || null);
+    if (requestId === detailRequestId.current) {
+      setDetails(result);
+      setDetailError(null);
+      setDetailLoadState('ready');
+    }
+  }, { roomType: 'session', ids: [selectedTray.sessionId] });
 
   useEffect(() => {
     const tray = selectedTray;
@@ -526,8 +538,7 @@ const GrowthHistory: React.FC<{
 }) => {
   const latestUpdate = history[history.length - 1];
   const growthStage = currentStage || latestUpdate?.current_stage || '';
-  const displayedProgress = progressPercent ?? 0;
-  const normalizedProgress = Math.min(100, Math.max(0, displayedProgress));
+  const normalizedProgress = Math.min(100, Math.max(0, progressPercent ?? 0));
   const resolvedHarvestStatus = cultivationStatus?.toUpperCase() === 'COMPLETED'
     ? 'COMPLETED'
     : harvestStatus || 'NOT_READY';
@@ -556,12 +567,18 @@ const GrowthHistory: React.FC<{
             {statusLabel(growthStage)}
           </AppText>
           {growthStage ? (
-            <View style={styles.progressBarBackground}>
+            <View
+              style={styles.progressBarBackground}
+              accessibilityRole="progressbar"
+              accessibilityValue={progressPercent == null
+                ? { text: 'Chưa cập nhật tiến độ' }
+                : { min: 0, max: 100, now: normalizedProgress }}
+            >
               <View style={[styles.progressBarFill, { width: `${normalizedProgress}%` }]} />
             </View>
           ) : null}
           <AppText variant="caption" color={theme.colors.text.secondary}>
-            Tiến độ: {displayedProgress}%
+            Tiến độ: {progressPercent == null ? 'Chưa cập nhật' : `${progressPercent}%` }
           </AppText>
           {cultivationStatus ? (
             <AppText variant="caption" color={theme.colors.text.secondary}>

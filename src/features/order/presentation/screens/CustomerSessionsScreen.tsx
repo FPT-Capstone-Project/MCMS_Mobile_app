@@ -1,3 +1,4 @@
+import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { Ionicons } from '@expo/vector-icons';
 import { Href, useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
@@ -642,6 +643,11 @@ export function CustomerSessionsScreen() {
     }
   }, [accountId]);
 
+  useRealtimeRefresh('payment:status.updated', loadTimeline);
+  useRealtimeRefresh('cultivation:session.updated', () => Promise.all([loadTimeline(), refetchSessions()]), {
+    roomType: 'session', ids: sessionDetails.map(session => session.session_id),
+  });
+
   useFocusEffect(
     useCallback(() => {
       void loadTimeline();
@@ -769,7 +775,7 @@ export function CustomerSessionsScreen() {
       />
 
       {selectedSession ? (
-        <SessionDetail session={selectedSession} onClose={() => setSelectedSession(null)} />
+        <SessionDetail session={sessionDetailsById.get(selectedSession.session_id) ?? selectedSession} onClose={() => setSelectedSession(null)} />
       ) : null}
       <CompletedOrderReportModal
         visible={reportOrderId !== null}

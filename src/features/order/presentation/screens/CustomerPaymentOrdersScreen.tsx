@@ -1,3 +1,4 @@
+import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { AppAlert as Alert } from '../../../../shared/components/feedback/AppDialog';
 import { Ionicons } from '@expo/vector-icons';
 import { Href, useFocusEffect, useRouter } from 'expo-router';
@@ -132,6 +133,8 @@ export function CustomerPaymentOrdersScreen() {
       setLoading(false);
     }
   }, []);
+
+  useRealtimeRefresh('payment:status.updated', loadOrders);
 
   useFocusEffect(
     useCallback(() => {

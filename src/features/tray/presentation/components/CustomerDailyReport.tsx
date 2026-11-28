@@ -1,3 +1,4 @@
+import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { AppModal as Modal } from '../../../../shared/components/feedback/AppDialog';
 import { GROWTH_STAGE_LABELS } from '../../../../core/constants/growthStages';
 import { Ionicons } from '@expo/vector-icons';
@@ -91,6 +92,7 @@ export const CustomerDailyReport: React.FC<CustomerDailyReportProps> = ({ sessio
       .getAllDailyInspectionHistory(sessionId)
       .then((history) => {
         if (!active) return;
+        setErrorMessage(null);
         setInspections(history.inspections ?? []);
         setStartAt(history.session?.startAt);
         setEndAt(history.session?.endAt);
@@ -142,6 +144,10 @@ export const CustomerDailyReport: React.FC<CustomerDailyReportProps> = ({ sessio
     setErrorMessage(null);
     setRetryCount((count) => count + 1);
   }, []);
+
+  useRealtimeRefresh('cultivation:session.updated', () => setRetryCount(count => count + 1), {
+    roomType: 'session', ids: [sessionId], accepts: event => !!event.changeType?.startsWith('TRAY_INSPECTION'),
+  });
 
   return (
     <View style={styles.section}>

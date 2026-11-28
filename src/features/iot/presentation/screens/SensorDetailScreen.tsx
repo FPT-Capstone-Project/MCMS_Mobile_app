@@ -1,3 +1,4 @@
+import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { useLiveEnvironment } from '../../../analytics/presentation/hooks/useLiveEnvironment';
 import { useAuth } from '../../../auth';
 import { AppAlert as Alert } from '../../../../shared/components/feedback/AppDialog';
@@ -161,6 +162,23 @@ export const SensorDetailScreen: React.FC = () => {
       // Ignore
     }
   };
+
+  const room = {
+    roomType: 'room' as const,
+    ids: [masters.find(master => master.masterId === selectedMasterId)?.cultivationRoomId],
+    accepts: (event: { masterId?: string }) => event.masterId === selectedMasterId,
+  };
+  const currentMaster = React.useRef(selectedMasterId);
+  React.useEffect(() => { currentMaster.current = selectedMasterId; }, [selectedMasterId]);
+  useRealtimeRefresh('iot:sensor.updated', async () => {
+    const readings = await iotRepository.getMasterSensors(selectedMasterId);
+    if (currentMaster.current !== selectedMasterId) return;
+    const visible = readings.filter(sensor => sensor.nodeId === 1 || sensor.nodeId === 2);
+    setSensors(visible);
+    setSelectedSensor(previous => visible.find(sensor => sensor.nodeId === previous?.nodeId && sensor.sensorId === previous.sensorId) ?? visible[0] ?? null);
+    await refetchLive();
+  }, room);
+  useRealtimeRefresh('iot:master.status.updated', async () => setMasters(await iotRepository.getMasters()), room);
 
   const handleSelectSensor = (s: IotSensor) => {
     setSelectedSensor(s);

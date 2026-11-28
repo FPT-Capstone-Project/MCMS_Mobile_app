@@ -1,3 +1,4 @@
+import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { AppModal as Modal } from '../../../../shared/components/feedback/AppDialog';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -131,6 +132,10 @@ export const PaymentQrModal: React.FC<PaymentQrModalProps> = ({
       isCheckingRef.current = false;
     }
   }, [applyPaymentStatus, orderId]);
+
+  useRealtimeRefresh('payment:status.updated', checkPaymentStatus, {
+    enabled: visible && !!orderId, accepts: event => event.orderId === orderId,
+  });
 
   const syncPaymentStatus = useCallback(async () => {
     if (isSyncingRef.current || !orderId) return;

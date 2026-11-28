@@ -1,3 +1,5 @@
+import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
+import { TreatmentHistory } from './TreatmentHistory';
 import { ConsultationChat } from './ConsultationChat';
 import { ExpertSessionContext } from './ExpertSessionContext';
 import { AppAlert as Alert, AppModal as Modal } from '../../../shared/components/feedback/AppDialog';
@@ -164,6 +166,7 @@ export function ExpertConsultationsScreen() {
     }
   }, []);
 
+  useRealtimeRefresh('consultation:queue.updated', () => loadConsultations(true));
   useFocusEffect(
     useCallback(() => {
       void loadConsultations();
@@ -613,7 +616,7 @@ export function ExpertConsultationsScreen() {
                       >
                         {selectedIssue.status === 'WAITING_EXPERT' &&
                         selectedConsultation.expert_id != null
-                          ? 'Chờ trang trại bổ sung'
+                          ? (selectedConsultation.diagnosis ? 'Chờ trang trại bổ sung' : 'Chuyên gia đang xem xét')
                           : formatStatus(selectedIssue.status)}
                       </AppText>
                     </View>
@@ -625,6 +628,7 @@ export function ExpertConsultationsScreen() {
                       : ''}
                     {selectedIssue.tray_id ? ` · Khay #${selectedIssue.tray_id}` : ''}
                   </AppText>
+                  <AppText variant="caption">Người báo · {selectedIssue.reported_by_name || 'Chưa ghi nhận tên'}</AppText>
                   <ExpertSessionContext key={selectedIssue.issue_id} issueId={selectedIssue.issue_id} />
                   <AppText variant="bodySmall" selectable>
                     {selectedIssue.description || 'Không có mô tả chi tiết.'}
@@ -669,7 +673,6 @@ export function ExpertConsultationsScreen() {
                   ) : null}
                 </AppCard>
 
-                <ConsultationChat key={selectedConsultation.consultation_id} id={selectedConsultation.consultation_id} expert onUpdate={updateConversation} />
 
                 {selectedConsultation.diagnosis ? (
                   <AppCard elevation="xs" style={styles.detailCard}>
@@ -678,6 +681,7 @@ export function ExpertConsultationsScreen() {
                         ? 'Thông tin đã yêu cầu bổ sung'
                         : 'Chẩn đoán đã gửi'}
                     </AppText>
+                    <AppText variant="caption">Chuyên gia · {selectedConsultation.expert_name || `#${selectedConsultation.expert_id}`}</AppText>
                     <AppText variant="bodySmall" selectable>
                       {selectedConsultation.diagnosis}
                     </AppText>
@@ -694,69 +698,7 @@ export function ExpertConsultationsScreen() {
                   </AppCard>
                 ) : null}
 
-                {selectedConsultation.treatments?.length ? (
-                  <AppCard elevation="xs" style={styles.detailCard}>
-                    <AppText variant="label" weight="bold">
-                      Nhật ký xử lý
-                    </AppText>
-                    {selectedConsultation.treatments.map((treatment) => (
-                      <View
-                        key={treatment.treatment_log_id}
-                        style={styles.messageCard}
-                      >
-                        <AppText variant="bodySmall" weight="bold" selectable>
-                          {treatment.action_description}
-                        </AppText>
-                        {treatment.result_description ? (
-                          <AppText variant="caption" selectable>
-                            Kết quả: {treatment.result_description}
-                          </AppText>
-                        ) : null}
-                        <AppText variant="caption" color={theme.colors.text.muted}>
-                          {treatment.performed_by_name} ·{' '}
-                          {formatDate(treatment.performed_at)}
-                        </AppText>
-                        {treatment.media?.length ? (
-                          <ScrollView
-                            horizontal
-                            showsHorizontalScrollIndicator={false}
-                            contentContainerStyle={styles.evidenceList}
-                          >
-                            {treatment.media.map((media) => (
-                              <Image
-                                key={media.media_id}
-                                source={{ uri: media.media_url }}
-                                contentFit="cover"
-                                accessibilityLabel={media.caption || 'Ảnh kết quả xử lý'}
-                                style={styles.evidenceImage}
-                              />
-                            ))}
-                          </ScrollView>
-                        ) : null}
-                        {treatment.reviews?.map((review) => (
-                          <View key={review.review_id} style={styles.reviewCard}>
-                            <AppText variant="captionMedium" weight="bold">
-                              {review.review_result === 'APPROVED'
-                                ? 'Đã duyệt xử lý'
-                                : review.review_result === 'NEEDS_MORE_ACTION'
-                                ? 'Cần xử lý bổ sung'
-                                : 'Đã giải quyết'}
-                            </AppText>
-                            {review.review_comment ? (
-                              <AppText variant="caption" selectable>
-                                {review.review_comment}
-                              </AppText>
-                            ) : null}
-                            <AppText variant="caption" color={theme.colors.text.muted}>
-                              {review.reviewed_by_name || 'Chuyên gia'} ·{' '}
-                              {formatDate(review.created_at)}
-                            </AppText>
-                          </View>
-                        ))}
-                      </View>
-                    ))}
-                  </AppCard>
-                ) : null}
+                <TreatmentHistory consultation={selectedConsultation} />
 
                 {selectedConsultation.status === 'PENDING' &&
                 selectedConsultation.expert_id == null ? (
@@ -781,8 +723,6 @@ export function ExpertConsultationsScreen() {
                       multiline
                       inputStyle={styles.multilineInput}
                     />
-                    {!selectedConsultation.treatments?.length && !['WAITING_REVIEW', 'MONITORING', 'RESOLVED'].includes(selectedIssue.status) &&
-                      <AppButton title="Đóng tư vấn · Không cần xử lý thêm" variant="outline" disabled={!diagnosis.trim() || actionLoading} onPress={closeConsultation} />}
                     <AppInput
                       label="Hướng xử lý"
                       placeholder="Đề xuất biện pháp xử lý cho trang trại"
@@ -805,6 +745,8 @@ export function ExpertConsultationsScreen() {
                       disabled={actionLoading}
                       onPress={() => void handleRespond(true)}
                     />
+                    {!selectedConsultation.treatments?.length && !['WAITING_REVIEW', 'MONITORING', 'RESOLVED'].includes(selectedIssue.status) &&
+                      <AppButton title="Đóng tư vấn · Không cần xử lý thêm" variant="outline" disabled={!diagnosis.trim() || actionLoading} onPress={closeConsultation} />}
                   </AppCard>
                 ) : null}
 
@@ -848,6 +790,8 @@ export function ExpertConsultationsScreen() {
                     onPress={handleResolveIssue}
                   />
                 ) : null}
+
+                <ConsultationChat key={selectedConsultation.consultation_id} id={selectedConsultation.consultation_id} expert onUpdate={updateConversation} />
 
                 {detailError ? (
                   <AppText variant="caption" color={theme.colors.error.main} selectable>

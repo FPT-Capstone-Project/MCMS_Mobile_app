@@ -1,3 +1,4 @@
+import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { AppAlert as Alert, AppModal as Modal } from '../../src/shared/components/feedback/AppDialog';
 import { Ionicons } from '@expo/vector-icons';
 import { useReadNotificationMutation, useReadAllNotificationsMutation } from '../../src/features/notification/data/notificationApi';
@@ -492,6 +493,8 @@ export default function NotificationsScreen() {
     },
     [filter, loadSessionMushroomAssets]
   );
+
+  useRealtimeRefresh('notification:new', () => loadNotifications());
 
   useFocusEffect(
     useCallback(() => {

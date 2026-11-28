@@ -53,11 +53,12 @@ function buttons(element) {
   ];
 }
 
-test('main tabs show only home, but the home screen shows no navigation button', () => {
+test('main tabs show the back arrow, but the home screen shows no navigation button', () => {
   pathname = '/orders';
   segments = ['(tabs)', 'orders'];
   let actions = buttons(AppHeader({ title: 'Phiên' }));
-  assert.deepEqual(actions.map((item) => item.props.accessibilityLabel), ['Về trang chủ']);
+  assert.deepEqual(actions.map((item) => item.props.accessibilityLabel), ['Quay lại']);
+  assert.equal(actions[0].props.icon.props.name, 'chevron-back');
   actions[0].props.onPress();
   assert.equal(navigation.pop(), '/');
 
@@ -85,7 +86,7 @@ test('route back works with history and falls back to home without history', () 
 
   canGoBack = false;
   actions = buttons(AppHeader({ showBack: true }));
-  assert.equal(actions[0].props.accessibilityLabel, 'Về trang chủ');
+  assert.equal(actions[0].props.accessibilityLabel, 'Quay lại');
   actions[0].props.onPress();
   assert.equal(navigation.pop(), '/');
 });

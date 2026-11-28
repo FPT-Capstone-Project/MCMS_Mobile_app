@@ -1,3 +1,5 @@
+import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
+import { TreatmentHistory } from './TreatmentHistory';
 import { ConsultationChat } from './ConsultationChat';
 import { ConsultationPhotoPicker } from './ConsultationPhotoPicker';
 import type { ImagePickerAsset } from 'expo-image-picker';
@@ -39,6 +41,9 @@ function issueStatus(status: string) {
   return filters.find(([key]) => key === status)?.[1] || 'Chưa xác định';
 }
 function consultationStatus(item: ExpertConsultation) {
+  if (item.issue_status === 'WAITING_REVIEW') return 'Chờ chuyên gia duyệt kết quả';
+  if (item.issue_status === 'MONITORING') return 'Đã duyệt · Trang trại tiếp tục theo dõi';
+  if (item.status === 'IN_PROGRESS' && item.diagnosis && !item.solution) return 'Chờ trang trại bổ sung thông tin';
   if (item.status === 'PENDING')
     return item.expert_id == null ? 'Chờ chuyên gia tiếp nhận' : 'Chuyên gia cần thêm thông tin';
   return {
@@ -82,6 +87,7 @@ export function OperatorExpertScreen() {
     },
     [filter]
   );
+  useRealtimeRefresh('consultation:queue.updated', () => load());
   useFocusEffect(
     useCallback(() => {
       void load();
@@ -225,6 +231,7 @@ function IssueDetail({ id, onClose }: { id: string; onClose: () => void }) {
       active = false;
     };
   }, [refresh]);
+  useRealtimeRefresh('consultation:queue.updated', refresh, { enabled: !!issue && !consultation });
   const run = async (work: () => Promise<unknown>, success: string) => {
     if (lock.current) return;
     lock.current = true;
@@ -247,6 +254,7 @@ function IssueDetail({ id, onClose }: { id: string; onClose: () => void }) {
       setBusy(false);
     }
   };
+  const openingQuestion = consultation?.messages?.find(item => item.message_id === 'legacy-0');
   const canRequest =
     issue &&
     issue.status === 'OPEN' &&
@@ -276,13 +284,15 @@ function IssueDetail({ id, onClose }: { id: string; onClose: () => void }) {
         {issue && (
           <>
             <AppCard style={styles.card}>
+              <AppText variant="caption" weight="bold">Báo cáo sự cố</AppText>
               <AppText weight="bold" variant="title">
                 {issue.title}
               </AppText>
               <AppText>
                 {issueStatus(consultation?.issue_status ?? issue.status)} · Phiên #{issue.session_id}
               </AppText>
-              <AppText>{issue.description}</AppText>
+              <AppText variant="caption">Người báo · {issue.reported_by_name || 'Chưa ghi nhận tên'}</AppText>
+              {!!issue.description && <AppText selectable>{issue.description}</AppText>}
               <ScrollView horizontal contentContainerStyle={styles.row}>
                 {issue.media?.map((media) => (
                   <View key={media.media_id}>
@@ -306,11 +316,16 @@ function IssueDetail({ id, onClose }: { id: string; onClose: () => void }) {
                   {consultationStatus(consultation)}
                 </AppText>
                 <AppText variant="caption">
-                  {consultation.expert_name ||
+                  {consultation.expert_name ? `Chuyên gia · ${consultation.expert_name}` :
                     (consultation.expert_id
                       ? `Chuyên gia #${consultation.expert_id}`
                       : 'Chưa có chuyên gia tiếp nhận')}
                 </AppText>
+                {!!openingQuestion?.message && <>
+                  <AppText weight="bold">Câu hỏi của trang trại</AppText>
+                  <AppText variant="caption">{openingQuestion.sender_name || `Tài khoản #${openingQuestion.sender_id}`}</AppText>
+                  <AppText selectable>{openingQuestion.message}</AppText>
+                </>}
                 {!!consultation.diagnosis && (
                   <>
                     <AppText weight="bold">Chẩn đoán / phản hồi</AppText>
@@ -325,7 +340,7 @@ function IssueDetail({ id, onClose }: { id: string; onClose: () => void }) {
                 )}
               </AppCard>
             )}
-            {consultation && <ConsultationChat key={consultation.consultation_id} id={consultation.consultation_id} onUpdate={setConsultation} />}
+            {consultation && <TreatmentHistory consultation={consultation} />}
             {!loading && !error && (
               <>
                 {canRequest && (
@@ -362,7 +377,8 @@ function IssueDetail({ id, onClose }: { id: string; onClose: () => void }) {
                   <AppCard style={styles.card}>
                     <AppText weight="bold">Ghi nhận xử lý theo hướng dẫn</AppText>
                     <AppInput
-                      label="Đã thực hiện"
+                      label="Biện pháp trang trại đã thực hiện"
+                      placeholder="Mô tả việc đã làm theo hướng dẫn của chuyên gia"
                       value={action}
                       onChangeText={setAction}
                       multiline
@@ -370,7 +386,8 @@ function IssueDetail({ id, onClose }: { id: string; onClose: () => void }) {
                       editable={!busy}
                     />
                     <AppInput
-                      label="Kết quả quan sát"
+                      label="Kết quả sau xử lý"
+                      placeholder="Ghi thay đổi quan sát được trên khay hoặc phôi"
                       value={result}
                       onChangeText={setResult}
                       multiline
@@ -378,7 +395,7 @@ function IssueDetail({ id, onClose }: { id: string; onClose: () => void }) {
                       editable={!busy}
                     />
                     <AppButton
-                      title="Lưu kết quả xử lý"
+                      title="Gửi kết quả cho chuyên gia duyệt"
                       loading={busy}
                       disabled={!action.trim() || !result.trim()}
                       onPress={() =>
@@ -397,29 +414,7 @@ function IssueDetail({ id, onClose }: { id: string; onClose: () => void }) {
                 )}
               </>
             )}
-            {!!consultation?.treatments?.length && (
-              <AppCard style={styles.card}>
-                <AppText weight="bold">Lịch sử xử lý</AppText>
-                {consultation.treatments.map((item) => (
-                  <View key={item.treatment_log_id} style={styles.block}>
-                    <AppText variant="caption">
-                      {new Date(item.performed_at).toLocaleString('vi-VN')} ·{' '}
-                      {item.performed_by_name}
-                    </AppText>
-                    <AppText>{item.action_description}</AppText>
-                    <AppText>{item.result_description}</AppText>
-                    {item.reviews?.map((review) => (
-                      <View key={review.review_id} style={styles.block}>
-                        <AppText weight="semibold">
-                          {review.review_result === 'APPROVED' ? 'Chuyên gia đã duyệt — tiếp tục theo dõi' : review.review_result === 'NEEDS_MORE_ACTION' ? 'Cần xử lý thêm' : 'Nhận xét của chuyên gia'}
-                        </AppText>
-                        {!!review.review_comment && <AppText>{review.review_comment}</AppText>}
-                      </View>
-                    ))}
-                  </View>
-                ))}
-              </AppCard>
-            )}
+            {consultation && <ConsultationChat key={consultation.consultation_id} id={consultation.consultation_id} onUpdate={setConsultation} />}
           </>
         )}
         </ScrollView>
