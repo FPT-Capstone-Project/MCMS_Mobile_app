@@ -69,6 +69,13 @@ export function shipmentLabel(status: string): string {
     ? SHIPMENT_LABELS[status as ShipmentStatus] : `Trạng thái khác (${status})`;
 }
 
+export function harvestShipmentIssueMessage(status: string, canManage: boolean, supportPhone: string): string | null {
+  if (!['CANCELLED', 'RETURNED'].includes(status)) return null;
+  return canManage
+    ? 'Vận đơn thu hoạch chưa thể tạo giao lại. Vui lòng liên hệ bộ phận phụ trách để xử lý.'
+    : `Vui lòng liên hệ hỗ trợ qua ${supportPhone} để được hướng dẫn xử lý vận đơn.`;
+}
+
 export function latestShipment(shipments: readonly Shipment[]): Shipment | undefined {
   return shipments.reduce<Shipment | undefined>((latest, shipment) =>
     !latest || shipment.shipment_id > latest.shipment_id ? shipment : latest, undefined);

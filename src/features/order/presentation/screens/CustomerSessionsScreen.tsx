@@ -3,6 +3,7 @@ import { Href, useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { theme } from '../../../../core/theme';
+import { AppError } from '../../../../core/errors/appError';
 import { formatVND } from '../../../../core/utils/currency';
 import { GROWTH_STAGE_LABELS } from '../../../../core/constants/growthStages';
 import { AppButton, AppCard, AppEmptyState, AppHeader, AppText, ScreenContainer, ScrollToTopButton } from '../../../../shared/components';
@@ -25,11 +26,13 @@ import { canCustomerUpdateHarvestMethod } from '../../domain/harvestSchedule';
 import {
   canCustomerConfirmDeliveryReceipt,
   canTrackSessionShipment,
+  harvestShipmentIssueMessage,
   shipmentForRequest,
   shipmentLabel,
 } from '../../domain/shipment';
 import {
   customerSessionDeviceHistoryAvailable,
+  customerCanCancelHarvestRequest,
   customerCanChooseHarvestMethod,
   customerSessionMatchesFilter,
   customerSessionTrayLabel,
@@ -162,10 +165,16 @@ function SessionHandoverDetails({
     return <AppText variant="caption" color={theme.colors.text.secondary}>Trang trại đang chuẩn bị thông tin vận đơn.</AppText>;
   }
 
+  const issueMessage = harvestShipmentIssueMessage(shipment.status, false, ABOUT_US_INFO.contact.phone);
   return (
     <View style={styles.handoverDetails}>
       <AppText variant="captionMedium" weight="bold">Thông tin vận chuyển</AppText>
       <AppText variant="caption" color={theme.colors.text.secondary}>Trạng thái: {shipmentLabel(shipment.status)}</AppText>
+      {issueMessage ? (
+        <AppText variant="caption" color={theme.colors.error.main}>
+          {issueMessage}
+        </AppText>
+      ) : null}
       <AppText variant="caption" color={theme.colors.text.secondary}>
         Người nhận: {shipment.recipient_name} · {shipment.recipient_phone}
       </AppText>
@@ -227,9 +236,7 @@ function SessionTimelineCard({
     session,
     shipmentQuery.currentData ?? [],
   );
-  const canCancel = !!session.harvest_request_id && isHarvestReady(session) &&
-    !['HARVESTING', 'COMPLETED', 'CANCELLED'].includes(session.status) &&
-    !['COMPLETED', 'CANCELLED'].includes(session.harvest_request_status ?? '');
+  const canCancel = customerCanCancelHarvestRequest(session);
   const canUpdateMethod = canCancel && canCustomerUpdateHarvestMethod(session.harvest_ready_at);
   const confirmReceived = () => {
     if (!sessionShipment || !canConfirmReceipt || confirmReceiptState.isLoading) return;
@@ -283,6 +290,15 @@ function SessionTimelineCard({
           <AppText variant="captionMedium" weight="bold" color={theme.colors.success.dark}>
             Đã sẵn sàng thu hoạch
           </AppText>
+          {session.has_harvest === true && session.status !== 'HARVESTING' ? (
+            <AppText variant="caption" color={theme.colors.text.secondary}>
+              Đợt thu hoạch đã được tạo, không thể chọn, thay đổi hoặc hủy yêu cầu nhận.
+            </AppText>
+          ) : typeof session.has_harvest !== 'boolean' ? (
+            <AppText variant="caption" color={theme.colors.error.main}>
+              Không thể kiểm tra trạng thái thu hoạch. Vui lòng tải lại hoặc liên hệ hỗ trợ.
+            </AppText>
+          ) : null}
           {customerCanChooseHarvestMethod(session) ? (
             <AppButton title="Chọn cách nhận nấm" variant="outline" size="sm" onPress={onChooseReceiving} />
           ) : null}
@@ -290,7 +306,14 @@ function SessionTimelineCard({
             AppAlert.alert('Hủy yêu cầu nhận nấm?', 'Bạn có thể chọn lại phương thức nhận trước khi thu hoạch.', [
               { text: 'Quay lại', style: 'cancel' }, { text: 'Hủy yêu cầu', onPress: async () => {
                 try { await cancelRequest(Number(session.harvest_request_id)).unwrap(); onReceiptConfirmed(); }
-                catch (e) { AppAlert.alert('Chưa hủy được', typeof e === 'object' && e && 'message' in e ? String(e.message) : 'Vui lòng tải lại phiên.'); }
+                catch (e) {
+                  if (typeof e === 'object' && e !== null && 'status' in e && e.status === 409) {
+                    onReceiptConfirmed();
+                    AppAlert.alert('Chưa hủy được', 'Yêu cầu không còn hợp lệ hoặc trạng thái phiên đã thay đổi. Vui lòng kiểm tra lại.');
+                  } else {
+                    AppAlert.alert('Chưa hủy được', typeof e === 'object' && e && 'message' in e ? String(e.message) : 'Vui lòng tải lại phiên.');
+                  }
+                }
               } },
             ])} />}
           {canUpdateMethod ? (
@@ -770,11 +793,19 @@ export function CustomerSessionsScreen() {
         }}
         onConfirm={async ({ method, address, scheduledAt }) => {
           if (!receivingContext) return;
-          await orderRepository.saveCustomerHarvestReceiving(
-            receivingContext.session.session_id,
-            receivingContext.session.harvest_request_status === 'CANCELLED' ? null : receivingContext.session.harvest_request_id,
-            { harvestMethod: method, scheduledAt, deliveryAddress: address },
-          );
+          try {
+            await orderRepository.saveCustomerHarvestReceiving(
+              receivingContext.session.session_id,
+              receivingContext.session.harvest_request_status === 'CANCELLED' ? null : receivingContext.session.harvest_request_id,
+              { harvestMethod: method, scheduledAt, deliveryAddress: address },
+            );
+          } catch (error) {
+            if (error instanceof AppError && error.statusCode === 409) {
+              await loadCultivationStatus(receivingContext.orderId);
+              throw new AppError('Yêu cầu không còn hợp lệ hoặc trạng thái phiên đã thay đổi. Vui lòng đóng và kiểm tra lại.', error.code, error.statusCode);
+            }
+            throw error;
+          }
           await loadCultivationStatus(receivingContext.orderId);
         }}
       />

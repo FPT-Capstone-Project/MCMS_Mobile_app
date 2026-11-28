@@ -7,6 +7,7 @@ import { formatVND } from '../../../../core/utils/currency';
 import { AppBottomSheet, AppButton, AppCard, AppInput, AppText } from '../../../../shared/components';
 import { AppAlert } from '../../../../shared/components/feedback/AppDialog';
 import { useAuth } from '../../../auth';
+import { ABOUT_US_INFO } from '../../../profile/data/policiesData';
 import {
   useGetOrderShipmentsQuery,
   useCreateShipmentMutation,
@@ -14,6 +15,7 @@ import {
   useUpdateShipmentStatusMutation,
 } from '../../data/shipmentApi';
 import {
+  harvestShipmentIssueMessage,
   latestShipment,
   nextShipmentStatuses,
   Shipment,
@@ -274,6 +276,12 @@ export function ShipmentTracking({ orderId, disabled = false, cultivationOrder =
           </View>
           {shipment.status === 'RETURNED' && <AppText variant="caption">Hàng đã được trả về. Trạng thái này không xác nhận việc hoàn tiền.</AppText>}
           {shipment.status === 'CANCELLED' && <AppText variant="caption">Vận đơn đã hủy; không có nghĩa là đơn nuôi trồng đã bị hủy.</AppText>}
+          {(cultivationOrder || shipment.harvest_request_id != null) &&
+          ['CANCELLED', 'RETURNED'].includes(shipment.status) ? (
+            <AppText variant="caption" color={theme.colors.error.main}>
+              {harvestShipmentIssueMessage(shipment.status, canManage, ABOUT_US_INFO.contact.phone)}
+            </AppText>
+          ) : null}
           <AppText>{shipment.recipient_name} · {shipment.recipient_phone}</AppText>
           <AppText color={theme.colors.text.secondary}>{shipment.address}</AppText>
           {!!shipment.harvest_request_id && shipment.status === 'PENDING' && <AppText>Chờ khách xác nhận đã nhận nấm · Yêu cầu #{shipment.harvest_request_id}</AppText>}

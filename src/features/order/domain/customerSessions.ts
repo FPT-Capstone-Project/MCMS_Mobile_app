@@ -17,10 +17,18 @@ export function customerCanChooseHarvestMethod(session: CustomerCultivationSessi
   const status = session.status.toUpperCase();
   return (
     customerSessionIsHarvestReady(session) &&
-    !['COMPLETED', 'CANCELLED'].includes(status) &&
+    session.has_harvest === false &&
+    !['HARVESTING', 'COMPLETED', 'CANCELLED'].includes(status) &&
     session.harvest_request_status?.toUpperCase() !== 'COMPLETED' &&
     (!session.harvest_method || session.harvest_request_status === 'CANCELLED')
   );
+}
+
+export function customerCanCancelHarvestRequest(session: CustomerCultivationSession): boolean {
+  return !!session.harvest_request_id && session.has_harvest === false &&
+    customerSessionIsHarvestReady(session) &&
+    !['HARVESTING', 'COMPLETED', 'CANCELLED'].includes(session.status.toUpperCase()) &&
+    !['COMPLETED', 'CANCELLED'].includes(session.harvest_request_status?.toUpperCase() ?? '');
 }
 
 export function customerSessionNeedsReceivingFollowup(session: CustomerCultivationSession): boolean {
