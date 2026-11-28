@@ -12,6 +12,7 @@ const {
   customerSessionTrayDetail,
   customerSessionDeviceHistoryAvailable,
   customerSessionTrayLabel,
+  customerCanCancelHarvestRequest,
   customerCanChooseHarvestMethod,
   customerSessionIsHarvestReady,
   customerSessionNeedsReceivingFollowup,
@@ -56,6 +57,7 @@ test('receiving-method filter includes harvest-ready sessions until handover is 
     harvest_status: 'HARVEST_READY',
     harvest_request_status: 'PENDING',
     harvest_method: null,
+    has_harvest: false,
   };
   assert.equal(customerCanChooseHarvestMethod(eligible), true);
   assert.equal(customerSessionIsHarvestReady(eligible), true);
@@ -77,4 +79,22 @@ test('receiving-method filter includes harvest-ready sessions until handover is 
     { ...eligible, harvest_status: 'NOT_READY' },
     'GROWING',
   ), true);
+});
+
+test('receiving actions are blocked when a harvest exists or its state is unavailable', () => {
+  const ready = {
+    status: 'CULTIVATING',
+    harvest_status: 'HARVEST_READY',
+    harvest_request_id: 1,
+    harvest_request_status: 'PENDING',
+    harvest_method: 'DELIVERY',
+    has_harvest: false,
+  };
+  assert.equal(customerCanCancelHarvestRequest(ready), true);
+  assert.equal(customerCanCancelHarvestRequest({ ...ready, has_harvest: true }), false);
+  assert.equal(customerCanCancelHarvestRequest({ ...ready, has_harvest: undefined }), false);
+  assert.equal(customerCanChooseHarvestMethod({ ...ready, harvest_method: null }), true);
+  assert.equal(customerCanChooseHarvestMethod({ ...ready, harvest_method: null, has_harvest: true }), false);
+  assert.equal(customerCanChooseHarvestMethod({ ...ready, harvest_method: null, has_harvest: undefined }), false);
+  assert.equal(customerCanChooseHarvestMethod({ ...ready, harvest_method: null, status: 'HARVESTING' }), false);
 });

@@ -108,6 +108,7 @@ export interface CustomerCultivationStatus {
     end_at?: string | null;
     harvest_status?: string | null;
     harvest_ready_at?: string | null;
+    has_harvest?: boolean;
     harvest_method?: 'PICKUP' | 'DELIVERY' | null;
     harvest_request_status?: string | null;
     scheduled_at?: string | null;

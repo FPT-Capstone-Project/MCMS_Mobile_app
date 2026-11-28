@@ -24,6 +24,14 @@ test('a returned shipment cannot complete handover even when its old delivered t
   assert.equal(shipmentDomain.shipmentLabel(returned.status), 'Đã hoàn hàng');
 });
 
+test('cancelled or returned harvest shipments show guidance for customers and operators', () => {
+  for (const status of ['CANCELLED', 'RETURNED']) {
+    assert.match(shipmentDomain.harvestShipmentIssueMessage(status, false, '0123456789'), /0123456789/);
+    assert.match(shipmentDomain.harvestShipmentIssueMessage(status, true, '0123456789'), /chưa thể tạo giao lại/);
+  }
+  assert.equal(shipmentDomain.harvestShipmentIssueMessage('PENDING', false, '0123456789'), null);
+});
+
 test('delivery handover uses the latest attempt, regardless of response ordering or previous delivery', () => {
   const delivered = { shipment_id: 3, status: 'DELIVERED' };
   const retry = { shipment_id: 8, status: 'SHIPPED' };
