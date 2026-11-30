@@ -51,15 +51,6 @@ interface QuickActionItem {
 
 const staffActions: QuickActionItem[] = [
   {
-    id: 'admin-orders',
-    title: 'Phiên nuôi trồng',
-    desc: 'Theo dõi phôi, xếp khay và chăm sóc',
-    icon: 'leaf-outline',
-    iconColor: '#059669',
-    iconBg: 'rgba(5, 150, 105, 0.1)',
-    route: '/admin-orders',
-  },
-  {
     id: 'expert-support',
     title: 'Làm việc với chuyên gia',
     desc: 'Yêu cầu tư vấn & theo dõi xử lý',
@@ -96,15 +87,6 @@ const staffActions: QuickActionItem[] = [
     route: '/sensors',
   },
   {
-    id: 'cultivation',
-    title: 'Phòng tầng khay',
-    desc: 'Sơ đồ phòng, tầng & khay',
-    icon: 'layers-outline',
-    iconColor: '#8B5CF6',
-    iconBg: 'rgba(139, 92, 246, 0.1)',
-    route: '/(tabs)/tray',
-  },
-  {
     id: 'mushrooms',
     title: 'Danh mục nấm',
     desc: 'Catalog & Điều kiện tối ưu',
@@ -115,7 +97,7 @@ const staffActions: QuickActionItem[] = [
   },
   {
     id: 'camera',
-    title: 'Camera buồng nuôi',
+    title: 'Camera phòng nuôi',
     desc: 'Giám sát hình ảnh trực tiếp',
     icon: 'videocam-outline',
     iconColor: '#0EA5E9',
@@ -185,7 +167,7 @@ const operatorActions: QuickActionItem[] = [
   {
     id: 'operator-orders',
     title: 'Thu hoạch và giao hàng',
-    desc: 'Sẵn sàng thu hoạch, khách đến hái và giao hàng',
+    desc: 'Sẵn sàng thu hoạch, thu hoạch tại trại và giao hàng',
     icon: 'car-outline',
     iconColor: '#0EA5E9',
     iconBg: 'rgba(14, 165, 233, 0.1)',
@@ -370,18 +352,18 @@ export default function HomeScreen() {
                 Điều hành IoT & Hạ tầng
               </AppText>
               <AppText variant="bodySmall" color="rgba(255, 255, 255, 0.9)" style={styles.ctaSubtitle}>
-                Theo dõi tư vấn chuyên gia, giám sát cảm biến và quản lý chăm sóc tự động.
+                Theo dõi đơn hàng, giám sát cảm biến và quản lý chăm sóc tự động.
               </AppText>
             </View>
 
             <View style={styles.ctaActionRow}>
               <AppButton
-                title="Làm việc với chuyên gia"
+                title="Đơn hàng"
                 variant="secondary"
                 size="md"
                 style={styles.ctaButton}
-                leftIcon={<Ionicons name="chatbubbles-outline" size={18} color={theme.colors.primary[700]} />}
-                onPress={() => router.push('/expert-support' as any)}
+                leftIcon={<Ionicons name="receipt-outline" size={18} color={theme.colors.primary[700]} />}
+                onPress={() => router.navigate('/(tabs)/orders')}
               />
               <AppButton
                 title="Tự động hóa"

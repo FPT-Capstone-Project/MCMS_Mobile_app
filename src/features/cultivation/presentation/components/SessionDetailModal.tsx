@@ -159,7 +159,7 @@ const SessionDetailModalContent: React.FC<{
         setProgressData(null);
       }
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Không thể tải toàn bộ chi tiết phiên.');
+      setErrorMessage(err?.message || 'Không thể tải toàn bộ chi tiết nuôi trồng.');
     } finally {
       setLoading(false);
     }
@@ -291,7 +291,7 @@ const SessionDetailModalContent: React.FC<{
             <View style={{ flex: 1 }}>
               <View style={styles.titleRow}>
                 <AppText variant="h3" weight="bold">
-                  Phiên nuôi trồng #{current.session_id}
+                  Chi tiết nuôi trồng
                 </AppText>
                 {renderStatusBadge(current.status)}
               </View>
@@ -326,7 +326,7 @@ const SessionDetailModalContent: React.FC<{
               <View style={styles.centerBox}>
                 <ActivityIndicator size="large" color={theme.colors.primary[600]} />
                 <AppText variant="caption" color={theme.colors.text.secondary} style={{ marginTop: 8 }}>
-                  Đang tải chi tiết phiên và lịch sử...
+                  Đang tải chi tiết nuôi trồng và lịch sử...
                 </AppText>
               </View>
             ) : (
@@ -360,8 +360,7 @@ const SessionDetailModalContent: React.FC<{
                     </AppText>
                   </View>
 
-                  {/* Harvest readiness */}
-                  <View style={styles.metricCard}>
+                  {onOpenHarvestReadiness && <View style={styles.metricCard}>
                     <AppText variant="caption" color={theme.colors.text.muted}>
                       Trạng thái thu hoạch
                     </AppText>
@@ -384,7 +383,7 @@ const SessionDetailModalContent: React.FC<{
                         Dự kiến: {formatVietnameseDisplayDate(expectedHarvest)}
                       </AppText>
                     )}
-                  </View>
+                  </View>}
                 </View>
 
                 {/* Mushroom & Floor Summary */}
@@ -462,7 +461,7 @@ const SessionDetailModalContent: React.FC<{
                         1. KIỂM TRA PHÔI THEO PHIÊN
                       </AppText>
                       <AppText variant="caption" color={theme.colors.text.muted}>
-                        Kiểm tra chất lượng và số lượng bịch phôi chung cho cả phiên (không gắn riêng từng khay).
+                        Kiểm tra chất lượng và số lượng bịch phôi của đơn hàng (không gắn riêng từng khay).
                       </AppText>
                     </View>
                   </View>
@@ -470,7 +469,7 @@ const SessionDetailModalContent: React.FC<{
                   <View style={styles.workflowDetailBox}>
                     <View style={styles.workflowDetailRow}>
                       <AppText variant="caption" color={theme.colors.text.secondary}>
-                        Tiêu chuẩn phôi phiên:
+                        Tiêu chuẩn phôi:
                       </AppText>
                       <AppText variant="caption" weight="bold">
                         {spawnQuantity} bịch ({reqTrays} khay × {bagsPerTray} bịch/khay)
@@ -591,7 +590,7 @@ const SessionDetailModalContent: React.FC<{
                             Chưa gán khay vật lý
                           </AppText>
                           <AppText variant="caption" color={theme.colors.warning.dark}>
-                            Phiên nuôi trồng chưa được xếp vào khay tầng. Bạn cần xếp khay vào tầng trước khi có thể tạo báo cáo theo khay.
+                            Đơn hàng chưa được xếp khay. Bạn cần xếp khay vào tầng trước khi có thể tạo báo cáo theo khay.
                           </AppText>
                         </View>
                         {onNavigateToAssignTrays && (

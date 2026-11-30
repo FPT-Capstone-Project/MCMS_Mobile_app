@@ -10,7 +10,15 @@ import { useConsultationChatQuery, useSendConsultationChatMutation } from '../da
 import { ConsultationPhotoPicker } from './ConsultationPhotoPicker';
 import type { ExpertConsultation } from '../domain/entities/expert-consultation';
 
-export function ConsultationChat({ id, expert = false, onUpdate }: { id: number | string; expert?: boolean; onUpdate?: (data: ExpertConsultation) => void }) {
+interface ConsultationChatProps {
+  id: number | string;
+  expert?: boolean;
+  onUpdate?: (data: ExpertConsultation) => void;
+  onReplyAndClose?: (reply: string) => Promise<void>;
+  actionBusy?: boolean;
+}
+
+export function ConsultationChat({ id, expert = false, onUpdate, onReplyAndClose, actionBusy = false }: ConsultationChatProps) {
   const { user } = useAuth();
   const userId = String(user?.user_id ?? user?.id);
   const [active, setActive] = useState(AppState.currentState === 'active');
@@ -35,11 +43,15 @@ export function ConsultationChat({ id, expert = false, onUpdate }: { id: number 
   const lock = useRef(false);
   const closed = data?.status === 'CLOSED' || data?.issue_status === 'RESOLVED';
   const canSend = data && !loadError && !closed && (!expert || String(data.expert_id) === userId);
-  const submit = async () => {
-    if (lock.current || !canSend || (!message.trim() && !photo)) return;
+  const submit = async (finish = false) => {
+    if (lock.current || actionBusy || !canSend || (!message.trim() && !photo)) return;
     lock.current = true;
     setError('');
     try {
+      if (finish) {
+        if (onReplyAndClose && message.trim() && !photo) await onReplyAndClose(message.trim());
+        return;
+      }
       await send({ id, message: message.trim(), photo }).unwrap();
       setMessage(''); setPhoto(null);
     } catch {
@@ -48,7 +60,7 @@ export function ConsultationChat({ id, expert = false, onUpdate }: { id: number 
   };
   return <AppCard style={{ gap: 12 }}>
     <AppText variant="title" weight="bold">Trao đổi trong yêu cầu</AppText>
-    <AppText variant="caption">{closed ? 'Yêu cầu đã hoàn tất. Lịch sử được giữ lại.' : 'Hai bên có thể trao đổi nhiều lần. Gửi tin nhắn không đóng yêu cầu.'}</AppText>
+    <AppText variant="caption">{closed ? 'Yêu cầu đã hoàn tất. Lịch sử được giữ lại.' : onReplyAndClose ? 'Nếu nấm bình thường, hãy nhập nhận định rồi chọn “Trả lời và kết thúc yêu cầu”.' : 'Hai bên có thể tiếp tục trao đổi trong yêu cầu này.'}</AppText>
     {!!loadError && <AppButton title="Thử tải lại hội thoại" size="sm" variant="ghost" onPress={() => void refetch()} />}
     {!!loadError && <AppText>Không tải được hội thoại. Vui lòng thử lại.</AppText>}
     {!data && !loadError && <AppText>Đang tải hội thoại…</AppText>}
@@ -64,9 +76,13 @@ export function ConsultationChat({ id, expert = false, onUpdate }: { id: number 
       </View>;
     })}
     {canSend && <>
-      <AppInput label="Tin nhắn" placeholder="Nhập phản hồi hoặc cập nhật tình trạng…" multiline maxLength={5000} value={message} onChangeText={setMessage} editable={!isLoading} />
-      <ConsultationPhotoPicker photo={photo} onChange={setPhoto} disabled={isLoading} />
-      <AppButton title="Gửi tin nhắn" loading={isLoading} disabled={!message.trim() && !photo} onPress={() => void submit()} />
+      <AppInput label="Tin nhắn" placeholder="Nhập phản hồi hoặc cập nhật tình trạng…" multiline maxLength={5000} value={message} onChangeText={setMessage} editable={!isLoading && !actionBusy} />
+      <ConsultationPhotoPicker photo={photo} onChange={setPhoto} disabled={isLoading || actionBusy} />
+      <AppButton title="Gửi tin nhắn" loading={isLoading} disabled={actionBusy || (!message.trim() && !photo)} onPress={() => void submit()} />
+      {onReplyAndClose && <>
+        {photo && <AppText variant="caption">Gửi ảnh trước, sau đó nhập kết luận để kết thúc yêu cầu.</AppText>}
+        <AppButton title="Trả lời và kết thúc yêu cầu" variant="outline" disabled={!message.trim() || !!photo || isLoading || actionBusy} onPress={() => void submit(true)} />
+      </>}
     </>}
     {expert && data && !closed && !canSend && <AppText>Nhận tư vấn để bắt đầu trả lời.</AppText>}
     {!!error && <AppText color={theme.colors.error.dark}>{error}</AppText>}

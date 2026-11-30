@@ -5,7 +5,7 @@ import { useAuth } from '../../src/features/auth';
 
 /**
  * App Shell Bottom Tabs Layout
- * Provides five core tabs: Trang chủ, Khay của tôi / Phòng tầng khay, Phiên trồng, Thông báo, and Hồ sơ.
+ * Provides five core tabs: Trang chủ, Khay của tôi / Phòng nuôi trồng, Đơn hàng, Thông báo, and Hồ sơ.
  */
 export default function TabsLayout() {
   const { canControlIot } = useAuth();
@@ -26,7 +26,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="tray"
         options={{
-          title: canControlIot ? 'Phòng tầng khay' : 'Khay của tôi',
+          title: canControlIot ? 'Phòng nuôi trồng' : 'Khay của tôi',
         }}
       />
       <Tabs.Screen

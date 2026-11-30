@@ -300,7 +300,7 @@ export const FloorDetailScreen: React.FC<FloorDetailScreenProps> = ({
     if (!hasActiveCultivatingSessions) {
       Alert.alert(
         'Không thể khởi động AUTO',
-        'Tầng hiện chưa có phiên nuôi trồng nào đang hoạt động. Bạn cần xếp khay cho phiên trồng ở mục Phòng tầng khay trước khi bật AUTO thiết bị thật.'
+        'Tầng hiện chưa có phiên nuôi trồng nào đang hoạt động. Bạn cần xếp khay cho phiên trồng ở mục Phòng nuôi trồng trước khi bật AUTO thiết bị thật.'
       );
       return;
     }

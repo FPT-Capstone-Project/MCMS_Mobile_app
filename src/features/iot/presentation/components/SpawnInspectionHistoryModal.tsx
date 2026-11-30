@@ -81,7 +81,7 @@ const SpawnInspectionHistoryModalContent: React.FC<{
       setInspections(data);
     } catch (err: any) {
       setErrorMessage(
-        err?.message || 'Không thể tải lịch sử kiểm tra phôi của phiên này.'
+        err?.message || 'Không thể tải lịch sử kiểm tra phôi của đơn hàng.'
       );
     } finally {
       setLoading(false);
@@ -140,10 +140,10 @@ const SpawnInspectionHistoryModalContent: React.FC<{
           <View style={styles.headerRow}>
             <View style={{ flex: 1 }}>
               <AppText variant="title" weight="bold">
-                Lịch sử kiểm tra phôi theo phiên
+                Lịch sử kiểm tra phôi
               </AppText>
               <AppText variant="caption" color={theme.colors.text.secondary}>
-                Phiên #{session.session_id} • {session.mushroom_name || 'Nấm giống'}
+                {session.order_id ? `Đơn hàng #${session.order_id} • ` : ''}{session.mushroom_name || 'Nấm giống'}
               </AppText>
             </View>
             <AppIconButton
@@ -158,7 +158,7 @@ const SpawnInspectionHistoryModalContent: React.FC<{
           <View style={styles.scopeNotice}>
             <Ionicons name="information-circle-outline" size={15} color={theme.colors.primary[600]} />
             <AppText variant="caption" color={theme.colors.primary[700]} style={{ flex: 1, marginLeft: 6 }}>
-              Lịch sử kiểm tra chất lượng bịch giống chung cho cả phiên trước khi gán khay.
+              Lịch sử kiểm tra chất lượng bịch giống chung của đơn hàng trước khi gán khay.
             </AppText>
           </View>
 
@@ -185,7 +185,7 @@ const SpawnInspectionHistoryModalContent: React.FC<{
                 Chưa có đợt kiểm tra nào
               </AppText>
               <AppText variant="caption" color={theme.colors.text.muted} align="center" style={{ marginTop: 4 }}>
-                Phiên này chưa ghi nhận đợt kiểm tra phôi giống nào. Vui lòng bấm &quot;Kiểm tra phôi&quot; để ghi nhận kết quả.
+                Đơn hàng này chưa ghi nhận đợt kiểm tra phôi giống nào. Vui lòng bấm &quot;Kiểm tra phôi&quot; để ghi nhận kết quả.
               </AppText>
             </View>
           ) : (

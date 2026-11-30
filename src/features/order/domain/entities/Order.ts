@@ -34,6 +34,7 @@ export interface OrderItem {
 }
 
 export interface CustomerOrder {
+  customer_name?: string;
   order_id: number;
   user_id: number;
   order_status: 'PENDING' | 'CONFIRMED' | 'PAID' | 'PROCESSING' | 'COMPLETED' | 'CANCELLED';
@@ -60,6 +61,7 @@ export interface CustomerOrder {
 }
 
 export interface BackendCustomerOrder {
+  customer_name?: string;
   order_id: number;
   user_id: number;
   subtotal?: number | string;

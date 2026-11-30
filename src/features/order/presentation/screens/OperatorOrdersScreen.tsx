@@ -16,7 +16,7 @@ type TrackedOrder = { orderId: number; customerName: string; requests: AdminHarv
 const filters: { value: OrderFilter; label: string }[] = [
   { value: 'ALL', label: 'Tất cả' },
   { value: 'DELIVERY_IN_PROGRESS', label: 'Đang vận chuyển' },
-  { value: 'PICKUP', label: 'Đến hái' },
+  { value: 'PICKUP', label: 'Thu hoạch tại trại' },
   { value: 'WAITING_DELIVERY', label: 'Chờ giao hàng' },
   { value: 'COMPLETED', label: 'Hoàn thành' },
 ];
@@ -39,7 +39,7 @@ export function OperatorOrdersScreen() {
       {(['harvest', 'delivery'] as const).map((value) => (
         <AppButton
           key={value}
-          title={value === 'harvest' ? 'Thu hoạch' : 'Giao hàng / đến hái'}
+          title={value === 'harvest' ? 'Thu hoạch' : 'Giao hàng / Thu hoạch tại trại'}
           variant={section === value ? 'primary' : 'outline'}
           size="sm"
           accessibilityState={{ selected: section === value }}
@@ -135,7 +135,7 @@ function DeliveryOrdersScreen({ headerAccessory }: { headerAccessory: React.Reac
     <View style={styles.screen}>
       <AppHeader
         title="Thu hoạch và giao hàng"
-        subtitle="Giao hàng và khách đến hái"
+        subtitle="Giao hàng và thu hoạch tại trại"
         showBack
         onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)')}
       />
@@ -161,7 +161,7 @@ function DeliveryOrdersScreen({ headerAccessory }: { headerAccessory: React.Reac
               {item.requests.map((request) => (
                 <View key={request.harvest_request_id} style={styles.requestRow}>
                   <AppText variant="bodySmall">
-                    Phiên #{request.session_id} · {request.harvest_method === 'DELIVERY' ? 'Giao hàng' : request.harvest_method === 'PICKUP' ? 'Đến hái' : 'Chưa chọn cách nhận'}
+                    Phiên #{request.session_id} · {request.harvest_method === 'DELIVERY' ? 'Giao hàng' : request.harvest_method === 'PICKUP' ? 'Thu hoạch tại trại' : 'Chưa chọn cách nhận'}
                   </AppText>
                   <AppText variant="caption" color={theme.colors.text.secondary}>
                     {isCompleted(request) ? 'Đã hoàn thành' : `Trạng thái: ${request.harvest_request_status}`}
@@ -216,7 +216,7 @@ function DeliveryOrdersScreen({ headerAccessory }: { headerAccessory: React.Reac
                     title="Không có đơn phù hợp"
                     description={filter === 'WAITING_DELIVERY'
                       ? 'Không có vận đơn nào đang chờ giao hàng.'
-                      : 'Các yêu cầu giao hàng hoặc đến hái sẽ hiển thị tại đây.'}
+                      : 'Các yêu cầu giao hàng hoặc thu hoạch tại trại sẽ hiển thị tại đây.'}
                   />
                 : undefined
           }

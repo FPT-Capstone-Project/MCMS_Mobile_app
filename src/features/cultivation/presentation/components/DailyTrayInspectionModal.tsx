@@ -21,11 +21,15 @@ import { trayQr, type GrowthStage, type TrayScan, type GrowthOverview } from '..
 import { cultivationRepository } from '../../data/repositories/CultivationRepository';
 import { AppError } from '../../../../core/errors/appError';
 
+const DEFAULT_TRAY_CONDITION = 'Bình thường';
+const DEFAULT_MUSHROOM_CONDITION = 'Phát triển bình thường';
+
 interface Props {
   visible: boolean;
   session: CultivationSessionAdmin | null;
   initialSessionTrayId?: number | null;
-  initialAction?: 'issue' | 'growth';
+  initialAction?: 'issue' | 'growth' | 'sanitation';
+  expectedTrayCode?: string;
   expectedTrayId?: number | null;
   onClose: () => void;
   onSuccess: () => void;
@@ -37,6 +41,7 @@ function TrayWorkflow({
   initialAction,
   session,
   expectedTrayId,
+  expectedTrayCode,
   initialSessionTrayId,
   onClose,
   onSuccess,
@@ -51,8 +56,8 @@ function TrayWorkflow({
     initialAction === 'growth' ? 'growth' : null
   );
   const [stage, setStage] = useState<GrowthStage | null>(null);
-  const [trayCondition, setTrayCondition] = useState('');
-  const [mushroomCondition, setMushroomCondition] = useState('');
+  const [trayCondition, setTrayCondition] = useState(DEFAULT_TRAY_CONDITION);
+  const [mushroomCondition, setMushroomCondition] = useState(DEFAULT_MUSHROOM_CONDITION);
   const [notes, setNotes] = useState('');
   const [title, setTitle] = useState('');
   const [type, setType] = useState('DISEASE');
@@ -104,8 +109,8 @@ function TrayWorkflow({
     setType('DISEASE');
     setSeverity('MEDIUM');
     setNotes('');
-    setTrayCondition('');
-    setMushroomCondition('');
+    setTrayCondition(DEFAULT_TRAY_CONDITION);
+    setMushroomCondition(DEFAULT_MUSHROOM_CONDITION);
     setStage(null);
     setExistingReport(false);
     setAttachmentId(null);
@@ -126,6 +131,16 @@ function TrayWorkflow({
     await work(async () => {
       const result = await trayQr.scan(data);
       const current = result.sessions[0];
+      if (initialAction === 'sanitation') {
+        if (expectedTrayId == null || Number(result.tray.tray_id) !== Number(expectedTrayId)) {
+          throw new Error(`Không đúng khay. Bạn đã quét ${result.tray.tray_code}. Hãy quét QR của khay ${expectedTrayCode ?? expectedTrayId}.`);
+        }
+        const cleanedTray = await trayQr.sanitize(data);
+        setScan({ ...result, tray: cleanedTray });
+        setNotice('Đã xác nhận vệ sinh khay ' + cleanedTray.tray_code + '.');
+        onSuccess();
+        return;
+      }
       if (
         (expectedTrayId && Number(result.tray.tray_id) !== Number(expectedTrayId)) ||
         (session && Number(current?.session_id) !== Number(session.session_id)) ||
@@ -141,6 +156,9 @@ function TrayWorkflow({
         setScanningGrowth(false);
         await saveGrowth(result, data);
         return;
+      }
+      if (initialAction === 'issue' && !current) {
+        throw new Error('Khay này chưa có hoạt động nuôi trồng để báo sự cố. Hãy quét lại đúng khay.');
       }
       const progress = current
         ? await trayQr.overview(current.session_id).catch(() => {
@@ -270,7 +288,8 @@ function TrayWorkflow({
       onClose();
     }
   }
-  const headerTitle = scanningGrowth ? 'Quét QR khay'
+  const headerTitle = initialAction === 'sanitation' ? 'Quét QR vệ sinh khay'
+    : scanningGrowth ? 'Quét QR khay'
     : action === 'growth' ? 'Cập nhật tiến độ'
     : action === 'issue' ? 'Báo cáo sự cố'
     : scan ? 'Khay ' + scan.tray.tray_code : 'Quét QR khay';
@@ -283,7 +302,9 @@ function TrayWorkflow({
           {!scan && (action !== 'growth' || scanningGrowth) && (
             <>
               <AppText>
-                {scanningGrowth && stage
+                {initialAction === 'sanitation'
+                  ? `Quét QR của khay ${expectedTrayCode ?? expectedTrayId} để xác nhận đã vệ sinh.`
+                  : scanningGrowth && stage
                   ? 'Quét khay để ghi nhận: ' + GROWTH_STAGE_LABELS[stage]
                   : 'Đưa tem QR trên khay vào khung camera.'}
               </AppText>
@@ -422,6 +443,7 @@ function TrayWorkflow({
                     editable={!lockedForm}
                     value={trayCondition}
                     onChangeText={setTrayCondition}
+                    selectTextOnFocus
                     maxLength={500}
                   />
                   <AppInput
@@ -429,6 +451,7 @@ function TrayWorkflow({
                     editable={!lockedForm}
                     value={mushroomCondition}
                     onChangeText={setMushroomCondition}
+                    selectTextOnFocus
                     maxLength={500}
                   />
                 </>
@@ -478,7 +501,7 @@ function TrayWorkflow({
               )}
               <AppInput
                 multiline
-                label={action === 'growth' ? 'Ghi chú' : 'Mô tả sự cố'}
+                label={action === 'growth' ? 'Ghi chú (không bắt buộc)' : 'Mô tả sự cố'}
                 value={notes}
                 editable={!lockedForm}
                 onChangeText={setNotes}

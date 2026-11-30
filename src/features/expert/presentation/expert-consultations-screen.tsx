@@ -232,12 +232,12 @@ export function ExpertConsultationsScreen() {
     }
   };
 
-  const closeConsultation = async () => {
-    if (!selectedConsultation || !diagnosis.trim() || actionLoading) return;
+  const closeConsultation = async (reply: string) => {
+    if (!selectedConsultation || !reply.trim() || actionLoading) return;
     setActionLoading(true);
     setDetailError(null);
     try {
-      await expertConsultationRepository.close(selectedConsultation.consultation_id, diagnosis.trim());
+      await expertConsultationRepository.close(selectedConsultation.consultation_id, reply.trim());
       await Promise.all([refreshSelectedDetails(), loadConsultations(true)]);
     } catch (error) {
       setDetailError(getErrorMessage(error, 'Chưa thể đóng tư vấn.'));
@@ -350,6 +350,9 @@ export function ExpertConsultationsScreen() {
     : false;
   const canRespond =
     selectedConsultation?.status === 'IN_PROGRESS' && assignedToCurrentUser;
+  const canCloseDirectly = canRespond && selectedIssue != null &&
+    !selectedConsultation?.treatments?.length &&
+    !['WAITING_REVIEW', 'MONITORING', 'RESOLVED'].includes(selectedIssue.status);
   const latestTreatment =
     selectedConsultation?.treatments?.[
       (selectedConsultation?.treatments?.length ?? 0) - 1
@@ -710,6 +713,10 @@ export function ExpertConsultationsScreen() {
                   />
                 ) : null}
 
+                <ConsultationChat key={selectedConsultation.consultation_id}
+                  id={selectedConsultation.consultation_id} expert onUpdate={updateConversation}
+                  actionBusy={actionLoading} onReplyAndClose={canCloseDirectly ? closeConsultation : undefined} />
+
                 {canRespond ? (
                   <AppCard elevation="xs" style={styles.detailCard}>
                     <AppText variant="label" weight="bold">
@@ -730,7 +737,7 @@ export function ExpertConsultationsScreen() {
                       onChangeText={setSolution}
                       multiline
                       inputStyle={styles.multilineInput}
-                      helperText="Có thể bỏ trống nếu cần trang trại bổ sung thông tin."
+                      helperText="Có thể bỏ trống khi kết thúc yêu cầu hoặc yêu cầu bổ sung thông tin."
                     />
                     <AppButton
                       title="Gửi chẩn đoán và hướng xử lý"
@@ -745,8 +752,8 @@ export function ExpertConsultationsScreen() {
                       disabled={actionLoading}
                       onPress={() => void handleRespond(true)}
                     />
-                    {!selectedConsultation.treatments?.length && !['WAITING_REVIEW', 'MONITORING', 'RESOLVED'].includes(selectedIssue.status) &&
-                      <AppButton title="Đóng tư vấn · Không cần xử lý thêm" variant="outline" disabled={!diagnosis.trim() || actionLoading} onPress={closeConsultation} />}
+                    {canCloseDirectly &&
+                      <AppButton title="Gửi kết luận và kết thúc yêu cầu" variant="outline" disabled={!diagnosis.trim() || actionLoading} onPress={() => void closeConsultation(diagnosis)} />}
                   </AppCard>
                 ) : null}
 
@@ -790,8 +797,6 @@ export function ExpertConsultationsScreen() {
                     onPress={handleResolveIssue}
                   />
                 ) : null}
-
-                <ConsultationChat key={selectedConsultation.consultation_id} id={selectedConsultation.consultation_id} expert onUpdate={updateConversation} />
 
                 {detailError ? (
                   <AppText variant="caption" color={theme.colors.error.main} selectable>
