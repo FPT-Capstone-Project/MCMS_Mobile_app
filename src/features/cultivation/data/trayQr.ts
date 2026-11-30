@@ -76,8 +76,8 @@ export const trayQr = {
     ).data.data;
   },
   async sanitize(token: string) {
-    await axiosClient.post(
+    return (await axiosClient.post<{ data: TrayScan['tray'] }>(
       `/api/cultivation-trays/qr/${encodeURIComponent(token)}/complete-sanitation`
-    );
+    )).data.data;
   },
 };

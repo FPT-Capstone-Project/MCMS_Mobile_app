@@ -214,7 +214,7 @@ const HarvestActionModalContent: React.FC<{
     if (!receivingMethod || actionLoading || !canEditReceiving) return;
     const scheduledAt = receivingMethod === 'PICKUP' ? parsePickupTime(pickupDate, pickupTime) : undefined;
     if (receivingMethod === 'PICKUP' && (!scheduledAt || !dateKey || !dateOptions.includes(dateKey) || Date.parse(scheduledAt) <= new Date().getTime() || !getCustomerPickupTimeOptions(dateKey).includes(pickupTime))) {
-      Alert.alert('Lịch hẹn chưa hợp lệ', 'Chọn ngày trong vòng 3 ngày từ khi phiên sẵn sàng, giờ từ 07:00 đến 17:00 theo mốc 15 phút và sau thời điểm hiện tại.');
+      Alert.alert('Lịch hẹn chưa hợp lệ', 'Chọn ngày trong vòng 3 ngày từ khi nấm sẵn sàng, giờ từ 07:00 đến 17:00 theo mốc 15 phút và sau thời điểm hiện tại.');
       return;
     }
     setActionLoading(true); setErrorMessage(null);
@@ -244,7 +244,7 @@ const HarvestActionModalContent: React.FC<{
       await iotRepository.startHarvest(harvestId);
       Alert.alert(
         'Bắt đầu thu hoạch',
-        `Đợt thu hoạch #${harvestId} đã bắt đầu. Phiên nuôi trồng đã chuyển sang trạng thái Đang thu hoạch.`
+        `Đợt thu hoạch #${harvestId} đã bắt đầu. Đơn hàng đã chuyển sang trạng thái Đang thu hoạch.`
       );
       await fetchHarvestInfo();
       await onSuccess();
@@ -358,7 +358,7 @@ const HarvestActionModalContent: React.FC<{
     const requestId = harvest.harvest_request_id;
     Alert.alert(
       'Xác nhận khách đã nhận nấm',
-      'Khách đã nhận đủ nấm tại nông trại? Xác nhận sẽ hoàn thành phiên và chuyển khay sang chờ vệ sinh.',
+      'Khách đã nhận đủ nấm tại nông trại? Xác nhận sẽ hoàn tất nuôi trồng và chuyển khay sang chờ vệ sinh.',
       [
         { text: 'Chưa nhận', style: 'cancel' },
         { text: 'Khách đã nhận', onPress: async () => {
@@ -367,7 +367,7 @@ const HarvestActionModalContent: React.FC<{
             await iotRepository.completeHarvestReceiving(requestId);
             await fetchHarvestInfo();
             await onSuccess();
-            Alert.alert('Đã hoàn thành phiên', `Phiên #${session.session_id} đã hoàn tất thu hoạch và bàn giao. Khay đang chờ vệ sinh.`);
+            Alert.alert('Đã hoàn tất nuôi trồng', `Đơn hàng #${session.order_id} đã hoàn tất thu hoạch và bàn giao. Khay đang chờ vệ sinh.`);
           } catch {
             setErrorMessage('Chưa xác nhận được bàn giao. Hãy tải lại thông tin để kiểm tra trạng thái trước khi thử lại.');
           } finally { setActionLoading(false); }
@@ -401,7 +401,7 @@ const HarvestActionModalContent: React.FC<{
                 Quy trình Thu hoạch
               </AppText>
               <AppText variant="caption" color={theme.colors.text.secondary}>
-                Phiên #{session.session_id} • {session.mushroom_name || 'Nấm giống'}
+                {session.order_id ? `Đơn hàng #${session.order_id} • ` : ''}{session.mushroom_name || 'Nấm giống'}
               </AppText>
             </View>
             <AppIconButton
@@ -441,13 +441,13 @@ const HarvestActionModalContent: React.FC<{
                     <Ionicons name="leaf" size={20} color={theme.colors.primary[600]} />
                     <View style={{ flex: 1 }}>
                       <AppText variant="bodySmall" weight="bold">
-                        Thông tin phiên trồng:
+                        Thông tin nuôi trồng:
                       </AppText>
                       <AppText variant="caption" color={theme.colors.text.secondary}>
                         • Khách hàng: <AppText variant="caption" weight="bold">{session.customer_name || 'Khách hàng SmartMush'}</AppText>
                       </AppText>
                       <AppText variant="caption" color={theme.colors.text.secondary}>
-                        • Trạng thái phiên: <AppText variant="caption" weight="bold">{sessionStatusLabel}</AppText>
+                        • Trạng thái nuôi trồng: <AppText variant="caption" weight="bold">{sessionStatusLabel}</AppText>
                       </AppText>
                       <AppText variant="caption" color={theme.colors.text.secondary}>
                         • Đánh giá thu hoạch: <AppText variant="caption" weight="bold" color={theme.colors.success.dark}>{formatHarvestStatusInHarvest(session.harvest_status || (session.harvest_ready ? 'HARVEST_READY' : 'NOT_READY'))}</AppText>
@@ -481,7 +481,7 @@ const HarvestActionModalContent: React.FC<{
                         <AppButton title="Khách đến nhận tại nông trại" variant={receivingMethod === 'PICKUP' ? 'primary' : 'outline'} disabled={actionLoading} onPress={() => setReceivingMethod('PICKUP')} />
                         <AppButton title="Giao hàng tận nơi" variant={receivingMethod === 'DELIVERY' ? 'primary' : 'outline'} disabled={actionLoading} onPress={() => setReceivingMethod('DELIVERY')} />
                         {receivingMethod === 'PICKUP' && <>
-                          <AppText variant="caption">Chọn ngày trong vòng 3 ngày từ khi phiên sẵn sàng.</AppText>
+                          <AppText variant="caption">Chọn ngày trong vòng 3 ngày từ khi nấm sẵn sàng.</AppText>
                           <PickupSchedulePicker
                             dates={dateOptions}
                             date={dateKey || ''}
@@ -681,7 +681,7 @@ const HarvestActionModalContent: React.FC<{
                     {harvest.status === 'PLANNED' && (
                       <View style={styles.actionSection}>
                         <AppText variant="caption" color={theme.colors.text.secondary}>
-                          Bắt đầu quy trình thu hoạch sẽ chuyển trạng thái phiên nuôi trồng sang Đang thu hoạch.
+                          Bắt đầu quy trình thu hoạch sẽ chuyển trạng thái nuôi trồng sang Đang thu hoạch.
                         </AppText>
                         <AppButton
                           title={actionLoading ? 'Đang khởi động...' : 'Bắt đầu thu hoạch ngay'}
@@ -726,7 +726,7 @@ const HarvestActionModalContent: React.FC<{
                             <AppText variant="caption" color={theme.colors.text.secondary}>
                               {handoverCompleted && harvest.completed_at
                                 ? `Bàn giao lúc: ${new Date(harvest.completed_at).toLocaleString('vi-VN')}`
-                                : 'Phiên sẽ hoàn thành sau khi xác nhận khách đã nhận nấm.'}
+                                : 'Quá trình nuôi trồng sẽ hoàn tất sau khi xác nhận khách đã nhận nấm.'}
                             </AppText>
                           </View>
                         </View>
@@ -775,7 +775,7 @@ const HarvestActionModalContent: React.FC<{
                         <View style={styles.handoverNotice}>
                           <Ionicons name="cube-outline" size={16} color={theme.colors.info.dark} />
                           <AppText variant="caption" color={theme.colors.info.dark} style={{ flex: 1 }}>
-                            {handoverCompleted ? 'Khách đã nhận nấm. Khay chuyển sang chờ vệ sinh trước khi sử dụng cho phiên mới.' : harvest.harvest_method === 'DELIVERY' ? 'Chờ giao hàng thành công đến khách. Gửi hàng cho đơn vị vận chuyển chưa hoàn tất phiên.' : 'Chờ khách đến nhận nấm tại nông trại theo lịch hẹn.'}
+                            {handoverCompleted ? 'Khách đã nhận nấm. Khay chuyển sang chờ vệ sinh trước khi sử dụng cho đơn hàng mới.' : harvest.harvest_method === 'DELIVERY' ? 'Chờ giao hàng thành công đến khách. Gửi hàng cho đơn vị vận chuyển chưa hoàn tất đơn hàng.' : 'Chờ khách đến nhận nấm tại nông trại theo lịch hẹn.'}
                           </AppText>
                         </View>
                       </View>

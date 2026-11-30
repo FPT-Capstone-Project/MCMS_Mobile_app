@@ -3,7 +3,7 @@ import { AppModal as Modal } from '../../../../shared/components/feedback/AppDia
 import { GROWTH_STAGE_LABELS } from '../../../../core/constants/growthStages';
 import { cultivationNote } from '../../domain/cultivationNotes';
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -99,6 +99,10 @@ const DailyTrayInspectionHistoryModalContent: React.FC<{
   onClose: () => void;
   onOpenCreateReport?: (sessionTrayId?: number | null, action?: 'issue') => void;
 }> = ({ visible, session, initialSessionTrayId, onClose, onOpenCreateReport }) => {
+  const [sheetPercent, setSheetPercent] = useState(80);
+  const backdropHeight = useRef(0);
+  const dragStart = useRef({ y: 0, percent: 80 });
+  const toggleHeight = () => setSheetPercent(value => value < 95 ? 95 : 60);
   const trays = useMemo(() => {
     const raw: NonNullable<CultivationSessionAdmin['trays']> = session.trays || [];
     return raw.filter((t) => {
@@ -193,10 +197,23 @@ const DailyTrayInspectionHistoryModalContent: React.FC<{
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+      <View style={styles.backdrop} onLayout={e => { backdropHeight.current = e.nativeEvent.layout.height; }}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={styles.sheetContainer}>
-          <View style={styles.dragHandle} />
+        <View style={[styles.sheetContainer, { height: `${sheetPercent}%` }]}>
+          <View style={styles.handleArea}
+            onStartShouldSetResponder={() => true}
+            onResponderGrant={e => { dragStart.current = { y: e.nativeEvent.pageY, percent: sheetPercent }; }}
+            onResponderMove={e => {
+              if (!backdropHeight.current) return;
+              const delta = (dragStart.current.y - e.nativeEvent.pageY) * 100 / backdropHeight.current;
+              if (Math.abs(dragStart.current.y - e.nativeEvent.pageY) >= 4)
+                setSheetPercent(Math.max(60, Math.min(95, dragStart.current.percent + delta)));
+            }}
+            onResponderRelease={e => { if (Math.abs(dragStart.current.y - e.nativeEvent.pageY) < 4) toggleHeight(); }}
+            accessible accessibilityRole="button" accessibilityLabel={sheetPercent < 95 ? 'Mở rộng lịch sử khay' : 'Thu gọn lịch sử khay'}
+            accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={toggleHeight}>
+            <View style={styles.dragHandle} />
+          </View>
 
           {/* Header */}
           <View style={styles.headerRow}>
@@ -208,7 +225,7 @@ const DailyTrayInspectionHistoryModalContent: React.FC<{
                 </AppText>
               </View>
               <AppText variant="caption" color={theme.colors.text.secondary}>
-                Phiên #{session.session_id} • {session.mushroom_name || 'Nấm giống'}
+                {session.order_id ? `Đơn hàng #${session.order_id} • ` : ''}{session.mushroom_name || 'Nấm giống'}
               </AppText>
             </View>
 
@@ -220,230 +237,220 @@ const DailyTrayInspectionHistoryModalContent: React.FC<{
             />
           </View>
 
-          {/* Info Banner */}
-          <View style={styles.infoBanner}>
-            <Ionicons name="information-circle-outline" size={15} color={theme.colors.info.dark} />
-            <AppText variant="caption" color={theme.colors.info.dark} style={{ flex: 1, marginLeft: 4 }}>
-              Nhật ký ảnh & tiến độ sinh trưởng từng khay riêng biệt qua các ngày nuôi trồng.
-            </AppText>
-          </View>
+          <ScrollView style={styles.listArea} showsVerticalScrollIndicator keyboardShouldPersistTaps="handled">
+            {/* Info Banner */}
+            <View style={styles.infoBanner}>
+              <Ionicons name="information-circle-outline" size={15} color={theme.colors.info.dark} />
+              <AppText variant="caption" color={theme.colors.info.dark} style={{ flex: 1, marginLeft: 4 }}>
+                Nhật ký ảnh & tiến độ sinh trưởng từng khay riêng biệt qua các ngày nuôi trồng.
+              </AppText>
+            </View>
 
-          {/* Tray Filter Tabs */}
-          {trays.length > 0 && (
-            <View style={styles.filterTabsWrap}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterTabsScroll}>
-                <Pressable
-                  onPress={() => setSelectedTrayId(null)}
-                  style={[styles.filterPill, selectedTrayId === null && styles.filterPillActive]}
-                >
-                  <AppText
-                    variant="caption"
-                    weight={selectedTrayId === null ? 'bold' : 'normal'}
-                    color={selectedTrayId === null ? '#FFFFFF' : theme.colors.text.primary}
+            {/* Tray Filter Tabs */}
+            {trays.length > 0 && (
+              <View style={styles.filterTabsWrap}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterTabsScroll}>
+                  <Pressable
+                    onPress={() => setSelectedTrayId(null)}
+                    style={[styles.filterPill, selectedTrayId === null && styles.filterPillActive]}
                   >
-                    Tất cả các khay ({trays.length})
-                  </AppText>
-                </Pressable>
-
-                {trays.map((t) => {
-                  const isSelected = selectedTrayId === t.session_tray_id;
-                  return (
-                    <Pressable
-                      key={t.session_tray_id}
-                      onPress={() => setSelectedTrayId(t.session_tray_id)}
-                      style={[styles.filterPill, isSelected && styles.filterPillActive]}
+                    <AppText
+                      variant="caption"
+                      weight={selectedTrayId === null ? 'bold' : 'normal'}
+                      color={selectedTrayId === null ? '#FFFFFF' : theme.colors.text.primary}
                     >
-                      <Ionicons
-                        name="cube"
-                        size={12}
-                        color={isSelected ? '#FFFFFF' : theme.colors.primary[600]}
-                      />
-                      <AppText
-                        variant="caption"
-                        weight={isSelected ? 'bold' : 'normal'}
-                        color={isSelected ? '#FFFFFF' : theme.colors.text.primary}
-                        style={{ marginLeft: 4 }}
+                      Tất cả các khay ({trays.length})
+                    </AppText>
+                  </Pressable>
+
+                  {trays.map((t) => {
+                    const isSelected = selectedTrayId === t.session_tray_id;
+                    return (
+                      <Pressable
+                        key={t.session_tray_id}
+                        onPress={() => setSelectedTrayId(t.session_tray_id)}
+                        style={[styles.filterPill, isSelected && styles.filterPillActive]}
                       >
-                        {t.tray_code}
-                      </AppText>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          )}
+                        <Ionicons
+                          name="cube"
+                          size={12}
+                          color={isSelected ? '#FFFFFF' : theme.colors.primary[600]}
+                        />
+                        <AppText
+                          variant="caption"
+                          weight={isSelected ? 'bold' : 'normal'}
+                          color={isSelected ? '#FFFFFF' : theme.colors.text.primary}
+                          style={{ marginLeft: 4 }}
+                        >
+                          {t.tray_code}
+                        </AppText>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            )}
 
-          <AppDivider spacing="xs" />
+            <AppDivider spacing="xs" />
 
-          {/* Main Inspection List */}
-          {loading ? (
-            <View style={styles.centerLoading}>
-              <ActivityIndicator size="large" color={theme.colors.primary[600]} />
-              <AppText variant="caption" color={theme.colors.text.secondary} style={{ marginTop: 8 }}>
-                Đang nạp báo cáo hằng ngày...
-              </AppText>
-            </View>
-          ) : errorMessage ? (
-            <View style={styles.errorContainer}>
-              <Ionicons name="alert-circle-outline" size={36} color={theme.colors.error.main} />
-              <AppText variant="bodySmall" color={theme.colors.error.dark} align="center" style={{ marginTop: 6 }}>
-                {errorMessage}
-              </AppText>
-              <AppButton
-                title="Tải lại"
-                variant="outline"
-                size="sm"
-                onPress={() => void loadHistory()}
-                style={{ marginTop: 8 }}
-              />
-            </View>
-          ) : inspections.length === 0 ? (
-            <View style={styles.emptyContainer}>
-              <Ionicons name="camera-outline" size={44} color={theme.colors.text.muted} />
-              <AppText variant="bodyMedium" weight="bold" color={theme.colors.text.secondary} style={{ marginTop: 8 }}>
-                Chưa có báo cáo khay nào
-              </AppText>
-              <AppText variant="caption" color={theme.colors.text.muted} align="center" style={{ marginTop: 4, paddingHorizontal: 16 }}>
-                {selectedTrayId
-                  ? 'Khay này chưa có báo cáo ảnh sinh trưởng nào.'
-                  : 'Chưa có khay nào trong phiên được tạo báo cáo hằng ngày.'}
-              </AppText>
-              {onOpenCreateReport && (
+            {/* Main Inspection List */}
+            {loading ? (
+              <View style={styles.centerLoading}>
+                <ActivityIndicator size="large" color={theme.colors.primary[600]} />
+                <AppText variant="caption" color={theme.colors.text.secondary} style={{ marginTop: 8 }}>
+                  Đang tải lịch sử khay…
+                </AppText>
+              </View>
+            ) : errorMessage ? (
+              <View style={styles.errorContainer}>
+                <Ionicons name="alert-circle-outline" size={36} color={theme.colors.error.main} />
+                <AppText variant="bodySmall" color={theme.colors.error.dark} align="center" style={{ marginTop: 6 }}>
+                  {errorMessage}
+                </AppText>
                 <AppButton
-                  title="Tạo báo cáo khay ngay"
-                  variant="primary"
+                  title="Tải lại"
+                  variant="outline"
                   size="sm"
-                  leftIcon={<Ionicons name="add-circle" size={16} color="#FFFFFF" />}
-                  onPress={() => {
-                    onClose();
-                    onOpenCreateReport(selectedTrayId);
-                  }}
-                  style={{ marginTop: 12 }}
+                  onPress={() => void loadHistory()}
+                  style={{ marginTop: 8 }}
                 />
-              )}
-            </View>
-          ) : (
-            <ScrollView style={styles.listArea} showsVerticalScrollIndicator={false}>
-              {inspections.map((item, index) => {
-                const stageConfig = (item.growthStage ? STAGE_LABELS[item.growthStage] : null) || {
-                  label: item.growthStage || 'Chưa cập nhật phiên',
-                  color: theme.colors.text.secondary,
-                  bg: theme.colors.neutral[100],
-                };
-                const dateFormatted = item.inspectionDate
-                  ? new Date(item.inspectionDate).toLocaleString('vi-VN')
-                  : 'Chưa rõ';
+              </View>
+            ) : inspections.length === 0 ? (
+              <View style={styles.emptyContainer}>
+                <Ionicons name="camera-outline" size={44} color={theme.colors.text.muted} />
+                <AppText variant="bodyMedium" weight="bold" color={theme.colors.text.secondary} style={{ marginTop: 8 }}>
+                  Chưa có báo cáo khay nào
+                </AppText>
+                <AppText variant="caption" color={theme.colors.text.muted} align="center" style={{ marginTop: 4, paddingHorizontal: 16 }}>
+                  {selectedTrayId
+                    ? 'Khay này chưa có báo cáo ảnh sinh trưởng nào.'
+                    : 'Chưa có bản ghi nào cho các khay của đơn hàng.'}
+                </AppText>
 
-                return (
-                  <AppCard key={item.inspectionId || index} elevation="xs" style={styles.itemCard}>
-                    {/* Top Row: Tray Code & Date & Stage Badge */}
-                    <View style={styles.cardHeaderRow}>
-                      <View style={{ flex: 1 }}>
-                        <View style={styles.trayCodeRow}>
-                          <Ionicons name="cube" size={14} color={theme.colors.primary[600]} />
-                          <AppText variant="bodySmall" weight="bold" color={theme.colors.primary[700]} style={{ marginLeft: 4 }}>
-                            {item.trayCode || item.trayName || `Khay #${item.sessionTrayId}`}
+              </View>
+            ) : (
+              <View>
+                {inspections.map((item, index) => {
+                  const stageConfig = (item.growthStage ? STAGE_LABELS[item.growthStage] : null) || {
+                    label: item.growthStage || 'Chưa cập nhật giai đoạn',
+                    color: theme.colors.text.secondary,
+                    bg: theme.colors.neutral[100],
+                  };
+                  const dateFormatted = item.inspectionDate
+                    ? new Date(item.inspectionDate).toLocaleString('vi-VN')
+                    : 'Chưa rõ';
+
+                  return (
+                    <AppCard key={item.inspectionId || index} elevation="xs" style={styles.itemCard}>
+                      {/* Top Row: Tray Code & Date & Stage Badge */}
+                      <View style={styles.cardHeaderRow}>
+                        <View style={{ flex: 1 }}>
+                          <View style={styles.trayCodeRow}>
+                            <Ionicons name="cube" size={14} color={theme.colors.primary[600]} />
+                            <AppText variant="bodySmall" weight="bold" color={theme.colors.primary[700]} style={{ marginLeft: 4 }}>
+                              {item.trayCode || item.trayName || `Khay #${item.sessionTrayId}`}
+                            </AppText>
+                          </View>
+                          <AppText variant="caption" color={theme.colors.text.muted} style={{ marginTop: 2 }}>
+                            {dateFormatted}
                           </AppText>
                         </View>
-                        <AppText variant="caption" color={theme.colors.text.muted} style={{ marginTop: 2 }}>
-                          {dateFormatted}
-                        </AppText>
+
+                        <View style={[styles.stageBadge, { backgroundColor: stageConfig.bg }]}>
+                          <AppText variant="caption" weight="bold" color={stageConfig.color}>
+                            Giai đoạn: {stageConfig.label}
+                          </AppText>
+                        </View>
                       </View>
 
-                      <View style={[styles.stageBadge, { backgroundColor: stageConfig.bg }]}>
-                        <AppText variant="caption" weight="bold" color={stageConfig.color}>
-                          Phiên: {stageConfig.label}
-                        </AppText>
+                      <AppDivider spacing="xs" />
+
+                      {/* Conditions */}
+                      <View style={styles.conditionsBox}>
+                        <View style={styles.conditionLine}>
+                          <Ionicons name="shield-checkmark-outline" size={13} color={theme.colors.text.secondary} />
+                          <AppText variant="caption" color={theme.colors.text.secondary} style={{ marginLeft: 4, flex: 1 }}>
+                            Tình trạng khay: <AppText variant="caption" weight="semibold">{formatConditionText(item.trayCondition)}</AppText>
+                          </AppText>
+                        </View>
+                        <View style={[styles.conditionLine, { marginTop: 3 }]}>
+                          <Ionicons name="leaf-outline" size={13} color={theme.colors.success.dark} />
+                          <AppText variant="caption" color={theme.colors.text.secondary} style={{ marginLeft: 4, flex: 1 }}>
+                            Tình trạng nấm: <AppText variant="caption" weight="semibold">{formatConditionText(item.mushroomCondition)}</AppText>
+                          </AppText>
+                        </View>
                       </View>
-                    </View>
 
-                    <AppDivider spacing="xs" />
+                      {/* Notes */}
+                      {item.notes ? (
+                        <View style={styles.notesBox}>
+                          <AppText variant="caption" color={theme.colors.text.secondary}>
+                            <AppText variant="caption" weight="bold">Ghi chú: </AppText>
+                            {cultivationNote(item.notes)}
+                          </AppText>
+                        </View>
+                      ) : null}
 
-                    {/* Conditions */}
-                    <View style={styles.conditionsBox}>
-                      <View style={styles.conditionLine}>
-                        <Ionicons name="shield-checkmark-outline" size={13} color={theme.colors.text.secondary} />
-                        <AppText variant="caption" color={theme.colors.text.secondary} style={{ marginLeft: 4, flex: 1 }}>
-                          Tình trạng khay: <AppText variant="caption" weight="semibold">{formatConditionText(item.trayCondition)}</AppText>
+                      {['CULTIVATING', 'HARVEST_READY', 'HARVESTING'].includes(session.status) && !!item.inspectionId && !!item.sessionTrayId && (
+                        <AppButton title="Quét QR báo sự cố" variant="outline" size="sm" onPress={() => onOpenCreateReport?.(item.sessionTrayId, 'issue')} />
+                      )}
+                      {/* Inspector info */}
+                      {item.inspectedByName ? (
+                        <AppText variant="caption" color={theme.colors.text.muted} style={{ marginTop: 4 }}>
+                          Người báo cáo: {item.inspectedByName}
                         </AppText>
-                      </View>
-                      <View style={[styles.conditionLine, { marginTop: 3 }]}>
-                        <Ionicons name="leaf-outline" size={13} color={theme.colors.success.dark} />
-                        <AppText variant="caption" color={theme.colors.text.secondary} style={{ marginLeft: 4, flex: 1 }}>
-                          Tình trạng nấm: <AppText variant="caption" weight="semibold">{formatConditionText(item.mushroomCondition)}</AppText>
-                        </AppText>
-                      </View>
-                    </View>
+                      ) : null}
 
-                    {/* Notes */}
-                    {item.notes ? (
-                      <View style={styles.notesBox}>
-                        <AppText variant="caption" color={theme.colors.text.secondary}>
-                          <AppText variant="caption" weight="bold">Ghi chú: </AppText>
-                          {cultivationNote(item.notes)}
-                        </AppText>
-                      </View>
-                    ) : null}
-
-                    {['CULTIVATING', 'HARVEST_READY', 'HARVESTING'].includes(session.status) && !!item.inspectionId && !!item.sessionTrayId && (
-                      <AppButton title="Quét QR báo sự cố" variant="outline" size="sm" onPress={() => onOpenCreateReport?.(item.sessionTrayId, 'issue')} />
-                    )}
-                    {/* Inspector info */}
-                    {item.inspectedByName ? (
-                      <AppText variant="caption" color={theme.colors.text.muted} style={{ marginTop: 4 }}>
-                        Người báo cáo: {item.inspectedByName}
-                      </AppText>
-                    ) : null}
-
-                    {/* Image Thumbnails Gallery */}
-                    {item.images && item.images.length > 0 && (
-                      <View style={styles.imagesGalleryWrap}>
-                        <AppText variant="caption" weight="bold" color={theme.colors.text.secondary} style={{ marginBottom: 4 }}>
-                          Hình ảnh chụp thực tế ({item.images.length} ảnh):
-                        </AppText>
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.galleryScroll}>
-                          {item.images.map((img) => (
-                            <Pressable
-                              key={img.imageId}
-                              onPress={() => handleOpenFullscreenImage(img, item)}
-                              style={styles.thumbnailWrap}
-                            >
-                              <Image source={{ uri: img.imageUrl }} style={styles.thumbnailImage} />
-                              <View style={styles.zoomPill}>
-                                <Ionicons name="expand" size={11} color="#FFFFFF" />
-                              </View>
-                              {img.caption ? (
-                                <View style={styles.thumbnailCaptionBg}>
-                                  <AppText variant="caption" numberOfLines={1} color="#FFFFFF" style={styles.captionText}>
-                                    {img.caption}
-                                  </AppText>
+                      {/* Image Thumbnails Gallery */}
+                      {item.images && item.images.length > 0 && (
+                        <View style={styles.imagesGalleryWrap}>
+                          <AppText variant="caption" weight="bold" color={theme.colors.text.secondary} style={{ marginBottom: 4 }}>
+                            Hình ảnh chụp thực tế ({item.images.length} ảnh):
+                          </AppText>
+                          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.galleryScroll}>
+                            {item.images.map((img) => (
+                              <Pressable
+                                key={img.imageId}
+                                onPress={() => handleOpenFullscreenImage(img, item)}
+                                style={styles.thumbnailWrap}
+                              >
+                                <Image source={{ uri: img.imageUrl }} style={styles.thumbnailImage} />
+                                <View style={styles.zoomPill}>
+                                  <Ionicons name="expand" size={11} color="#FFFFFF" />
                                 </View>
-                              ) : null}
-                            </Pressable>
-                          ))}
-                        </ScrollView>
-                      </View>
-                    )}
-                  </AppCard>
-                );
-              })}
-              <View style={{ height: 24 }} />
-            </ScrollView>
-          )}
+                                {img.caption ? (
+                                  <View style={styles.thumbnailCaptionBg}>
+                                    <AppText variant="caption" numberOfLines={1} color="#FFFFFF" style={styles.captionText}>
+                                      {img.caption}
+                                    </AppText>
+                                  </View>
+                                ) : null}
+                              </Pressable>
+                            ))}
+                          </ScrollView>
+                        </View>
+                      )}
+                    </AppCard>
+                  );
+                })}
+                <View style={{ height: 24 }} />
+              </View>
+            )}
+          </ScrollView>
 
           {/* Footer Action */}
           {onOpenCreateReport && (
             <View style={styles.footerRow}>
               <AppButton
-                title="Tạo báo cáo khay mới"
+                title="Quét QR báo sự cố"
                 variant="primary"
                 size="md"
                 leftIcon={<Ionicons name="camera" size={18} color="#FFFFFF" />}
                 onPress={() => {
                   onClose();
-                  onOpenCreateReport(selectedTrayId);
+                  onOpenCreateReport(selectedTrayId, 'issue');
                 }}
-                style={{ flex: 1 }}
+                fullWidth
               />
             </View>
           )}
@@ -515,8 +522,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing.md,
     paddingTop: theme.spacing.xs,
     paddingBottom: theme.spacing.lg,
-    maxHeight: '90%',
-    minHeight: '60%',
+  },
+  handleArea: {
+    height: 32,
+    justifyContent: 'center',
   },
   dragHandle: {
     width: 40,
@@ -524,7 +533,6 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.neutral[300],
     borderRadius: 2,
     alignSelf: 'center',
-    marginBottom: theme.spacing.xs,
   },
   headerRow: {
     flexDirection: 'row',

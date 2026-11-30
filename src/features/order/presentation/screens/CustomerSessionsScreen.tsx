@@ -12,12 +12,13 @@ import { AppAlert, AppModal } from '../../../../shared/components/feedback/AppDi
 import { MushroomImage } from '../../../../shared/components/MushroomImage';
 import { useAuth } from '../../../auth';
 import { ABOUT_US_INFO } from '../../../profile/data/policiesData';
-import { lifecycleStatusLabel } from '../../../cultivation/domain/sessionWorkflow';
+import { lifecycleStatusLabel, statusLabel } from '../../../cultivation/domain/sessionWorkflow';
 import type { CustomerTrayCard } from '../../../tray/domain/entities/Tray';
 import { CustomerTrayDetail } from '../../../tray/presentation/components/CustomerTrayDetail';
 import { useGetMyComplaintsQuery, type OrderComplaint } from '../../data/complaintApi';
 import { useGetAllCustomerSessionsQuery } from '../../data/customerSessionApi';
 import { orderRepository } from '../../data/repositories/OrderRepository';
+import { completedOrdersLast } from '../../domain/orderList';
 import { useCancelHarvestRequestMutation, useConfirmDeliveryReceiptMutation, useGetOrderShipmentsQuery } from '../../data/shipmentApi';
 import { CompletedOrderReportModal } from '../components/CompletedOrderReportModal';
 import { HarvestReceivingModal } from '../components/HarvestReceivingModal';
@@ -243,7 +244,7 @@ function SessionTimelineCard({
     if (!sessionShipment || !canConfirmReceipt || confirmReceiptState.isLoading) return;
     AppAlert.alert(
       'Xác nhận đã nhận nấm',
-      `Bạn xác nhận đã nhận đầy đủ nấm của phiên #${session.session_id}? Hành động này sẽ hoàn tất bàn giao phiên.`,
+      `Bạn xác nhận đã nhận đầy đủ nấm của đơn hàng #${orderId}?`,
       [
         { text: 'Chưa nhận', style: 'cancel' },
         {
@@ -255,7 +256,7 @@ function SessionTimelineCard({
                 shipmentId: sessionShipment.shipment_id,
               }).unwrap();
               onReceiptConfirmed();
-              AppAlert.alert('Đã xác nhận', 'Phiên đã được cập nhật thành đã nhận nấm.');
+              AppAlert.alert('Đã xác nhận', 'Đã ghi nhận bạn nhận đủ nấm.');
             } catch (error) {
               const message = typeof error === 'object' && error !== null && 'message' in error
                 ? String(error.message)
@@ -275,7 +276,7 @@ function SessionTimelineCard({
         <View style={styles.cardTitle}>
           <AppText variant="bodyMedium" weight="bold">{session.mushroom_name}</AppText>
           <AppText variant="caption" color={theme.colors.text.secondary}>
-            Phiên #{session.session_id} · {sessionProgressLabel(session)}
+            {sessionProgressLabel(session)}
           </AppText>
         </View>
         <Ionicons name="leaf-outline" size={22} color={theme.colors.primary[600]} />
@@ -310,9 +311,9 @@ function SessionTimelineCard({
                 catch (e) {
                   if (typeof e === 'object' && e !== null && 'status' in e && e.status === 409) {
                     onReceiptConfirmed();
-                    AppAlert.alert('Chưa hủy được', 'Yêu cầu không còn hợp lệ hoặc trạng thái phiên đã thay đổi. Vui lòng kiểm tra lại.');
+                    AppAlert.alert('Chưa hủy được', 'Yêu cầu không còn hợp lệ hoặc tiến độ nuôi trồng đã thay đổi. Vui lòng kiểm tra lại.');
                   } else {
-                    AppAlert.alert('Chưa hủy được', typeof e === 'object' && e && 'message' in e ? String(e.message) : 'Vui lòng tải lại phiên.');
+                    AppAlert.alert('Chưa hủy được', typeof e === 'object' && e && 'message' in e ? String(e.message) : 'Vui lòng tải lại đơn hàng.');
                   }
                 }
               } },
@@ -332,7 +333,7 @@ function SessionTimelineCard({
         onConfirmReceipt={confirmReceived}
       />
       {sessionDetail ? (
-        <AppButton title="Xem chi tiết phiên và khay" variant="outline" size="sm" onPress={onOpen} />
+        <AppButton title="Xem chi tiết nuôi trồng và khay" variant="outline" size="sm" onPress={onOpen} />
       ) : (
         <AppText variant="caption" color={theme.colors.text.secondary}>
           Chi tiết khay chưa tải được.
@@ -344,6 +345,7 @@ function SessionTimelineCard({
 
 function OrderTimelineCard({
   order,
+  customerName,
   cultivation,
   sessionDetails,
   sessionFilter,
@@ -357,6 +359,7 @@ function OrderTimelineCard({
   onOpenReport,
 }: {
   order: CustomerOrder;
+  customerName: string;
   cultivation: CultivationLoadState | undefined;
   sessionDetails: Map<number, CustomerSession>;
   sessionFilter: SessionTimelineFilter;
@@ -369,6 +372,7 @@ function OrderTimelineCard({
   onChooseReceiving: (session: CultivationSession) => void;
   onOpenReport: () => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const sessions = cultivation?.data?.sessions ?? [];
   const visibleSessions = sessions.filter((session) => customerSessionMatchesFilter(session, sessionFilter));
   const deliverySelected = sessions.some((session) =>
@@ -379,18 +383,21 @@ function OrderTimelineCard({
 
   return (
     <AppCard elevation="sm" style={styles.orderCard}>
-      <View style={styles.orderHeading}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={styles.orderHeading}>
         <View style={styles.cardTitle}>
           <AppText variant="bodyMedium" weight="bold">Đơn hàng #{order.order_id}</AppText>
           <AppText variant="caption" color={theme.colors.text.secondary}>
-            Đã thanh toán · {formatDate(order.created_at)}
+            {customerName} · {formatDate(order.created_at)}
+            {' · '}{order.payment_status === 'PENDING' ? 'Chưa thanh toán' : statusLabel(order.payment_status)}
           </AppText>
         </View>
         <AppText variant="captionMedium" weight="bold" color={theme.colors.success.dark}>
           {formatVND(order.total_amount)}
         </AppText>
-      </View>
-
+      </Pressable>
+      <AppText>{[order.package_name, order.mushroom_name].filter(Boolean).join(' · ') || 'Chưa có thông tin sản phẩm'}</AppText>
+      <AppButton title={expanded ? 'Thu gọn' : 'Xem đơn hàng'} variant="outline" size="sm" onPress={() => setExpanded(!expanded)} />
+      {expanded && <>
       <AppText variant="label" weight="bold">Tiến trình đơn hàng</AppText>
       {cultivation?.loading ? <ActivityIndicator color={theme.colors.primary[600]} /> : null}
       {cultivation?.error ? (
@@ -403,7 +410,7 @@ function OrderTimelineCard({
       ) : null}
       {!cultivation?.loading && !cultivation?.error && sessions.length === 0 ? (
         <AppText variant="bodySmall" color={theme.colors.text.secondary}>
-          Đã thanh toán · Trang trại đang chuẩn bị phiên nuôi trồng.
+          {order.order_status === 'CANCELLED' ? 'Đơn hàng đã hủy.' : order.payment_status === 'PAID' ? 'Trang trại đang chuẩn bị nuôi trồng.' : 'Đơn hàng chưa bắt đầu nuôi trồng.'}
         </AppText>
       ) : null}
       {visibleSessions.map((session) => (
@@ -438,13 +445,14 @@ function OrderTimelineCard({
       ) : null}
       {sessionFilter !== 'RECEIVING_METHOD' && completed ? (
         <AppButton
-          title="Xem tổng kết phiên"
+          title="Xem tổng kết đơn hàng"
           variant="outline"
           size="sm"
           leftIcon={<Ionicons name="document-text-outline" size={17} color={theme.colors.primary[600]} />}
           onPress={onOpenReport}
         />
       ) : null}
+      </>}
     </AppCard>
   );
 }
@@ -462,7 +470,7 @@ function TrayCard({ tray, label, onOpen }: {
     >
       <AppCard variant="outlined" style={styles.card}>
         <AppText variant="bodyMedium" weight="bold">{label}</AppText>
-        <AppText variant="bodySmall">Gán vào phiên: {customerTrayAssignmentLabel(tray.assignment_status)}</AppText>
+        <AppText variant="bodySmall">Trạng thái gán khay: {customerTrayAssignmentLabel(tray.assignment_status)}</AppText>
         {tray.assignment_status.toUpperCase() === 'ACTIVE' ? (
           <AppText variant="bodySmall">Trạng thái khay: {customerTrayStatusLabel(tray.tray_status)}</AppText>
         ) : null}
@@ -485,7 +493,7 @@ function SessionDetail({ session, onClose }: { session: CustomerSession; onClose
   return (
     <AppModal visible animationType="slide" onRequestClose={onClose}>
       <View style={styles.screen}>
-        <AppHeader title="Chi tiết phiên" subtitle={`Phiên #${session.session_id}`} showBack onBack={onClose} />
+        <AppHeader title="Chi tiết nuôi trồng" subtitle={`Đơn hàng #${session.order_id}`} showBack onBack={onClose} />
         <ScreenContainer edges={['left', 'right', 'bottom']} keyboardAvoiding={false}>
           <FlatList
             data={session.trays}
@@ -506,11 +514,11 @@ function SessionDetail({ session, onClose }: { session: CustomerSession; onClose
                 <AppText variant="caption" color={theme.colors.text.secondary}>
                   Bắt đầu: {formatDate(session.start_at)} · Kết thúc: {formatDate(session.end_at)}
                 </AppText>
-                <AppText variant="bodyMedium" weight="bold">Khay của phiên ({session.trays.length})</AppText>
+                <AppText variant="bodyMedium" weight="bold">Khay nuôi trồng ({session.trays.length})</AppText>
               </View>
             }
             ListEmptyComponent={
-              <AppEmptyState title="Chưa có khay được gán" description="Vị trí và trạng thái sẽ xuất hiện khi khay được gán vào phiên." />
+              <AppEmptyState title="Chưa có khay được gán" description="Vị trí và trạng thái sẽ xuất hiện khi trang trại xếp khay." />
             }
           />
         </ScreenContainer>
@@ -576,12 +584,17 @@ export function CustomerSessionsScreen() {
     () => new Map(sessionDetails.map((session) => [session.session_id, session])),
     [sessionDetails],
   );
-  const visibleOrders = useMemo(() => orders.filter((order) => {
-    if (sessionFilter === 'ALL') return true;
-    const cultivation = cultivationByOrder[order.order_id];
-    if (!cultivation?.data || cultivation.loading || cultivation.error) return true;
-    return cultivation.data.sessions.some((session) => customerSessionMatchesFilter(session, sessionFilter));
-  }), [cultivationByOrder, orders, sessionFilter]);
+  const visibleOrders = useMemo(() => {
+    if (sessionFilter === 'ALL') {
+      return completedOrdersLast(orders, id => cultivationByOrder[id]?.data?.sessions);
+    }
+    return orders.filter((order) => {
+      if (order.payment_status !== 'PAID') return false;
+      const cultivation = cultivationByOrder[order.order_id];
+      if (!cultivation?.data || cultivation.loading || cultivation.error) return true;
+      return cultivation.data.sessions.some((session) => customerSessionMatchesFilter(session, sessionFilter));
+    });
+  }, [cultivationByOrder, orders, sessionFilter]);
 
   const loadCultivationStatus = useCallback(async (orderId: number) => {
     setCultivationByOrder((current) => ({
@@ -616,7 +629,7 @@ export function CustomerSessionsScreen() {
       const paidOrders = allOrders
         .filter((order) => order.payment_status?.toUpperCase() === 'PAID')
         .sort((left, right) => Date.parse(right.created_at ?? '') - Date.parse(left.created_at ?? ''));
-      setOrders(paidOrders);
+      setOrders(allOrders);
       setCultivationByOrder(Object.fromEntries(
         paidOrders.map((order) => [order.order_id, { loading: true }]),
       ));
@@ -637,7 +650,7 @@ export function CustomerSessionsScreen() {
       });
       setCultivationByOrder(nextState);
     } catch (error: unknown) {
-      setOrdersError(error instanceof Error ? error.message : 'Không thể tải đơn hàng đã thanh toán.');
+      setOrdersError(error instanceof Error ? error.message : 'Không thể tải danh sách đơn hàng.');
     } finally {
       setLoadingOrders(false);
     }
@@ -665,8 +678,8 @@ export function CustomerSessionsScreen() {
   return (
     <View style={styles.screen}>
       <AppHeader
-        title="Phiên của tôi"
-        subtitle="Theo dõi đơn đã thanh toán đến khi hoàn tất"
+        title="Đơn hàng của tôi"
+        subtitle="Theo dõi đơn hàng và tiến độ nuôi trồng"
         rightAction={
           <AppButton
             title="Đơn hàng & QR"
@@ -718,8 +731,8 @@ export function CustomerSessionsScreen() {
             <ActivityIndicator color={theme.colors.primary[600]} />
           ) : !ordersError && orders.length === 0 ? (
             <AppEmptyState
-              title="Chưa có đơn đã thanh toán"
-              description="Sau khi thanh toán, đơn hàng sẽ xuất hiện tại đây để bạn theo dõi toàn bộ quá trình."
+              title="Chưa có đơn hàng"
+              description="Đơn hàng sẽ xuất hiện tại đây sau khi bạn đặt."
             />
           ) : loadingOrders && sessionFilter === 'RECEIVING_METHOD' ? (
             <ActivityIndicator color={theme.colors.primary[600]} />
@@ -727,15 +740,15 @@ export function CustomerSessionsScreen() {
             <AppEmptyState
               title={
                 sessionFilter === 'COMPLETED'
-                  ? 'Chưa có phiên hoàn thành'
+                  ? 'Chưa có đơn hàng hoàn thành'
                   : sessionFilter === 'RECEIVING_METHOD'
-                    ? 'Không có phiên cần chọn cách nhận nấm'
-                    : 'Chưa có phiên đang nuôi'
+                    ? 'Không có đơn hàng cần chọn cách nhận nấm'
+                    : 'Chưa có đơn hàng đang nuôi'
               }
               description={
                 sessionFilter === 'RECEIVING_METHOD'
-                  ? 'Phiên sẽ xuất hiện ở đây khi đã sẵn sàng thu hoạch và chưa chọn cách nhận nấm.'
-                  : 'Thử chọn trạng thái khác để xem các phiên trong đơn hàng đã thanh toán.'
+                  ? 'Đơn hàng sẽ xuất hiện ở đây khi đã sẵn sàng thu hoạch và chưa chọn cách nhận nấm.'
+                  : 'Thử chọn trạng thái khác để xem tiến độ của đơn hàng.'
               }
             />
           ) : (
@@ -743,6 +756,7 @@ export function CustomerSessionsScreen() {
               <OrderTimelineCard
                 key={order.order_id}
                 order={order}
+                customerName={user?.fullName || user?.email || `Khách hàng #${order.user_id}`}
                 cultivation={cultivationByOrder[order.order_id]}
                 sessionDetails={sessionDetailsById}
                 sessionFilter={sessionFilter}
@@ -760,11 +774,11 @@ export function CustomerSessionsScreen() {
 
           {sessionsError ? (
             <AppText variant="caption" color={theme.colors.error.main}>
-              Không tải được chi tiết phiên và khay. Hãy thử làm mới dữ liệu.
+              Không tải được chi tiết nuôi trồng và khay. Hãy thử làm mới dữ liệu.
             </AppText>
           ) : sessionsLoading && visibleOrders.length > 0 ? (
             <AppText variant="caption" color={theme.colors.text.secondary}>
-              Đang tải chi tiết phiên và khay...
+              Đang tải chi tiết nuôi trồng và khay...
             </AppText>
           ) : null}
         </View>
@@ -808,7 +822,7 @@ export function CustomerSessionsScreen() {
           } catch (error) {
             if (error instanceof AppError && error.statusCode === 409) {
               await loadCultivationStatus(receivingContext.orderId);
-              throw new AppError('Yêu cầu không còn hợp lệ hoặc trạng thái phiên đã thay đổi. Vui lòng đóng và kiểm tra lại.', error.code, error.statusCode);
+              throw new AppError('Yêu cầu không còn hợp lệ hoặc tiến độ nuôi trồng đã thay đổi. Vui lòng đóng và kiểm tra lại.', error.code, error.statusCode);
             }
             throw error;
           }

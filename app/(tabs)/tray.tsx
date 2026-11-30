@@ -3,7 +3,7 @@ import { AppAlert as Alert, AppModal as Modal } from '../../src/shared/component
 import { TrayMushroomImage } from '../../src/features/iot/presentation/components/TrayMushroomImage';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -37,7 +37,6 @@ import {
 import {
   DailyTrayInspectionHistoryModal,
   DailyTrayInspectionModal,
-  cultivationRepository,
 } from '../../src/features/cultivation';
 
 type TrayLoadState = 'loading' | 'ready' | 'error';
@@ -47,23 +46,11 @@ function getErrorMessage(error: unknown, fallback = 'Không thể tải sơ đ�
   return error instanceof Error ? error.message : fallback;
 }
 
-function isSameDay(dateStr?: string | null): boolean {
-  if (!dateStr) return false;
-  const todayVN = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
-  if (typeof dateStr === 'string' && dateStr.slice(0, 10) === todayVN) {
-    return true;
-  }
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return false;
-  const dVN = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
-  return dVN === todayVN;
-}
-
 export default function TrayScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ sessionId?: string; floorId?: string }>();
   const { canControlIot } = useAuth();
-  const [expectedTrayId, setExpectedTrayId] = useState<number | null>(null);
+  const [expectedTray, setExpectedTray] = useState<CustomerTrayCard | null>(null);
   const [racks, setRacks] = useState<CustomerFloorRack[]>([]);
   const [loadState, setLoadState] = useState<TrayLoadState>('loading');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -80,17 +67,15 @@ export default function TrayScreen() {
 
   // Daily Inspection workflow state
   const [cultivatingSessionsMap, setCultivatingSessionsMap] = useState<Map<number, CultivationSessionAdmin>>(new Map());
-  const [inspectedSessionTrayIdsToday, setInspectedSessionTrayIdsToday] = useState<Set<number>>(new Set());
-  const [inspectedTrayIdsToday, setInspectedTrayIdsToday] = useState<Set<number>>(new Set());
   const [dailyReportSession, setDailyReportSession] = useState<CultivationSessionAdmin | null>(null);
   const [dailyReportSessionTrayId, setDailyReportSessionTrayId] = useState<number | null>(null);
-  const [initialQrAction, setInitialQrAction] = useState<'issue' | 'growth'>();
+  const [initialQrAction, setInitialQrAction] = useState<'issue' | 'sanitation'>();
   const [dailyModalVisible, setDailyModalVisible] = useState(false);
   const [historyModalVisible, setHistoryModalVisible] = useState(false);
 
-  const openScanner = (trayId: number | null = null, mode?: 'growth') => {
+  const openScanner = (tray: CustomerTrayCard | null = null, mode?: 'issue' | 'sanitation') => {
     setInitialQrAction(mode);
-    setExpectedTrayId(trayId);
+    setExpectedTray(tray);
     setDailyReportSession(null);
     setDailyReportSessionTrayId(null);
     setDailyModalVisible(true);
@@ -104,51 +89,10 @@ export default function TrayScreen() {
 
       if (canControlIot) {
         try {
-          const [cultivatingSessions, allAdminSessions] = await Promise.all([
-            iotRepository.getAdminCultivationSessions('CULTIVATING'),
-            iotRepository.getAdminCultivationSessions(),
-          ]);
-
-          const cMap = new Map<number, CultivationSessionAdmin>();
-          allAdminSessions.forEach((s) => {
-            if (s.session_id) cMap.set(s.session_id, s);
-          });
-          cultivatingSessions.forEach((s) => {
-            if (s.session_id) cMap.set(s.session_id, s);
-          });
-
-          // Check all sessionIds that appear on the racks
-          const sessionIdsOnRacks = new Set<number>();
-          loadedRacks.forEach((rack) => {
-            rack.trays.forEach((tray) => {
-              if (tray.sessionId) sessionIdsOnRacks.add(tray.sessionId);
-            });
-          });
-
-          const sessionsToFetch = Array.from(sessionIdsOnRacks);
-          const historyResults = await Promise.allSettled(
-            sessionsToFetch.map((sId) => cultivationRepository.getDailyInspectionHistory(sId, 1, 30))
-          );
-
-          const reportedSessionTrays = new Set<number>();
-          const reportedTrays = new Set<number>();
-
-          historyResults.forEach((res) => {
-            if (res.status === 'fulfilled' && Array.isArray(res.value?.inspections)) {
-              res.value.inspections.forEach((insp) => {
-                if (isSameDay(insp.inspectionDate)) {
-                  if (insp.sessionTrayId) reportedSessionTrays.add(Number(insp.sessionTrayId));
-                  if (insp.trayId) reportedTrays.add(Number(insp.trayId));
-                }
-              });
-            }
-          });
-
-          setCultivatingSessionsMap(cMap);
-          setInspectedSessionTrayIdsToday(reportedSessionTrays);
-          setInspectedTrayIdsToday(reportedTrays);
+          const sessions = await iotRepository.getAdminCultivationSessions();
+          setCultivatingSessionsMap(new Map(sessions.map(s => [s.session_id, s])));
         } catch (iotErr) {
-          console.warn('Could not load cultivating sessions / inspections:', iotErr);
+          console.warn('Could not load cultivation sessions:', iotErr);
         }
       }
 
@@ -356,7 +300,7 @@ export default function TrayScreen() {
   };
 
   // Daily Report actions
-  const handleOpenDailyReport = (tray: CustomerTrayCard) => openScanner(tray.id, 'growth');
+  const handleReportIssue = (tray: CustomerTrayCard) => openScanner(tray, 'issue');
 
   const handleOpenDailyHistory = (tray: CustomerTrayCard) => {
     if (!tray.sessionId) return;
@@ -385,26 +329,6 @@ export default function TrayScreen() {
     setHistoryModalVisible(true);
   };
 
-  // Count uninspected trays
-  const uninspectedTraysCount = useMemo(() => {
-    if (!canControlIot) return 0;
-    let count = 0;
-    for (const rack of racks) {
-      for (const tray of rack.trays) {
-        const isCultivating = tray.usage !== 'AVAILABLE' && Boolean(tray.sessionId);
-        if (isCultivating) {
-          const isInspected =
-            (tray.sessionTrayId != null && inspectedSessionTrayIdsToday.has(tray.sessionTrayId)) ||
-            inspectedTrayIdsToday.has(tray.id);
-          if (!isInspected) {
-            count += 1;
-          }
-        }
-      }
-    }
-    return count;
-  }, [canControlIot, racks, inspectedSessionTrayIdsToday, inspectedTrayIdsToday]);
-
   const requiredTraysForAssign = assigningSession
     ? assigningSession.required_trays || assigningSession.tray_quantity || 1
     : 0;
@@ -412,7 +336,7 @@ export default function TrayScreen() {
   return (
     <ScreenContainer scrollable={false} edges={['left', 'right']}>
       <AppHeader
-        title={canControlIot ? 'Phòng tầng khay' : 'Khay của tôi'}
+        title={canControlIot ? 'Phòng nuôi trồng' : 'Khay của tôi'}
         subtitle={
           canControlIot
             ? 'Sơ đồ phòng, tầng và khay tại SmartMush Farm'
@@ -446,8 +370,7 @@ export default function TrayScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {canControlIot && !assigningSession && <AppButton title="Cập nhật tiến độ" onPress={() => openScanner(null, 'growth')} />}
-        {canControlIot && !assigningSession && <AppButton title="Quét QR khay" leftIcon={<Ionicons name="qr-code-outline" size={22} color="white" />} onPress={() => openScanner()} />}
+        {canControlIot && !assigningSession && <AppButton title="Quét QR báo sự cố" leftIcon={<Ionicons name="qr-code-outline" size={22} color="white" />} onPress={() => openScanner(null, 'issue')} />}
         {/* Assign Mode Sticky Banner */}
         {assigningSession && (
           <AppCard elevation="sm" style={styles.assignBanner}>
@@ -500,23 +423,6 @@ export default function TrayScreen() {
               <AppText variant="caption" color={theme.colors.text.muted} style={{ marginTop: 2 }}>
                 💡 Nhấn vào các ô khay trống trên cùng một tầng để chọn vị trí.
               </AppText>
-            </View>
-          </AppCard>
-        )}
-
-        {/* Uninspected Today Warning Banner */}
-        {!assigningSession && canControlIot && uninspectedTraysCount > 0 && (
-          <AppCard elevation="xs" style={styles.uninspectedWarningCard}>
-            <View style={styles.uninspectedRow}>
-              <Ionicons name="alert-circle" size={24} color="#D97706" />
-              <View style={{ flex: 1 }}>
-                <AppText variant="bodySmall" weight="bold" color="#92400E">
-                  Có {uninspectedTraysCount} khay chưa báo cáo hôm nay
-                </AppText>
-                <AppText variant="caption" color="#B45309" style={{ marginTop: 1 }}>
-                  Chọn giai đoạn sinh trưởng rồi quét QR trên khay để cập nhật.
-                </AppText>
-              </View>
             </View>
           </AppCard>
         )}
@@ -592,15 +498,6 @@ export default function TrayScreen() {
               {rack.trays.length > 0 ? (
                 <View style={styles.trayGrid}>
                   {rack.trays.map((tray) => {
-                    const isCultivating = tray.usage !== 'AVAILABLE' && Boolean(tray.sessionId);
-                    const isReportedToday = isCultivating
-                      ? Boolean(
-                        (tray.sessionTrayId != null &&
-                          inspectedSessionTrayIdsToday.has(tray.sessionTrayId)) ||
-                        inspectedTrayIdsToday.has(tray.id)
-                      )
-                      : false;
-
                     const isAssignMode = Boolean(assigningSession);
                     const isSelectedForAssign = selectedTrayIdsForAssign.includes(tray.id);
 
@@ -624,12 +521,11 @@ export default function TrayScreen() {
                         isAssignMode={Boolean(assigningSession)}
                         isSelectedForAssign={isSelectedForAssign}
                         isDisabledForAssign={isDisabledForAssign}
-                        isReportedToday={isReportedToday}
                         onSelectForAssign={() => handleToggleSelectTrayForAssign(tray, rack.id)}
                         onViewDetails={handleViewDetails}
-                        onOpenReport={handleOpenDailyReport}
+                        onReportIssue={handleReportIssue}
                         onOpenHistory={handleOpenDailyHistory}
-                        onCompleteSanitation={(tray) => openScanner(tray.id)}
+                        onCompleteSanitation={(tray) => openScanner(tray, 'sanitation')}
                         onStartAssignOnFloor={() => handleStartAssignWorkflow(rack.id)}
                       />
                     );
@@ -700,7 +596,7 @@ export default function TrayScreen() {
 
       {/* Daily Inspection Modal */}
       <DailyTrayInspectionModal initialAction={initialQrAction} visible={dailyModalVisible} session={dailyReportSession}
-        expectedTrayId={dailyReportSession ? null : expectedTrayId} initialSessionTrayId={dailyReportSessionTrayId}
+        expectedTrayId={dailyReportSession ? null : expectedTray?.id} expectedTrayCode={expectedTray?.code} initialSessionTrayId={dailyReportSessionTrayId}
         onClose={() => { setDailyModalVisible(false); setInitialQrAction(undefined); if (dailyReportSession) setHistoryModalVisible(true); }} onSuccess={() => { void loadRacks(); }} />
 
       {/* Daily Inspection History Modal */}
@@ -710,8 +606,8 @@ export default function TrayScreen() {
           session={dailyReportSession}
           initialSessionTrayId={dailyReportSessionTrayId}
           onClose={() => setHistoryModalVisible(false)}
-          onOpenCreateReport={(sessionTrayId, action) => {
-            setInitialQrAction(action ?? 'growth');
+          onOpenCreateReport={(sessionTrayId) => {
+            setInitialQrAction('issue');
             setHistoryModalVisible(false);
             if (sessionTrayId) {
               setDailyReportSessionTrayId(sessionTrayId);
@@ -752,10 +648,9 @@ interface TrayTileProps {
   isAssignMode: boolean;
   isSelectedForAssign: boolean;
   isDisabledForAssign: boolean;
-  isReportedToday: boolean;
   onSelectForAssign: () => void;
   onViewDetails: (tray: CustomerTrayCard) => void;
-  onOpenReport: (tray: CustomerTrayCard) => void;
+  onReportIssue: (tray: CustomerTrayCard) => void;
   onOpenHistory: (tray: CustomerTrayCard) => void;
   onStartAssignOnFloor: () => void;
 }
@@ -767,10 +662,9 @@ const TrayTile: React.FC<TrayTileProps> = ({
   isAssignMode,
   isSelectedForAssign,
   isDisabledForAssign,
-  isReportedToday,
   onSelectForAssign,
   onViewDetails,
-  onOpenReport,
+  onReportIssue,
   onOpenHistory,
   onStartAssignOnFloor,
 }) => {
@@ -916,30 +810,6 @@ const TrayTile: React.FC<TrayTileProps> = ({
             {tray.mushroomName ?? 'Đang trồng nấm'}
           </AppText>
 
-          {/* Staff Daily Inspection Status Badge */}
-          {isStaff && (
-            <View
-              style={[
-                styles.inspectionBadge,
-                isReportedToday ? styles.inspectionBadgeSuccess : styles.inspectionBadgeWarning,
-              ]}
-            >
-              <Ionicons
-                name={isReportedToday ? 'checkmark-circle' : 'alert-circle'}
-                size={11}
-                color={isReportedToday ? '#047857' : '#B45309'}
-              />
-              <AppText
-                variant="caption"
-                weight="bold"
-                color={isReportedToday ? '#047857' : '#B45309'}
-                style={styles.inspectionBadgeText}
-                numberOfLines={1}
-              >
-                {isReportedToday ? 'Đã báo cáo' : 'Chưa báo cáo'}
-              </AppText>
-            </View>
-          )}
         </View>
       ) : (
         <View style={styles.tileCenterContent}>
@@ -965,13 +835,12 @@ const TrayTile: React.FC<TrayTileProps> = ({
       {!isAssignMode && isInUse ? (
         isStaff ? (
           <View style={styles.tileActionCol}>
-            {!isReportedToday ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Cập nhật tiến độ khay ${tray.code}`}
+                accessibilityLabel={`Báo sự cố khay ${tray.code}`}
                 onPress={(e) => {
                   e.stopPropagation?.();
-                  onOpenReport(tray);
+                  onReportIssue(tray);
                 }}
                 style={({ pressed }) => [
                   styles.reportNowButton,
@@ -979,11 +848,10 @@ const TrayTile: React.FC<TrayTileProps> = ({
                 ]}
               >
                 <Ionicons name="create-outline" size={13} color="#FFFFFF" />
-                <AppText variant="caption" weight="bold" color="#FFFFFF" style={{ fontSize: 11 }}>
-                  Cập nhật tiến độ
+                <AppText variant="caption" weight="bold" color="#FFFFFF" align="center" style={styles.reportNowLabel}>
+                  Báo sự cố
                 </AppText>
               </Pressable>
-            ) : (
               <View style={styles.reportedActionRow}>
                 <Pressable
                   accessibilityRole="button"
@@ -1020,23 +888,6 @@ const TrayTile: React.FC<TrayTileProps> = ({
                   </AppText>
                 </Pressable>
               </View>
-            )}
-            {!isReportedToday && (
-              <Pressable
-                onPress={(e) => {
-                  e.stopPropagation?.();
-                  onViewDetails(tray);
-                }}
-                style={({ pressed }) => [
-                  styles.viewDetailsTextLink,
-                  pressed && { opacity: 0.7 },
-                ]}
-              >
-                <AppText variant="caption" color="#475569" style={{ fontSize: 10 }}>
-                  Xem chi tiết
-                </AppText>
-              </Pressable>
-            )}
           </View>
         ) : (
           <Pressable
@@ -1116,18 +967,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: 'rgba(16, 185, 129, 0.2)',
     paddingTop: theme.spacing.xs,
-  },
-  uninspectedWarningCard: {
-    backgroundColor: '#FFFBEB',
-    borderWidth: 1,
-    borderColor: '#F59E0B',
-    borderRadius: theme.borderRadius.md,
-    padding: theme.spacing.sm,
-  },
-  uninspectedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
   },
   centerState: {
     alignItems: 'center',
@@ -1211,31 +1050,12 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: 4,
   },
-  inspectionBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 4,
-    paddingVertical: 2,
-    borderRadius: 4,
-    alignSelf: 'stretch',
-    justifyContent: 'center',
-  },
-  inspectionBadgeSuccess: {
-    backgroundColor: '#DCFCE7',
-    borderWidth: 0.5,
-    borderColor: '#10B981',
-  },
-  inspectionBadgeWarning: {
-    backgroundColor: '#FEF3C7',
-    borderWidth: 0.5,
-    borderColor: '#F59E0B',
-  },
-  inspectionBadgeText: {
-    fontSize: 9.5,
-  },
   tileActionCol: {
     gap: 3,
+  },
+  reportNowLabel: {
+    flexShrink: 1,
+    fontSize: 11,
   },
   reportNowButton: {
     minHeight: 28,
@@ -1275,10 +1095,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#CBD5E1',
     backgroundColor: '#FFFFFF',
-  },
-  viewDetailsTextLink: {
-    alignItems: 'center',
-    paddingVertical: 1,
   },
   detailsButton: {
     minHeight: 32,

@@ -658,13 +658,26 @@ export class IotRepository {
    * Merges /api/cultivation-sessions/admin (for complete trays, floor name/id, growth status)
    * and /api/farm/sessions (for spawn workflow & inspections).
    */
+  private async getAdminSessionPages(status?: string) {
+    type Row = Record<string, unknown>;
+    type Page = { data: Row[] | { sessions: Row[] }; pagination?: { totalPages: number } };
+    const rows: Row[] = [];
+    let totalPages = 1;
+    for (let page = 1; page <= totalPages; page++) {
+      const { data } = await axiosClient.get<Page | Row[]>(API_ENDPOINTS.CULTIVATION_SESSIONS.ADMIN_BASE, {
+        params: { status, page, pageSize: 100 },
+      });
+      if (Array.isArray(data)) return data;
+      rows.push(...(Array.isArray(data.data) ? data.data : data.data.sessions));
+      totalPages = data.pagination?.totalPages ?? 1;
+    }
+    return rows;
+  }
+
   async getAdminCultivationSessions(status?: string): Promise<CultivationSessionAdmin[]> {
     try {
       const [adminRes, farmRes, floorsRes] = await Promise.allSettled([
-        axiosClient.get<{ data: any[] | { sessions: any[] } } | any[]>(
-          API_ENDPOINTS.CULTIVATION_SESSIONS.ADMIN_BASE,
-          { params: status ? { status } : undefined }
-        ),
+        this.getAdminSessionPages(status),
         axiosClient.get<{ data: any[] } | any[]>(
           API_ENDPOINTS.FARM.SESSIONS,
           { params: status ? { status } : undefined }
@@ -683,17 +696,12 @@ export class IotRepository {
         });
       }
 
+      if (adminRes.status === 'rejected' && farmRes.status === 'rejected') throw adminRes.reason;
       const sessionsMap = new Map<number, CultivationSessionAdmin>();
 
       // 1. Process /api/cultivation-sessions/admin (primary source for trays, floors, growth, and harvest)
       if (adminRes.status === 'fulfilled') {
-        const rawData = (adminRes.value.data as any)?.data ?? adminRes.value.data;
-        const list: any[] = Array.isArray(rawData)
-          ? rawData
-          : Array.isArray(rawData?.sessions)
-          ? rawData.sessions
-          : [];
-
+        const list = adminRes.value;
         list.forEach((item: any) => {
           const sid = Number(item.session_id ?? item.id);
           if (!sid) return;

@@ -118,6 +118,7 @@ function mapBackendOrder(order: BackendCustomerOrder): CustomerOrder {
   return {
     order_id: order.order_id,
     user_id: order.user_id,
+    customer_name: order.customer_name,
     order_status: mapOrderStatus(order.status),
     payment_status: order.payment_status.toUpperCase(),
     subtotal: toAmount(order.subtotal, 'subtotal'),

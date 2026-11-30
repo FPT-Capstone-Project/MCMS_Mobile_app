@@ -178,7 +178,7 @@ export function CompletedOrderReportModal({
           <View style={styles.headerIcon}><Ionicons name="document-text-outline" size={22} color={theme.colors.primary[700]} /></View>
           <View style={styles.headerCopy}>
             <AppText variant="title" weight="bold">Báo cáo tổng kết</AppText>
-            <AppText variant="caption" color={theme.colors.text.secondary}>Đơn hàng #{orderId} · {completedSessions.length} phiên hoàn tất</AppText>
+            <AppText variant="caption" color={theme.colors.text.secondary}>Đơn hàng #{orderId}</AppText>
           </View>
           <AppButton title="Đóng" variant="ghost" size="sm" onPress={closeReport} />
         </View>
@@ -186,7 +186,7 @@ export function CompletedOrderReportModal({
         <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
           {loading ? <ActivityIndicator color={theme.colors.primary[600]} /> : null}
           {!loading && completedSessions.length === 0 ? (
-            <AppCard variant="outlined"><AppText>Đơn hàng chưa có phiên nào ở trạng thái hoàn tất.</AppText></AppCard>
+            <AppCard variant="outlined"><AppText>Đơn hàng chưa hoàn tất nuôi trồng.</AppText></AppCard>
           ) : null}
 
           {!loading && completedSessions.length > 0 ? (
@@ -199,7 +199,7 @@ export function CompletedOrderReportModal({
                   <Metric label="Loại bỏ" value={kg(rejectedYield)} />
                 </View>
                 <AppText variant="caption" color={theme.colors.text.secondary}>
-                  {completedSessions.length} phiên · {totalTrays} khay
+                  {totalTrays} khay
                 </AppText>
               </AppCard>
 
@@ -215,13 +215,13 @@ export function CompletedOrderReportModal({
                       <MushroomImage name={session.mushroom_name} tiny />
                       <View style={styles.headerCopy}>
                         <AppText variant="title" weight="bold">{session.mushroom_name}</AppText>
-                        <AppText variant="caption" color={theme.colors.text.secondary}>Phiên #{session.session_id}</AppText>
+                        <AppText variant="caption" color={theme.colors.text.secondary}>Đơn hàng #{orderId}</AppText>
                       </View>
                       <AppText variant="captionMedium" color={theme.colors.success.dark} weight="bold">{lifecycleStatusLabel(session.status)}</AppText>
                     </View>
 
-                    <ReportSection title="01 · Tổng quan phiên trồng" description="Thông tin và thời gian thực hiện" expanded={expandedSections[session.session_id] === 1} onPress={() => toggleSection(session, 1)}>
-                      <ReportRow label="Trạng thái phiên" value={lifecycleStatusLabel(session.status)} />
+                    <ReportSection title="01 · Tổng quan nuôi trồng" description="Thông tin và thời gian thực hiện" expanded={expandedSections[session.session_id] === 1} onPress={() => toggleSection(session, 1)}>
+                      <ReportRow label="Trạng thái nuôi trồng" value={lifecycleStatusLabel(session.status)} />
                       <ReportRow label="Ngày bắt đầu" value={formatDate(session.start_at)} />
                       <ReportRow label="Ngày kết thúc" value={formatDate(session.end_at)} />
                       <ReportRow label="Số khay" value={`${getTrayQuantity(session)}`} />
@@ -277,14 +277,14 @@ export function CompletedOrderReportModal({
                           />
                         </>
                       ) : (
-                        <AppText variant="caption" color={theme.colors.text.secondary}>Chưa có lịch sử môi trường cho phiên này.</AppText>
+                        <AppText variant="caption" color={theme.colors.text.secondary}>Chưa có lịch sử môi trường cho đợt nuôi trồng này.</AppText>
                       )}
                     </ReportSection>
                     <ReportSection title="04 · Hoạt động chăm sóc" description="Nhật ký chăm sóc" expanded={expandedSections[session.session_id] === 4} onPress={() => toggleSection(session, 4)}>
                       {loadingSections[`4:${session.session_id}`] ? <ActivityIndicator color={theme.colors.primary[600]} /> : (
                         <>
                           <ReportRow label="Lượt kiểm tra khay" value={details?.inspectionCount == null ? 'Chưa tải được' : `${details.inspectionCount} lượt`} />
-                          <AppText variant="caption" color={theme.colors.text.secondary}>Chi tiết nhật ký được lưu theo từng khay trong lịch sử phiên.</AppText>
+                          <AppText variant="caption" color={theme.colors.text.secondary}>Chi tiết nhật ký được lưu theo từng khay trong lịch sử nuôi trồng.</AppText>
                         </>
                       )}
                     </ReportSection>
@@ -339,7 +339,7 @@ function HandoverDetails({ orderId, session, method }: {
           <ReportRow label="Địa chỉ đã chọn" value={session.delivery_address || 'Chưa ghi nhận'} />
           <AppText variant="captionMedium" weight="bold" style={styles.shipmentHeading}>Vận đơn mới nhất của đơn hàng</AppText>
           <AppText variant="caption" color={theme.colors.text.secondary}>
-            Vận đơn thuộc đơn hàng, có thể dùng chung cho nhiều phiên và không xác định riêng cho phiên này.
+            Vận đơn này dùng chung cho cả đơn hàng.
           </AppText>
           {!user ? (
             <AppText variant="caption" color={theme.colors.error.main}>Vui lòng đăng nhập để xem vận đơn.</AppText>
