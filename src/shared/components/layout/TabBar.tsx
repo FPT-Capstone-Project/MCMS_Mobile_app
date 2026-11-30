@@ -34,10 +34,10 @@ const TAB_CONFIGS: Record<string, TabConfig> = {
     accessibilityLabel: 'Tab Quản lý khay trồng',
   },
   orders: {
-    label: 'Phiên trồng',
+    label: 'Đơn hàng',
     activeIcon: 'albums',
     inactiveIcon: 'albums-outline',
-    accessibilityLabel: 'Tab Phiên trồng',
+    accessibilityLabel: 'Tab Đơn hàng',
   },
   notifications: {
     label: 'Thông báo',
@@ -96,19 +96,19 @@ export const TabBar: React.FC<TabBarProps> = ({ state, descriptors, emitter, nav
 
           if (route.name === 'tray' && canControlIot) {
             config = {
-              label: 'Phòng tầng khay',
+              label: 'Phòng nuôi trồng',
               activeIcon: 'layers',
               inactiveIcon: 'layers-outline',
-              accessibilityLabel: 'Tab Sơ đồ phòng tầng khay',
+              accessibilityLabel: 'Tab Sơ đồ phòng nuôi trồng',
             };
           }
 
           if (route.name === 'orders' && canControlIot) {
             config = {
-              label: 'Phiên trồng',
+              label: 'Đơn hàng',
               activeIcon: 'albums',
               inactiveIcon: 'albums-outline',
-              accessibilityLabel: 'Tab Quản lý phiên nuôi trồng',
+              accessibilityLabel: 'Tab Quản lý đơn hàng',
             };
           }
 

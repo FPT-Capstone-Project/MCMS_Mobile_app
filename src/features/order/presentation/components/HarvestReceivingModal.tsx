@@ -131,7 +131,7 @@ export function HarvestReceivingModal({ visible, session, profileAddress, profil
           <View style={styles.headerIcon}><Ionicons name="basket-outline" size={20} color={theme.colors.primary[700]} /></View>
           <View style={styles.headerCopy}>
             <AppText variant="title" weight="bold">{step === 'phone' ? 'Bổ sung số điện thoại' : 'Chọn phương thức giao hàng'}</AppText>
-            <AppText variant="caption" color={theme.colors.text.secondary}>{session.mushroom_name} · Phiên #{session.session_id}</AppText>
+            <AppText variant="caption" color={theme.colors.text.secondary}>{session.mushroom_name}</AppText>
           </View>
           <AppButton title="Đóng" variant="ghost" size="sm" onPress={close} />
         </View>
@@ -215,7 +215,7 @@ export function HarvestReceivingModal({ visible, session, profileAddress, profil
 
           {step === 'schedule' && method === 'PICKUP' ? (
             <AppCard variant="outlined" style={styles.panel}>
-              <AppText variant="bodySmall" weight="bold">Chọn ngày và giờ đến hái nấm</AppText>
+              <AppText variant="bodySmall" weight="bold">Chọn ngày và giờ thu hoạch tại trại</AppText>
               <AppText variant="caption" weight="bold">Địa chỉ trang trại</AppText>
               <AppText variant="bodySmall">{farmAddress}</AppText>
 
@@ -247,7 +247,7 @@ export function HarvestReceivingModal({ visible, session, profileAddress, profil
               <View style={styles.notice}>
                 <Ionicons name="time-outline" size={19} color={theme.colors.warning.dark} />
                 <AppText variant="caption" color={theme.colors.warning.dark} style={styles.noticeText}>
-                  Vui lòng đến hái nấm trong vòng 3 ngày. Nếu quá thời hạn, trang trại sẽ xử lý theo chính sách thu hoạch và giao nhận.
+                  Vui lòng thu hoạch tại trại trong vòng 3 ngày. Nếu quá thời hạn, trang trại sẽ xử lý theo chính sách thu hoạch và giao nhận.
                 </AppText>
               </View>
               <AppButton title="Xác nhận đến trang trại" variant="primary" loading={saving} onPress={() => void submit()} />

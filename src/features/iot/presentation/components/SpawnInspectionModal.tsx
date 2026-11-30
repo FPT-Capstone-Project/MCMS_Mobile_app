@@ -361,7 +361,7 @@ const SpawnInspectionModalContent: React.FC<{
     Alert.alert(
       'Đã lưu kết quả kiểm tra',
       condition === 'NORMAL' && total >= expectedSpawnBags
-        ? 'Đợt kiểm tra đạt chuẩn và đủ số lượng bịch phôi. Phiên đã đủ điều kiện để chuyển sang Sẵn sàng trồng.'
+        ? 'Đợt kiểm tra đạt chuẩn và đủ số lượng bịch phôi. Phôi đã đủ điều kiện để chuyển sang Sẵn sàng trồng.'
         : 'Kết quả kiểm tra phôi cùng hình ảnh minh chứng đã được lưu thành công vào lịch sử.',
       [
         { text: 'Nhờ chuyên gia', onPress: () => setExpertContext({ sessionId: session.session_id,
@@ -442,10 +442,10 @@ const SpawnInspectionModalContent: React.FC<{
           <View style={styles.headerRow}>
             <View style={{ flex: 1 }}>
               <AppText variant="title" weight="bold">
-                Kiểm tra phôi nấm theo phiên
+                Kiểm tra phôi nấm
               </AppText>
               <AppText variant="caption" color={theme.colors.text.secondary}>
-                Phiên #{session.session_id} • {session.mushroom_name || 'Nấm giống'}
+                {session.order_id ? `Đơn hàng #${session.order_id} • ` : ''}{session.mushroom_name || 'Nấm giống'}
               </AppText>
             </View>
             <AppIconButton
@@ -460,7 +460,7 @@ const SpawnInspectionModalContent: React.FC<{
           <View style={styles.scopeNotice}>
             <Ionicons name="shield-checkmark" size={15} color={theme.colors.primary[600]} />
             <AppText variant="caption" color={theme.colors.primary[700]} style={{ flex: 1, marginLeft: 6 }}>
-              Kiểm tra chung cho toàn bộ phiên nuôi trồng (không gắn ảnh riêng cho từng khay).
+              Kiểm tra và chụp ảnh chung cho toàn bộ phôi của đơn hàng.
             </AppText>
           </View>
 
@@ -477,8 +477,8 @@ const SpawnInspectionModalContent: React.FC<{
                   </AppText>
                   <AppText variant="caption" color={theme.colors.primary[700]}>
                     {spawnQuantityFromBackend != null
-                      ? `Phiên #${session.session_id} đã xuất đúng ${expectedSpawnBags} bịch phôi (${requiredTrays} khay). Đợt kiểm tra cần đạt chuẩn và kiểm tra đủ ${expectedSpawnBags} bịch để được chuyển sang Sẵn sàng trồng.`
-                      : `Mỗi khay tiêu chuẩn cần đúng ${Math.round(expectedSpawnBags / requiredTrays)} bịch phôi. Phiên này cần ${requiredTrays} khay (${expectedSpawnBags} bịch phôi). Đợt kiểm tra phải đạt chuẩn và kiểm tra đủ ${expectedSpawnBags} bịch để được chuyển sang Sẵn sàng trồng.`}
+                      ? `Đơn hàng #${session.order_id} đã xuất đúng ${expectedSpawnBags} bịch phôi (${requiredTrays} khay). Đợt kiểm tra cần đạt chuẩn và kiểm tra đủ ${expectedSpawnBags} bịch để được chuyển sang Sẵn sàng trồng.`
+                      : `Mỗi khay tiêu chuẩn cần đúng ${Math.round(expectedSpawnBags / requiredTrays)} bịch phôi. Đơn hàng này cần ${requiredTrays} khay (${expectedSpawnBags} bịch phôi). Đợt kiểm tra phải đạt chuẩn và kiểm tra đủ ${expectedSpawnBags} bịch để được chuyển sang Sẵn sàng trồng.`}
                   </AppText>
                 </View>
               </View>

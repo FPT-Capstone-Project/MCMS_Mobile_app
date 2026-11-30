@@ -125,7 +125,7 @@ const HarvestReadinessModalContent: React.FC<{
     if (harvestReady && !isMaturation) {
       Alert.alert(
         'Cảnh báo giai đoạn',
-        'Hệ thống yêu cầu phiên phải đạt giai đoạn Trưởng thành để được xác nhận Sẵn sàng thu hoạch. Bạn có chắc chắn muốn gửi không?',
+        'Hệ thống yêu cầu nấm phải đạt giai đoạn Trưởng thành để được xác nhận Sẵn sàng thu hoạch. Bạn có chắc chắn muốn gửi không?',
         [
           { text: 'Kiểm tra lại', style: 'cancel' },
           { text: 'Vẫn gửi', onPress: () => doSubmit() },
@@ -148,8 +148,8 @@ const HarvestReadinessModalContent: React.FC<{
       Alert.alert(
         'Thành công',
         harvestReady
-          ? `Đã xác nhận phiên #${session.session_id} SẴN SÀNG THU HOẠCH. Khách hàng đã được thông báo và có thể lên lịch thu hoạch.`
-          : `Đã cập nhật trạng thái thu hoạch thành CHƯA SẴN SÀNG cho phiên #${session.session_id}.`
+          ? `Đã xác nhận đơn hàng #${session.order_id} SẴN SÀNG THU HOẠCH. Khách hàng đã được thông báo và có thể lên lịch thu hoạch.`
+          : `Đã cập nhật trạng thái thu hoạch thành CHƯA SẴN SÀNG cho đơn hàng #${session.order_id}.`
       );
 
       await onSuccess();
@@ -181,7 +181,7 @@ const HarvestReadinessModalContent: React.FC<{
                 Đánh giá sẵn sàng thu hoạch
               </AppText>
               <AppText variant="caption" color={theme.colors.text.secondary}>
-                Phiên #{session.session_id} • {session.mushroom_name || 'Nấm giống'}
+                {session.order_id ? `Đơn hàng #${session.order_id} • ` : ''}{session.mushroom_name || 'Nấm giống'}
               </AppText>
             </View>
             <AppIconButton
@@ -236,7 +236,7 @@ const HarvestReadinessModalContent: React.FC<{
                     Chưa đạt giai đoạn Trưởng thành
                   </AppText>
                   <AppText variant="caption" color={theme.colors.warning.dark}>
-                    Hệ thống yêu cầu phiên phải đạt giai đoạn Trưởng thành mới được xác nhận đủ điều kiện thu hoạch. Nếu nấm đã sẵn sàng, hãy cập nhật tiến độ sinh trưởng lên Trưởng thành trước.
+                    Hệ thống yêu cầu nấm phải đạt giai đoạn Trưởng thành mới được xác nhận đủ điều kiện thu hoạch. Nếu nấm đã sẵn sàng, hãy cập nhật tiến độ sinh trưởng lên Trưởng thành trước.
                   </AppText>
                 </View>
               </View>
@@ -248,7 +248,7 @@ const HarvestReadinessModalContent: React.FC<{
                     Đã đạt giai đoạn Trưởng thành
                   </AppText>
                   <AppText variant="caption" color={theme.colors.success.dark}>
-                    Phiên đủ điều kiện sinh trưởng để tiến hành đánh giá sẵn sàng thu hoạch.
+                    Nấm đủ điều kiện sinh trưởng để tiến hành đánh giá sẵn sàng thu hoạch.
                   </AppText>
                 </View>
               </View>

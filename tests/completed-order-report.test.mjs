@@ -110,7 +110,7 @@ test('delivery shows the latest order-level shipment and does not mislabel retur
   assert.equal(details['Đơn vị vận chuyển'], undefined);
   assert.ok(details['Lần giao trước']);
   assert.equal(details['Đã giao lúc'], undefined);
-  assert.ok(text(tree).some((item) => item.includes('không xác định riêng cho phiên này')));
+  assert.ok(text(tree).some((item) => item.includes('Vận đơn này dùng chung cho cả đơn hàng.')));
 });
 
 test('missing handover data and shipment errors are not displayed as successful delivery', () => {
