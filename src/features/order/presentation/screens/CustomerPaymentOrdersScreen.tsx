@@ -3,7 +3,7 @@ import { AppAlert as Alert } from '../../../../shared/components/feedback/AppDia
 import { Ionicons } from '@expo/vector-icons';
 import { Href, useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, StyleSheet, View } from 'react-native';
 import { theme } from '../../../../core/theme';
 import { formatVND } from '../../../../core/utils/currency';
 import { orderRepository } from '../../data/repositories/OrderRepository';
@@ -119,6 +119,7 @@ export function CustomerPaymentOrdersScreen() {
   const router = useRouter();
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activePaymentOrderId, setActivePaymentOrderId] = useState<number | null>(null);
   const [cancellingOrderId, setCancellingOrderId] = useState<number | null>(null);
@@ -131,6 +132,7 @@ export function CustomerPaymentOrdersScreen() {
       setErrorMessage(error instanceof Error ? error.message : 'Không thể tải danh sách đơn hàng.');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
@@ -167,8 +169,17 @@ export function CustomerPaymentOrdersScreen() {
     ]);
   };
 
+  const handleRefresh = () => {
+    setRefreshing(true);
+    void loadOrders();
+  };
+
   return (
-    <ScreenContainer scrollable edges={['left', 'right']}>
+    <ScreenContainer
+      scrollable
+      edges={['left', 'right']}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
+    >
       <AppHeader
         title="Đơn hàng"
         subtitle="Trạng thái thanh toán"

@@ -32,7 +32,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="orders"
         options={{
-          title: 'Phiên trồng',
+          title: 'Đơn hàng',
         }}
       />
       <Tabs.Screen

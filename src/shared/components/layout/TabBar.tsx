@@ -34,10 +34,10 @@ const TAB_CONFIGS: Record<string, TabConfig> = {
     accessibilityLabel: 'Tab Quản lý khay trồng',
   },
   orders: {
-    label: 'Phiên trồng',
+    label: 'Đơn hàng',
     activeIcon: 'albums',
     inactiveIcon: 'albums-outline',
-    accessibilityLabel: 'Tab Phiên trồng',
+    accessibilityLabel: 'Tab Đơn hàng',
   },
   notifications: {
     label: 'Thông báo',

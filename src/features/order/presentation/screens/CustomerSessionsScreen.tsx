@@ -2,7 +2,7 @@ import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { Ionicons } from '@expo/vector-icons';
 import { Href, useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollViewInstance, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { theme } from '../../../../core/theme';
 import { AppError } from '../../../../core/errors/appError';
 import { formatVND } from '../../../../core/utils/currency';
@@ -541,6 +541,7 @@ export function CustomerSessionsScreen() {
   const [ordersError, setOrdersError] = useState<string | null>(null);
   const [selectedSession, setSelectedSession] = useState<CustomerSession | null>(null);
   const [reportOrderId, setReportOrderId] = useState<number | null>(null);
+  const [pulling, setPulling] = useState(false);
   const [receivingContext, setReceivingContext] = useState<{
     orderId: number;
     session: CultivationSession;
@@ -654,13 +655,18 @@ export function CustomerSessionsScreen() {
     }, [loadTimeline]),
   );
 
-  const refreshAll = () => {
-    void loadTimeline();
-    if (accountId) {
-      void refetchSessions();
-      void refetchComplaints();
+  const refreshAll = useCallback(async () => {
+    setPulling(true);
+    try {
+      await Promise.all([
+        loadTimeline(),
+        accountId ? refetchSessions() : Promise.resolve(),
+        accountId ? refetchComplaints() : Promise.resolve(),
+      ]);
+    } finally {
+      setPulling(false);
     }
-  };
+  }, [accountId, refetchSessions, refetchComplaints, loadTimeline]);
 
   return (
     <View style={styles.screen}>
@@ -683,12 +689,19 @@ export function CustomerSessionsScreen() {
         scrollViewRef={scrollViewRef}
         onScroll={(event) => setShowScrollToTop(event.nativeEvent.contentOffset.y > 300)}
         scrollEventThrottle={16}
+        refreshControl={
+          <RefreshControl
+            refreshing={pulling}
+            onRefresh={refreshAll}
+            colors={[theme.colors.primary[500]]}
+            tintColor={theme.colors.primary[500]}
+          />
+        }
       >
         <View style={styles.content}>
           <AppText variant="bodySmall" color={theme.colors.text.secondary}>
             Theo dõi quá trình chuẩn bị, nuôi trồng, thu hoạch và nhận nấm của từng đơn hàng.
           </AppText>
-          <AppButton title="Làm mới dữ liệu" variant="outline" size="sm" onPress={refreshAll} />
           <View style={styles.filters}>
             {sessionFilters.map((filter) => (
               <AppButton

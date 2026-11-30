@@ -145,7 +145,7 @@ const customerActions: QuickActionItem[] = [
   },
   {
     id: 'my-sessions',
-    title: 'Phiên của tôi',
+    title: 'Đơn hàng của tôi',
     desc: 'Theo dõi đơn đã thanh toán đến khi hoàn tất',
     icon: 'layers-outline',
     iconColor: theme.colors.primary[700],
@@ -154,7 +154,7 @@ const customerActions: QuickActionItem[] = [
   },
   {
     id: 'orders',
-    title: 'Đơn hàng & QR',
+    title: 'Thanh toán & QR',
     desc: 'PayOS VietQR thanh toán',
     icon: 'receipt-outline',
     iconColor: '#14B8A6',
