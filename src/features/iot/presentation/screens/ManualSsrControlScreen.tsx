@@ -6,6 +6,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
@@ -256,7 +257,11 @@ export const ManualSsrControlScreen: React.FC = () => {
   const currentMasterObj = masters.find((m) => m.masterId === selectedMasterId);
 
   return (
-    <ScreenContainer scrollable edges={['left', 'right']}>
+    <ScreenContainer
+      scrollable
+      edges={['left', 'right']}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadSsrChannels(selectedMasterId, true)} />}
+    >
       <AppHeader
         title="Điều khiển SSR thủ công"
         subtitle="Quản lý toàn diện 8 rơ-le Master • Admin & Farm Operator"

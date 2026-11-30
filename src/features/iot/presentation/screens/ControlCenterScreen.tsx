@@ -5,6 +5,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
@@ -43,6 +44,7 @@ export const ControlCenterScreen: React.FC = () => {
   const [ssrData, setSsrData] = useState<Record<string, IotSsr>>({});
 
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
   // Track command states per valve/channel: key = `${masterId}_${channel}`
   const [channelLoading, setChannelLoading] = useState<Record<string, boolean>>({});
@@ -109,6 +111,7 @@ export const ControlCenterScreen: React.FC = () => {
       );
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
@@ -415,7 +418,11 @@ export const ControlCenterScreen: React.FC = () => {
   }
 
   return (
-    <ScreenContainer scrollable edges={['left', 'right']}>
+    <ScreenContainer
+      scrollable
+      edges={['left', 'right']}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void loadData(); }} />}
+    >
       <AppHeader
         title="Điều khiển thiết bị"
         subtitle="Van phun sương, Quạt & Đèn phòng • Admin & Farm Operator"

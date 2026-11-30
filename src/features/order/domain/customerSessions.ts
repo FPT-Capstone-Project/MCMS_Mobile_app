@@ -78,7 +78,7 @@ export function customerSessionTrayDetail(session: CustomerSession, tray: Custom
 }
 
 export function customerSessionDeviceHistoryAvailable(session: CustomerSession): boolean {
-  return session.trays.every((tray) => tray.assignment_status.toUpperCase() === 'ACTIVE');
+  return session.trays.length > 0;
 }
 
 export function customerTrayAssignmentLabel(status: string): string {
