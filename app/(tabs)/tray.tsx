@@ -461,7 +461,12 @@ export default function TrayScreen() {
         ) : null}
 
         {loadState === 'ready'
-          ? racks.map((rack) => (
+          ? racks
+            .filter((rack) => {
+              if (canControlIot) return true;
+              return rack.trays.some((tray) => tray.usage === 'MY_CULTIVATION');
+            })
+            .map((rack) => (
             <View key={rack.id} style={styles.floorSection}>
               <View style={styles.floorHeading}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>

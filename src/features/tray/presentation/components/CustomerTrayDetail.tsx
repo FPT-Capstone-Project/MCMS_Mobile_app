@@ -568,9 +568,7 @@ const GrowthHistory: React.FC<{
               <View style={[styles.progressBarFill, { width: `${normalizedProgress}%` }]} />
             </View>
           ) : null}
-          <AppText variant="caption" color={theme.colors.text.secondary}>
-            Tiến độ: {progressPercent == null ? 'Chưa cập nhật' : `${progressPercent}%` }
-          </AppText>
+         
           {cultivationStatus ? (
             <AppText variant="caption" color={theme.colors.text.secondary}>
               Trạng thái phiên: {statusLabel(cultivationStatus)}
@@ -684,7 +682,7 @@ const GrowthHistory: React.FC<{
                         weight="bold"
                         color={isLatest ? theme.colors.primary[700] : theme.colors.text.primary}
                       >
-                        {statusLabel(item.current_stage)} ({item.progress_percent ?? 0}%)
+                        {statusLabel(item.current_stage)}
                       </AppText>
                       <AppText variant="caption" color={theme.colors.text.muted}>
                         {formatDate(item.updated_at)}
