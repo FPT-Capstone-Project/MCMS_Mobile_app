@@ -475,18 +475,6 @@ const SessionDetailModalContent: React.FC<{
                         {spawnQuantity} bịch ({reqTrays} khay × {bagsPerTray} bịch/khay)
                       </AppText>
                     </View>
-                    <View style={[styles.workflowDetailRow, { marginTop: 4 }]}>
-                      <AppText variant="caption" color={theme.colors.text.secondary}>
-                        Trạng thái phôi:
-                      </AppText>
-                      <AppText
-                        variant="caption"
-                        weight="bold"
-                        color={current.spawn_issued ? theme.colors.success.dark : theme.colors.warning.dark}
-                      >
-                        {(current.spawn_status ? statusLabel(current.spawn_status) : null) || (current.spawn_issued ? 'Đã xuất kho phôi' : 'Chờ xuất phôi')}
-                      </AppText>
-                    </View>
                   </View>
 
                   <View style={styles.sectionButtonsRow}>

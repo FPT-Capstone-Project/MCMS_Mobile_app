@@ -233,6 +233,7 @@ export interface CultivationSessionAdmin {
     session_tray_id: number;
     tray_id: number;
     tray_code: string;
+    growth_status?: GrowthStage | null;
     floor_id?: number | null;
     floor_name?: string | null;
     floor_number?: number | null;

@@ -4,11 +4,13 @@ import {
   AppState,
   Image,
   Linking,
+  Pressable,
   ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppAlert, AppModal } from '../../../../shared/components/feedback/AppDialog';
@@ -23,6 +25,10 @@ import { AppError } from '../../../../core/errors/appError';
 
 const DEFAULT_TRAY_CONDITION = 'Bình thường';
 const DEFAULT_MUSHROOM_CONDITION = 'Phát triển bình thường';
+const STAGE_ROWS = [
+  ['FRUITING_INITIATION', 'PINNING'],
+  ['YOUNG_FRUITING', 'MATURATION'],
+] as const;
 
 interface Props {
   visible: boolean;
@@ -429,15 +435,34 @@ function TrayWorkflow({
               {action === 'growth' ? (
                 <>
                   <AppText weight="bold">Giai đoạn sinh trưởng</AppText>
-                  {Object.entries(GROWTH_STAGE_LABELS).map(([key, label]) => (
-                    <AppButton
-                      key={key}
-                      title={label}
-                      disabled={lockedForm}
-                      variant={stage === key ? 'primary' : 'outline'}
-                      onPress={() => setStage(key as GrowthStage)}
-                    />
-                  ))}
+                  <View accessibilityRole="radiogroup" accessibilityLabel="Giai đoạn sinh trưởng" style={styles.stageGrid}>
+                    {STAGE_ROWS.map((row) => (
+                      <View key={row[0]} style={styles.stageRow}>
+                        {row.map((key) => {
+                          const selected = stage === key;
+                          const label = GROWTH_STAGE_LABELS[key];
+                          return (
+                            <Pressable
+                              key={key}
+                              accessibilityRole="radio"
+                              accessibilityLabel={label}
+                              accessibilityState={{ checked: selected, disabled: lockedForm }}
+                              disabled={lockedForm}
+                              onPress={() => setStage(key)}
+                              style={({ pressed }) => [
+                                styles.stageOption,
+                                selected && styles.stageSelected,
+                                (pressed || lockedForm) && styles.stageMuted,
+                              ]}
+                            >
+                              <AppText variant="bodySmall" weight="bold" style={{ textAlign: 'center' }}>{label}</AppText>
+                              {selected && <Ionicons name="checkmark-circle" size={16} color={theme.colors.primary[700]} style={styles.stageCheck} />}
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    ))}
+                  </View>
                   <AppInput
                     label="Tình trạng khay"
                     editable={!lockedForm}
@@ -578,6 +603,16 @@ function TrayWorkflow({
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.colors.background.default },
   body: { padding: 20, gap: 14, paddingBottom: 40 },
+  stageGrid: { gap: 8 },
+  stageRow: { flexDirection: 'row', gap: 8 },
+  stageOption: {
+    flex: 1, minHeight: 80, paddingHorizontal: 16, paddingVertical: 22, justifyContent: 'center',
+    borderRadius: 10, borderWidth: 1, borderColor: theme.colors.neutral[300],
+    backgroundColor: theme.colors.neutral[0],
+  },
+  stageCheck: { position: 'absolute', top: 5, right: 6 },
+  stageSelected: { backgroundColor: theme.colors.primary[50], borderColor: theme.colors.primary[700] },
+  stageMuted: { opacity: 0.65 },
   camera: {
     height: 310,
     borderRadius: 20,

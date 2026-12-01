@@ -739,6 +739,7 @@ export class IotRepository {
                   ).trim().toUpperCase();
                   return {
                     session_tray_id: Number(t.session_tray_id ?? t.id ?? 0),
+                    growth_status: t.growth_status,
                     tray_id: Number(t.tray_id),
                     tray_code: String(t.tray_code || `Khay #${t.tray_id}`),
                     floor_id: tFloorId,
@@ -773,6 +774,7 @@ export class IotRepository {
             harvest_status: item.harvest_status ?? null,
             harvest_ready_at: item.harvest_ready_at ?? null,
             spawn_status: item.spawn_status ?? null,
+            spawn_issued: item.spawn_issued ?? undefined,
             mushroom_type_id: Number(item.mushroom_type_id || 1),
             mushroom_name: item.mushroom_name ?? item.mushroom?.name ?? 'Nấm giống',
             required_trays: Number(item.tray_quantity ?? item.required_trays ?? 1),
@@ -879,6 +881,7 @@ export class IotRepository {
                     ).trim().toUpperCase();
                     return {
                       session_tray_id: Number(t.session_tray_id ?? t.id ?? 0),
+                      growth_status: t.growth_status,
                       tray_id: Number(t.tray_id),
                       tray_code: String(t.tray_code || `Khay #${t.tray_id}`),
                       floor_id: tFloorId,
@@ -913,6 +916,7 @@ export class IotRepository {
               harvest_status: item.harvest_status ?? null,
               harvest_ready_at: item.harvest_ready_at ?? null,
               spawn_status: item.spawn_status ?? null,
+              spawn_issued: item.spawn_issued ?? undefined,
               mushroom_type_id: Number(item.mushroom_type_id || 1),
               mushroom_name: item.mushroom_name ?? item.mushroom?.name ?? 'Nấm giống',
               required_trays: Number(item.tray_quantity ?? item.required_trays ?? 1),
