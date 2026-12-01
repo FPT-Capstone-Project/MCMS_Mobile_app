@@ -291,8 +291,8 @@ function IssueDetail({ id, onClose }: { id: string; onClose: () => void }) {
               <AppText>
                 {issueStatus(consultation?.issue_status ?? issue.status)} · Phiên #{issue.session_id}
               </AppText>
-              <AppText variant="caption">Người báo · {issue.reported_by_name || 'Chưa ghi nhận tên'}</AppText>
-              {!!issue.description && <AppText selectable>{issue.description}</AppText>}
+              <AppText variant="caption">Người báo: {issue.reported_by_name || 'Chưa ghi nhận tên'}</AppText>
+              {!!issue.description && <AppText selectable><AppText weight="bold">Mô tả: </AppText>{issue.description}</AppText>}
               <ScrollView horizontal contentContainerStyle={styles.row}>
                 {issue.media?.map((media) => (
                   <View key={media.media_id}>
@@ -310,33 +310,26 @@ function IssueDetail({ id, onClose }: { id: string; onClose: () => void }) {
                 ))}
               </ScrollView>
             </AppCard>
+            {consultation && <ConsultationChat key={consultation.consultation_id} id={consultation.consultation_id} onUpdate={setConsultation} />}
             {consultation && (
               <AppCard style={styles.card}>
                 <AppText variant="title" weight="bold">
                   {consultationStatus(consultation)}
                 </AppText>
                 <AppText variant="caption">
-                  {consultation.expert_name ? `Chuyên gia · ${consultation.expert_name}` :
-                    (consultation.expert_id
-                      ? `Chuyên gia #${consultation.expert_id}`
-                      : 'Chưa có chuyên gia tiếp nhận')}
+                  Chuyên gia: {consultation.expert_name || (consultation.expert_id
+                    ? `#${consultation.expert_id}`
+                    : 'Chưa có chuyên gia tiếp nhận')}
                 </AppText>
                 {!!openingQuestion?.message && <>
-                  <AppText weight="bold">Câu hỏi của trang trại</AppText>
-                  <AppText variant="caption">{openingQuestion.sender_name || `Tài khoản #${openingQuestion.sender_id}`}</AppText>
-                  <AppText selectable>{openingQuestion.message}</AppText>
+                  <AppText variant="caption">Người hỏi: {openingQuestion.sender_name || `Tài khoản #${openingQuestion.sender_id}`}</AppText>
+                  <AppText selectable><AppText weight="bold">Câu hỏi của trang trại: </AppText>{openingQuestion.message}</AppText>
                 </>}
                 {!!consultation.diagnosis && (
-                  <>
-                    <AppText weight="bold">Chẩn đoán / phản hồi</AppText>
-                    <AppText>{consultation.diagnosis}</AppText>
-                  </>
+                  <AppText selectable><AppText weight="bold">Chẩn đoán / phản hồi: </AppText>{consultation.diagnosis}</AppText>
                 )}
                 {!!consultation.solution && (
-                  <>
-                    <AppText weight="bold">Hướng dẫn xử lý</AppText>
-                    <AppText>{consultation.solution}</AppText>
-                  </>
+                  <AppText selectable><AppText weight="bold">Hướng dẫn xử lý: </AppText>{consultation.solution}</AppText>
                 )}
               </AppCard>
             )}
@@ -414,7 +407,6 @@ function IssueDetail({ id, onClose }: { id: string; onClose: () => void }) {
                 )}
               </>
             )}
-            {consultation && <ConsultationChat key={consultation.consultation_id} id={consultation.consultation_id} onUpdate={setConsultation} />}
           </>
         )}
         </ScrollView>
