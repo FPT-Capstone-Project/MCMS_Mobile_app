@@ -272,6 +272,25 @@ test('zero progress remains visible', async () => {
   }
 });
 
+test('growth history displays stage names without percentages', async () => {
+  const harness = trayDetailHarness(async () => [], async () => [], {
+    growth_history: [
+      { progress_id: 1, current_stage: 'INCUBATION', progress_percent: 0, condition: 'NORMAL' },
+      { progress_id: 2, current_stage: 'MATURATION', progress_percent: 37.5, condition: 'NORMAL' },
+    ],
+  });
+  try {
+    const growth = await harness.openGrowth();
+    const text = renderedText(growth.type(growth.props)).join('');
+    assert.ok(text.includes('INCUBATION'));
+    assert.ok(text.includes('MATURATION'));
+    assert.ok(!text.includes('INCUBATION (0%)'));
+    assert.ok(!text.includes('MATURATION (37.5%)'));
+  } finally {
+    harness.close();
+  }
+});
+
 function findElement(node, predicate) {
   if (Array.isArray(node)) {
     for (const child of node) {
