@@ -61,7 +61,7 @@ const staffActions: QuickActionItem[] = [
   },
   {
     id: 'control',
-    title: 'Van, Quạt & Đèn phòng',
+    title: 'Điều khiển thiết bị',
     desc: 'Điều khiển theo sơ đồ tầng',
     icon: 'options-outline',
     iconColor: '#10B981',

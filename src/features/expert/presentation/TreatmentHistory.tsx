@@ -16,10 +16,10 @@ function author(name?: string | null, id?: string | number) {
 
 function Review({ review }: { review: TreatmentReview }) {
   return <View style={styles.review}>
-    <AppText weight="semibold">Chuyên gia · {author(review.reviewed_by_name, review.reviewed_by)}</AppText>
+    <AppText weight="semibold">Chuyên gia: {author(review.reviewed_by_name, review.reviewed_by)}</AppText>
     <AppText variant="caption">{new Date(review.created_at).toLocaleString('vi-VN')}</AppText>
     <AppText weight="semibold">{decisions[review.review_result]}</AppText>
-    {!!review.review_comment && <AppText selectable>{review.review_comment}</AppText>}
+    {!!review.review_comment && <AppText selectable><AppText weight="bold">Nhận xét: </AppText>{review.review_comment}</AppText>}
   </View>;
 }
 
@@ -28,14 +28,12 @@ export function TreatmentHistory({ consultation }: { consultation: ExpertConsult
   return <AppCard style={styles.card}>
     <AppText variant="title" weight="bold">Lịch sử xử lý</AppText>
     {consultation.treatments?.map(item => <View key={item.treatment_log_id} style={styles.entry}>
-      <AppText weight="semibold">Trang trại · {author(item.performed_by_name, item.performed_by)}</AppText>
+      <AppText weight="semibold">Trang trại: {author(item.performed_by_name, item.performed_by)}</AppText>
       <AppText variant="caption">{new Date(item.performed_at).toLocaleString('vi-VN')}</AppText>
-      <AppText variant="label" weight="bold">Việc đã thực hiện</AppText>
-      <AppText selectable>{item.action_description}</AppText>
-      {!!item.result_description && <>
-        <AppText variant="label" weight="bold">Kết quả quan sát</AppText>
-        <AppText selectable>{item.result_description}</AppText>
-      </>}
+      <AppText selectable><AppText weight="bold">Việc đã thực hiện: </AppText>{item.action_description}</AppText>
+      {!!item.result_description && (
+        <AppText selectable><AppText weight="bold">Kết quả quan sát: </AppText>{item.result_description}</AppText>
+      )}
       {!!item.media?.length && <ScrollView horizontal>
         {item.media.map(media => <Image key={media.media_id} source={{ uri: media.media_url }}
           accessibilityLabel={media.caption || 'Ảnh kết quả xử lý'} style={styles.photo} />)}

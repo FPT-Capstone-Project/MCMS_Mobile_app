@@ -307,23 +307,21 @@ export function ProfileScreen() {
 
           <AppDivider spacing="xs" />
 
-          {user?.role !== 'EXPERT' ? (
+          {isCustomer ? (
             <>
               <Pressable style={styles.settingItem} onPress={() => router.push('/customer-orders' as Href)}>
                 <View style={styles.settingLeft}>
                   <Ionicons
-                    name={isCustomer ? 'receipt-outline' : 'albums-outline'}
+                    name="receipt-outline"
                     size={20}
                     color={theme.colors.primary[600]}
                   />
                   <View>
                     <AppText variant="bodyMedium" weight="medium">
-                      {isCustomer ? 'Đơn hàng của tôi' : 'Quản lý phiên nuôi trồng'}
+                      Đơn hàng của tôi
                     </AppText>
                     <AppText variant="caption" color={theme.colors.text.muted}>
-                      {isCustomer
-                        ? 'Lịch sử đặt thuê khay và nông sản'
-                        : 'Quản lý vòng đời phôi, gán khay và đơn khách hàng'}
+                      Lịch sử đặt thuê khay và nông sản
                     </AppText>
                   </View>
                 </View>
@@ -331,7 +329,11 @@ export function ProfileScreen() {
               </Pressable>
 
               <AppDivider spacing="xs" />
+            </>
+          ) : null}
 
+          {user?.role !== 'EXPERT' ? (
+            <>
               <Pressable style={styles.settingItem} onPress={() => router.push('/(tabs)/notifications')}>
                 <View style={styles.settingLeft}>
                   <Ionicons name="notifications-outline" size={20} color={theme.colors.text.primary} />
