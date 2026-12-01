@@ -398,8 +398,6 @@ export function CustomerTrayDetail({
                   mushroomName={details?.mushroom_name || selectedTray.mushroomName}
                   requiredTrays={details?.required_trays ?? details?.tray_quantity}
                   spawnQuantity={details?.spawn_quantity}
-                  spawnStatus={details?.spawn_status}
-                  spawnIssued={details?.spawn_issued}
                   floorName={details?.floor_name || selectedTray.floorName}
                   floorNumber={selectedTray.floorNumber}
                   rowNumber={selectedTray.rowNumber}
@@ -510,8 +508,6 @@ const GrowthHistory: React.FC<{
   mushroomName?: string;
   requiredTrays?: number | null;
   spawnQuantity?: number | null;
-  spawnStatus?: string | null;
-  spawnIssued?: boolean;
   floorName?: string;
   floorNumber?: number;
   rowNumber?: number;
@@ -528,8 +524,6 @@ const GrowthHistory: React.FC<{
   mushroomName,
   requiredTrays,
   spawnQuantity,
-  spawnStatus,
-  spawnIssued,
   floorName,
   floorNumber,
   rowNumber,
@@ -545,9 +539,6 @@ const GrowthHistory: React.FC<{
   const harvestReady = resolvedHarvestStatus.toUpperCase() === 'HARVEST_READY';
   const trayCount = requiredTrays && requiredTrays > 0 ? requiredTrays : 1;
   const displayedSpawnQuantity = spawnQuantity && spawnQuantity > 0 ? spawnQuantity : trayCount * 2;
-  const hasSpawnBeenIssued = spawnIssued ??
-    ['ISSUED', 'SPAWN_ISSUED'].includes(spawnStatus?.toUpperCase() ?? '');
-  const displayedSpawnStatus = spawnStatus || (spawnIssued ? 'ISSUED' : 'NOT_ISSUED');
   const displayedCondition = condition || latestUpdate?.condition;
   const location = [
     floorName || (floorNumber != null ? `Tầng ${floorNumber}` : null),
@@ -666,16 +657,6 @@ const GrowthHistory: React.FC<{
             <AppText variant="caption" color={theme.colors.text.secondary}>Tiêu chuẩn phôi phiên:</AppText>
             <AppText variant="caption" weight="bold">
               {displayedSpawnQuantity} bịch ({trayCount} khay × {Math.round(displayedSpawnQuantity / trayCount)} bịch/khay)
-            </AppText>
-          </View>
-          <View style={styles.spawnSummaryRow}>
-            <AppText variant="caption" color={theme.colors.text.secondary}>Trạng thái phôi:</AppText>
-            <AppText
-              variant="caption"
-              weight="bold"
-              color={hasSpawnBeenIssued ? theme.colors.success.dark : theme.colors.warning.dark}
-            >
-              {statusLabel(displayedSpawnStatus)}
             </AppText>
           </View>
         </View>

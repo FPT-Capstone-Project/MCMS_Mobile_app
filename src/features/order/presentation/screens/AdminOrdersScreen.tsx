@@ -23,6 +23,7 @@ import {
   CultivationSessionAdmin,
 } from '../../../iot/domain/entities/Iot';
 import { iotRepository } from '../../../iot/data/repositories/IotRepository';
+import { trayQr, type GrowthOverview } from '../../../cultivation/data/trayQr';
 import { SpawnInspectionModal } from '../../../iot/presentation/components/SpawnInspectionModal';
 import { SpawnInspectionHistoryModal } from '../../../iot/presentation/components/SpawnInspectionHistoryModal';
 import { HarvestReadinessModal } from '../../../cultivation/presentation/components/HarvestReadinessModal';
@@ -71,6 +72,46 @@ const StatusBadge: React.FC<{
   );
 };
 
+
+function TrayStages({ session }: { session: CultivationSessionAdmin }) {
+  const trays = useMemo(() => (session.trays ?? []).filter(
+    (tray) => String(tray.assignment_status || tray.status).trim().toUpperCase() === 'ACTIVE'
+  ), [session.trays]);
+  const needsOverview = trays.some((tray) => tray.growth_status === undefined);
+  const [response, setResponse] = useState<{
+    session: CultivationSessionAdmin;
+    overview: GrowthOverview | null;
+  } | null>(null);
+  const overview = response?.session === session ? response.overview : null;
+  const loading = needsOverview && response?.session !== session;
+
+  React.useEffect(() => {
+    if (!needsOverview) return;
+    let active = true;
+    trayQr.overview(session.session_id)
+      .catch(() => null)
+      .then((result) => { if (active) setResponse({ session, overview: result }); });
+    return () => { active = false; };
+  }, [needsOverview, session]);
+
+  return (
+    <View style={{ gap: 4 }}>
+      <AppText variant="bodySmall" weight="bold">Giai đoạn từng khay</AppText>
+      {trays.map((tray) => {
+        const stage = tray.growth_status !== undefined ? tray.growth_status
+          : overview?.trays.find((item) => Number(item.tray_id) === tray.tray_id)?.growth_status;
+        return (
+          <View key={tray.session_tray_id} style={styles.growthNoticeBox}>
+            <AppText variant="bodySmall" weight="bold">{tray.tray_code}</AppText>
+            <AppText variant="bodySmall" style={{ flex: 1 }}>
+              {stage !== undefined ? statusLabel(stage) : loading ? 'Đang tải…' : 'Chưa có dữ liệu'}
+            </AppText>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
 
 export const AdminOrdersScreen: React.FC<{
   workflow?: 'cultivation' | 'harvest';
@@ -286,6 +327,10 @@ export const AdminOrdersScreen: React.FC<{
 
   function renderCultivation(session: CultivationSessionAdmin) {
     const reqTrays = session.required_trays || session.tray_quantity || 1;
+    const activeAssignedTrays = (session.trays || []).filter(
+      (tray) => String(tray.assignment_status || tray.status).trim().toUpperCase() === 'ACTIVE'
+    );
+    const showTrayStages = sessionGroup(session) === 'CULTIVATING' && activeAssignedTrays.length > 0;
     const expectedBags =
       session.spawn_quantity != null && session.spawn_quantity > 0
         ? session.spawn_quantity
@@ -367,10 +412,6 @@ export const AdminOrdersScreen: React.FC<{
                 Vị trí tầng
               </AppText>
               {(() => {
-                const activeAssignedTrays = (session.trays || []).filter((t) => {
-                  const st = String(t.assignment_status || t.status || '').trim().toUpperCase();
-                  return st === 'ACTIVE';
-                });
                 const assignedCount = activeAssignedTrays.length;
                 const assignedFloorName =
                   assignedCount > 0
@@ -411,7 +452,8 @@ export const AdminOrdersScreen: React.FC<{
         )}
 
         {/* Growth & Harvest status notice if relevant */}
-        {(session.growth_status || session.progress_percent != null || (isHarvestWorkflow && session.status !== 'COMPLETED' && session.harvest_status)) && (
+        {showTrayStages && <TrayStages session={session} />}
+        {(!showTrayStages || isHarvestWorkflow) && (session.growth_status || session.progress_percent != null || (isHarvestWorkflow && session.status !== 'COMPLETED' && session.harvest_status)) && (
           <View style={styles.growthNoticeBox}>
             <Ionicons name="trending-up" size={14} color={theme.colors.primary[700]} />
             <AppText variant="caption" color={theme.colors.primary[800]} style={{ flex: 1 }}>
