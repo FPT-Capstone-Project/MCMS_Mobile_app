@@ -183,6 +183,12 @@ function SessionHandoverDetails({
       <AppText variant="caption" color={theme.colors.text.secondary}>
         Địa chỉ: {shipment.address || session.delivery_address || 'Chưa cập nhật'}
       </AppText>
+      <AppText variant="caption" color={theme.colors.text.secondary}>
+        Đơn vị vận chuyển: {shipment.carrier || 'Chưa cập nhật'}
+      </AppText>
+      <AppText variant="caption" color={theme.colors.text.secondary}>
+        Phí giao hàng: {shipment.status === 'PENDING' ? 'Chưa cập nhật' : formatVND(Number(shipment.shipping_fee))}
+      </AppText>
       {shipment.shipped_at ? (
         <AppText variant="caption" color={theme.colors.text.secondary}>
           Bàn giao vận chuyển: {formatDateTime(shipment.shipped_at)}
@@ -441,6 +447,9 @@ function OrderTimelineCard({
           alreadySubmitted={complaints.length > 0}
           complaintsReady={complaintsReady}
           deliverySelected={deliverySelected}
+          pickupCompletedAt={sessions
+            .filter((session) => session.harvest_method === 'PICKUP' && session.harvest_request_status === 'COMPLETED')
+            .map((session) => session.handover_completed_at)}
         />
       ) : null}
       {sessionFilter !== 'RECEIVING_METHOD' && completed ? (

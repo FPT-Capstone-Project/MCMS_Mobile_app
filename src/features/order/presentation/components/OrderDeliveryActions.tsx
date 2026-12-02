@@ -17,6 +17,7 @@ import {
 } from '../../data/complaintApi';
 import { useGetOrderShipmentsQuery } from '../../data/shipmentApi';
 import {
+  canComplainAfterHandover,
   canComplainAboutShipment,
   latestShipment,
 } from '../../domain/shipment';
@@ -37,11 +38,13 @@ export function OrderDeliveryActions({
   deliverySelected,
   alreadySubmitted,
   complaintsReady,
+  pickupCompletedAt,
 }: {
   orderId: number;
   deliverySelected: boolean;
   alreadySubmitted: boolean;
   complaintsReady: boolean;
+  pickupCompletedAt: (string | null | undefined)[];
 }) {
   const { user } = useAuth();
   const [submitted, setSubmitted] = useState(false);
@@ -54,15 +57,17 @@ export function OrderDeliveryActions({
   );
   const latest = latestShipment(shipments || []);
   const [, refreshComplaintWindow] = useState(0);
-  const complaintWindowOpen = canComplainAboutShipment(latest);
+  const eligiblePickup = pickupCompletedAt
+    .filter((value): value is string => canComplainAfterHandover(value))
+    .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0];
+  const eligibleDelivery = canComplainAboutShipment(latest) ? latest?.delivered_at : null;
+  const complaintAt = [eligiblePickup, eligibleDelivery]
+    .filter((value): value is string => Boolean(value))
+    .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0];
 
   useEffect(() => {
-    if (latest?.status !== 'DELIVERED' || !latest.delivered_at) return;
-
-    const deliveredAt = new Date(latest.delivered_at).getTime();
-    if (!Number.isFinite(deliveredAt)) return;
-
-    const deadline = deliveredAt + 2 * 24 * 60 * 60 * 1000;
+    if (!complaintAt) return;
+    const deadline = new Date(complaintAt).getTime() + 2 * 24 * 60 * 60 * 1000;
     const delay = Math.max(0, deadline - Date.now() + 1);
     const timer = setTimeout(
       () => refreshComplaintWindow((version) => version + 1),
@@ -70,29 +75,25 @@ export function OrderDeliveryActions({
     );
 
     return () => clearTimeout(timer);
-  }, [latest?.delivered_at, latest?.status]);
+  }, [complaintAt]);
 
-  if (!deliverySelected || submitted || alreadySubmitted) return null;
-  if (latest?.status === 'DELIVERED') {
-    return complaintWindowOpen && complaintsReady ? (
-      <ComplaintButton
-        orderId={orderId}
-        deliveredAt={latest.delivered_at}
-        onSubmitted={() => setSubmitted(true)}
-      />
-    ) : null;
-  }
-
-  return <ShipmentTrackingButton orderId={orderId} />;
+  return (
+    <>
+      {deliverySelected && latest?.status !== 'DELIVERED' ? <ShipmentTrackingButton orderId={orderId} /> : null}
+      {!submitted && !alreadySubmitted && complaintAt && complaintsReady ? (
+        <ComplaintButton orderId={orderId} completedAt={complaintAt} onSubmitted={() => setSubmitted(true)} />
+      ) : null}
+    </>
+  );
 }
 
 function ComplaintButton({
   orderId,
-  deliveredAt,
+  completedAt,
   onSubmitted,
 }: {
   orderId: number;
-  deliveredAt: string | null;
+  completedAt: string;
   onSubmitted: () => void;
 }) {
   const [visible, setVisible] = useState(false);
@@ -179,7 +180,7 @@ function ComplaintButton({
   return (
     <>
       <AppButton
-        title="Khiếu nại đơn giao hàng"
+        title="Khiếu nại đơn thu hoạch"
         variant="outline"
         size="sm"
         leftIcon={
@@ -194,7 +195,7 @@ function ComplaintButton({
       <AppBottomSheet
         visible={visible}
         onClose={() => !isLoading && !selectingImage && setVisible(false)}
-        title="Khiếu nại giao hàng"
+        title="Khiếu nại đơn thu hoạch"
         subtitle={`Đơn hàng #${orderId}`}
         style={styles.sheet}
         contentStyle={styles.sheetContent}
@@ -205,11 +206,8 @@ function ComplaintButton({
           contentContainerStyle={styles.content}
         >
           <AppText variant="bodySmall" color={theme.colors.text.secondary}>
-            Khiếu nại được nhận trong 2 ngày kể từ khi giao hàng thành công
-            {deliveredAt
-              ? ` (${new Date(deliveredAt).toLocaleString('vi-VN')})`
-              : ''}
-            .
+            Khiếu nại được nhận trong 2 ngày kể từ khi nhận nấm
+            {` (${new Date(completedAt).toLocaleString('vi-VN')})`}.
           </AppText>
           <View style={styles.typeList}>
             {COMPLAINT_TYPES.map((type) => {

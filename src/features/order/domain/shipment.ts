@@ -45,7 +45,7 @@ export interface UpdateShipmentDetails {
   carrier: string | null;
   trackingCode: string | null;
   shippingFee: number;
-  shippedAt: string | null;
+  shippedAt?: string | null;
   deliveredAt?: string | null;
 }
 
@@ -104,7 +104,7 @@ export function canCustomerConfirmDeliveryReceipt(
   ) {
     return false;
   }
-  return shipment.status === 'PENDING';
+  return shipment.status === 'SHIPPED';
 }
 
 // Shipments belong to an order, not an individual cultivation session.
@@ -114,18 +114,19 @@ export function deliveryHandoverAllowed(shipments: readonly Shipment[]): boolean
 
 const COMPLAINT_WINDOW_MS = 2 * 24 * 60 * 60 * 1000;
 
+export function canComplainAfterHandover(value: string | null | undefined, now = Date.now()): boolean {
+  if (!value) return false;
+  const completedAt = new Date(value).getTime();
+  return Number.isFinite(completedAt) && completedAt <= now && now - completedAt <= COMPLAINT_WINDOW_MS;
+}
+
 export function canComplainAboutShipment(
   shipment: Shipment | undefined,
   now = Date.now()
 ): boolean {
   if (shipment?.status !== 'DELIVERED' || !shipment.delivered_at) return false;
 
-  const deliveredAt = new Date(shipment.delivered_at).getTime();
-  return (
-    Number.isFinite(deliveredAt) &&
-    deliveredAt <= now &&
-    now - deliveredAt <= COMPLAINT_WINDOW_MS
-  );
+  return canComplainAfterHandover(shipment.delivered_at, now);
 }
 
 export function shipmentError(error: unknown): string {

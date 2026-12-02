@@ -1,4 +1,6 @@
 import { AppAlert as Alert, AppModal as Modal } from '../../../../shared/components/feedback/AppDialog';
+import { useAppDispatch } from '../../../../app/store/hooks';
+import { shipmentApi } from '../../../order/data/shipmentApi';
 import { ShipmentTracking } from '../../../order/presentation/components/ShipmentTracking';
 import { canTrackSessionShipment } from '../../../order/domain/shipment';
 import { PickupSchedulePicker } from '../../../order/presentation/components/PickupSchedulePicker';
@@ -110,6 +112,7 @@ const HarvestActionModalContent: React.FC<{
   session: CultivationSessionAdmin;
   onSuccess: () => Promise<void> | void;
 }> = ({ visible, onClose, session, onSuccess }) => {
+  const dispatch = useAppDispatch();
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [harvest, setHarvest] = useState<HarvestItem | null>(null);
@@ -334,9 +337,15 @@ const HarvestActionModalContent: React.FC<{
             setErrorMessage(null);
             try {
               await iotRepository.completeHarvest(harvestId);
+              if (deliveryOrderId) {
+                dispatch(shipmentApi.util.invalidateTags([
+                  { type: 'Shipment', id: deliveryOrderId },
+                  { type: 'Shipment', id: 'LIST' },
+                ]));
+              }
               Alert.alert(
                 'Hoàn thành thu hoạch',
-                `Đợt thu hoạch #${harvestId} đã hoàn thành. ${isPickup ? 'Đã xác nhận bàn giao cho khách.' : 'Đã tạo vận đơn chờ khách xác nhận.'}`
+                `Đợt thu hoạch #${harvestId} đã hoàn thành. ${isPickup ? 'Đã xác nhận bàn giao cho khách.' : 'Đã tạo vận đơn. Vui lòng cập nhật phí và đơn vị vận chuyển để bàn giao.'}`
               );
               await fetchHarvestInfo();
               await onSuccess();

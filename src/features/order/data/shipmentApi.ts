@@ -53,7 +53,7 @@ export const shipmentApi = baseApi.injectEndpoints({
           carrier,
           trackingCode,
           shippingFee,
-          shippedAt,
+          ...(shippedAt !== undefined ? { shippedAt } : {}),
           ...(deliveredAt !== undefined ? { deliveredAt } : {}),
         },
       }),
