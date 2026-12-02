@@ -360,6 +360,7 @@ function HandoverDetails({ orderId, session, method }: {
               <ReportRow label="Người nhận" value={shipment.recipient_name || 'Chưa ghi nhận'} />
               <ReportRow label="Số điện thoại" value={shipment.recipient_phone || 'Chưa ghi nhận'} />
               <ReportRow label="Địa chỉ vận đơn" value={shipment.address || 'Chưa ghi nhận'} />
+              <ReportRow label="Đơn vị vận chuyển" value={shipment.carrier || 'Chưa cập nhật'} />
               <ReportRow label="Phí giao hàng" value={feeValue} />
               <ReportRow label="Gửi vận chuyển" value={formatTimestamp(shipment.shipped_at)} />
               {shipment.status === 'DELIVERED' || shipment.status === 'RETURNED' ? (

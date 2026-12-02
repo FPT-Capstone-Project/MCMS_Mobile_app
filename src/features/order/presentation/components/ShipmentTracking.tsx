@@ -96,7 +96,9 @@ export function ShipmentTracking({ orderId, disabled = false, cultivationOrder =
     }
     setEditCarrier(shipment.carrier || '');
     setEditTrackingCode(shipment.tracking_code || '');
-    setEditShippingFee(String(Number(shipment.shipping_fee)));
+    setEditShippingFee(shipment.harvest_request_id != null && shipment.status === 'PENDING'
+      ? ''
+      : String(Number(shipment.shipping_fee)));
     setEditShippedAt(formatDateTimeInput(shipment.shipped_at));
     setEditDeliveredAt(formatDateTimeInput(shipment.delivered_at));
     setEditingDetailsId(shipment.shipment_id);
@@ -132,6 +134,7 @@ export function ShipmentTracking({ orderId, disabled = false, cultivationOrder =
   const confirmDetailsUpdate = (shipment: Shipment) => {
     if (busyRef.current || busy) return;
 
+    const isHarvestShipment = shipment.harvest_request_id != null;
     const fee = Number(editShippingFee);
     const shippedAt = parseDateTimeInput(editShippedAt);
     const deliveredAt = shipment.status === 'DELIVERED'
@@ -142,6 +145,10 @@ export function ShipmentTracking({ orderId, disabled = false, cultivationOrder =
 
     if (!editShippingFee.trim() || !Number.isFinite(fee) || fee < 0 || fee > 9999999999.99) {
       AppAlert.alert('Phí giao hàng không hợp lệ', 'Nhập số tiền từ 0 đến 9.999.999.999,99 đồng.');
+      return;
+    }
+    if (isHarvestShipment && !editCarrier.trim()) {
+      AppAlert.alert('Thiếu thông tin', 'Vui lòng nhập tên đơn vị vận chuyển.');
       return;
     }
     if (requiresHandoffTime && !shippedAt) {
@@ -159,7 +166,9 @@ export function ShipmentTracking({ orderId, disabled = false, cultivationOrder =
 
     AppAlert.alert(
       'Xác nhận cập nhật',
-      'Bạn đã thông báo đến khách hàng để xác nhận. Tiếp tục cập nhật thông tin vận đơn?',
+      isHarvestShipment
+        ? 'Lưu thông tin sẽ bàn giao vận đơn cho đơn vị vận chuyển và thông báo cho khách hàng.'
+        : 'Bạn đã thông báo đến khách hàng để xác nhận. Tiếp tục cập nhật thông tin vận đơn?',
       [
         { text: 'Quay lại', style: 'cancel' },
         {
@@ -187,13 +196,15 @@ export function ShipmentTracking({ orderId, disabled = false, cultivationOrder =
                 carrier: editCarrier.trim() || null,
                 trackingCode: editTrackingCode.trim() || null,
                 shippingFee: fee,
-                shippedAt,
+                ...(!isHarvestShipment ? { shippedAt } : {}),
               }).unwrap();
               setEditingDetailsId(null);
               setEditingId(null);
               AppAlert.alert(
                 'Đã cập nhật',
-                'Thông tin vận đơn đã được lưu. Trạng thái giao hàng được giữ nguyên.',
+                isHarvestShipment
+                  ? 'Thông tin đã được lưu và vận đơn đã chuyển sang đang giao hàng.'
+                  : 'Thông tin vận đơn đã được lưu. Trạng thái giao hàng được giữ nguyên.',
               );
             } catch (error) {
               AppAlert.alert('Chưa cập nhật được', shipmentError(error));
@@ -284,16 +295,36 @@ export function ShipmentTracking({ orderId, disabled = false, cultivationOrder =
           ) : null}
           <AppText>{shipment.recipient_name} · {shipment.recipient_phone}</AppText>
           <AppText color={theme.colors.text.secondary}>{shipment.address}</AppText>
-          {!!shipment.harvest_request_id && shipment.status === 'PENDING' && <AppText>Chờ khách xác nhận đã nhận nấm · Yêu cầu #{shipment.harvest_request_id}</AppText>}
-          {canManage ? (
-            <>
-              <AppText variant="caption">Đơn vị vận chuyển: {shipment.carrier || 'Chưa cập nhật'}</AppText>
-              <AppText variant="caption">Mã vận đơn: {shipment.tracking_code || 'Chưa cập nhật'}</AppText>
-            </>
-          ) : null}
-          <AppText variant="caption">Phí giao hàng: {formatVND(Number(shipment.shipping_fee))}</AppText>
+          {!!shipment.harvest_request_id && shipment.status === 'PENDING' && <AppText>Chờ cập nhật thông tin vận chuyển · Yêu cầu #{shipment.harvest_request_id}</AppText>}
+          {!!shipment.harvest_request_id && shipment.status === 'SHIPPED' && <AppText>Chờ khách xác nhận đã nhận nấm · Yêu cầu #{shipment.harvest_request_id}</AppText>}
+          <AppText variant="caption">Đơn vị vận chuyển: {shipment.carrier || 'Chưa cập nhật'}</AppText>
+          <AppText variant="caption">Mã vận đơn: {shipment.tracking_code || 'Chưa cập nhật'}</AppText>
+          <AppText variant="caption">Phí giao hàng: {shipment.harvest_request_id && shipment.status === 'PENDING' ? 'Chưa cập nhật' : formatVND(Number(shipment.shipping_fee))}</AppText>
           {shipment.shipped_at && <AppText variant="caption">Bàn giao vận chuyển: {formatTimestamp(shipment.shipped_at)}</AppText>}
           {shipment.delivered_at && <AppText variant="caption">{shipment.status === 'RETURNED' ? 'Lần giao trước' : 'Đã giao lúc'}: {formatTimestamp(shipment.delivered_at)}</AppText>}
+          {canManage && shipment.harvest_request_id != null && shipment.status === 'PENDING' && (
+            <>
+              <AppButton
+                title={editingDetailsId === shipment.shipment_id ? 'Đóng cập nhật thông tin' : 'Cập nhật vận chuyển và bàn giao'}
+                variant="outline"
+                disabled={busy}
+                onPress={() => startDetailsEdit(shipment)}
+              />
+              {editingDetailsId === shipment.shipment_id && (
+                <View style={styles.container}>
+                  <AppInput label="Đơn vị vận chuyển" value={editCarrier} onChangeText={setEditCarrier} maxLength={100} editable={!busy} />
+                  <AppInput label="Mã vận đơn (không bắt buộc)" value={editTrackingCode} onChangeText={setEditTrackingCode} maxLength={150} editable={!busy} />
+                  <AppInput label="Phí giao hàng (đồng)" value={editShippingFee} onChangeText={setEditShippingFee} keyboardType="numeric" editable={!busy} />
+                  <AppButton
+                    title="Xác nhận bàn giao vận chuyển"
+                    disabled={busy || !editCarrier.trim() || !areShipmentDetailsValid(shipment, editShippingFee, '', '')}
+                    loading={detailsState.isLoading}
+                    onPress={() => confirmDetailsUpdate(shipment)}
+                  />
+                </View>
+              )}
+            </>
+          )}
           {canManage && !cultivationOrder && !shipment.harvest_request_id && shipment.shipment_id === latest?.shipment_id && (
             <>
               <AppButton
