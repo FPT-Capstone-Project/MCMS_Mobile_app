@@ -1175,12 +1175,12 @@ export class IotRepository {
   }
 
   /**
-   * Update session stage (SPAWN_RESTING | MYCELIAL_DEVELOPMENT | READY_FOR_CULTIVATION)
+   * Update session stage (SPAWN_RESTING | MYCELIAL_DEVELOPMENT | THERMAL_SHOCK | READY_FOR_CULTIVATION)
    * PATCH /api/farm/sessions/:id/stage
    */
   async updateSessionStage(
     sessionId: number | string,
-    stage: 'SPAWN_RESTING' | 'MYCELIAL_DEVELOPMENT' | 'READY_FOR_CULTIVATION'
+    stage: 'SPAWN_RESTING' | 'MYCELIAL_DEVELOPMENT' | 'THERMAL_SHOCK' | 'READY_FOR_CULTIVATION'
   ): Promise<void> {
     try {
       await axiosClient.patch(API_ENDPOINTS.FARM.SESSION_STAGE(sessionId), {

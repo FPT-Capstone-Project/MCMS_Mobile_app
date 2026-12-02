@@ -150,7 +150,7 @@ export const TRAY_STATUS_MAP: Record<string, string> = {
  */
 export const CULTIVATION_STATUS_MAP: Record<string, string> = {
   PENDING: 'Chờ xử lý',
-  READY_FOR_CULTIVATION: 'Sẵn sàng gán khay',
+  THERMAL_SHOCK: 'Sốc nhiệt', READY_FOR_CULTIVATION: 'Sẵn sàng gán khay',
   CULTIVATING: 'Đang trồng',
   HARVEST_READY: 'Chờ thu hoạch',
   HARVESTING: 'Đang thu hoạch',

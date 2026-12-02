@@ -49,7 +49,6 @@ export const SensorDetailScreen: React.FC = () => {
   const liveEnvironment = useLiveEnvironment(user?.id || '', !!user);
   const chartHistory = liveEnvironment.chart;
   const envLoading = liveEnvironment.isFetching;
-  const envRefreshing = envLoading && !!chartHistory;
   const envError = liveEnvironment.error?.message;
   const [pullRefreshing, setPullRefreshing] = useState(false);
 
@@ -200,7 +199,6 @@ export const SensorDetailScreen: React.FC = () => {
     >
       <AppHeader
         title="Cảm biến & Biểu đồ"
-        subtitle="Biểu đồ trực tiếp · 15 phút gần nhất"
         showBack
         onBack={() => {
           if (router.canGoBack()) router.back();
@@ -211,27 +209,18 @@ export const SensorDetailScreen: React.FC = () => {
       <View style={styles.content}>
         {/* Live climate curves with independent temperature and humidity axes. */}
         <View style={styles.chartSection}>
-          <View style={styles.sectionHeaderRow}>
-            <View style={styles.sectionTitleRow}>
-              <Ionicons name="stats-chart" size={18} color={theme.colors.primary[600]} />
-              <AppText variant="label" weight="bold">
-                BIỂU ĐỒ VI KHÍ HẬU TRỰC TIẾP
-              </AppText>
-            </View>
-            {envRefreshing && (
-              <View style={styles.refreshingBadge}>
-                <ActivityIndicator size="small" color={theme.colors.primary[500]} />
-                <AppText variant="overline" color={theme.colors.text.muted}>
-                  Đang đồng bộ...
-                </AppText>
-              </View>
-            )}
+          <View style={styles.sectionTitleRow}>
+            <Ionicons name="stats-chart" size={18} color={theme.colors.primary[600]} />
+            <AppText variant="label" weight="bold">
+              BIỂU ĐỒ VI KHÍ HẬU TRỰC TIẾP
+            </AppText>
           </View>
 
-          <AppText variant="caption" color={theme.colors.text.secondary}>
-            {liveEnvironment.error ? 'Mất kết nối cập nhật cảm biến; đang hiển thị lịch sử.'
-              : 'Đường vẽ nối thêm số đo mới mỗi 5 giây · Hiển thị 15 phút gần nhất từ khi mở màn hình.'}
-          </AppText>
+          {liveEnvironment.error && chartHistory && (
+            <AppText variant="caption" color={theme.colors.text.secondary}>
+              Mất kết nối cảm biến. Đang hiển thị dữ liệu gần nhất.
+            </AppText>
+          )}
           {envLoading && !chartHistory ? (
             <AppCard elevation="xs" style={styles.loadingCard}>
               <ActivityIndicator size="small" color={theme.colors.primary[500]} />
@@ -486,21 +475,10 @@ const styles = StyleSheet.create({
   chartSection: {
     gap: theme.spacing.sm,
   },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 2,
-  },
   sectionTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-  },
-  refreshingBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
   },
   floorsListContainer: {
     gap: theme.spacing.md,

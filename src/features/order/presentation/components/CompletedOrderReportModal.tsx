@@ -25,6 +25,7 @@ const LIFECYCLE_STAGES = [
   { code: 'RECEIVED', description: 'Phôi đã được tiếp nhận' },
   { code: 'RESTING', description: 'Phôi đang nghỉ và ổn định' },
   { code: 'DEVELOPING', description: 'Tơ nấm phát triển' },
+  { code: 'THERMAL_SHOCK', description: 'Sốc nhiệt trước khi đưa phôi lên giàn' },
   { code: 'READY_FOR_CULTIVATION', description: 'Phôi khỏe mạnh, tơ đạt yêu cầu' },
   { code: 'FRUITING_INITIATION', description: GROWTH_STAGE_DESCRIPTIONS.FRUITING_INITIATION },
   { code: 'PINNING', description: GROWTH_STAGE_DESCRIPTIONS.PINNING },
@@ -233,7 +234,9 @@ export function CompletedOrderReportModal({
                       {loadingSections[`progress:${orderId}`] ? <ActivityIndicator color={theme.colors.primary[600]} /> : null}
                       <ReportRow label="Ngày thu hoạch" value={formatDate(harvest?.harvest_date || session.harvest_date)} />
                       <View style={styles.lifecycleList}>
-                        {LIFECYCLE_STAGES.map((stage, index) => {
+                        {LIFECYCLE_STAGES.filter(stage => stage.code !== 'THERMAL_SHOCK' || progressHistory.some(entry =>
+                          entry.session_id === session.session_id && entry.current_stage === 'THERMAL_SHOCK'
+                        )).map((stage, index) => {
                           const recordedAt = progressHistory.find((entry) =>
                             entry.session_id === session.session_id &&
                             normalizeLifecycleStage(entry.current_stage) === stage.code

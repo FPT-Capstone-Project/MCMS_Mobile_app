@@ -173,6 +173,7 @@ export type FarmSessionStatus =
   | 'PENDING'
   | 'SPAWN_RESTING'
   | 'MYCELIAL_DEVELOPMENT'
+  | 'THERMAL_SHOCK'
   | 'READY_FOR_CULTIVATION'
   | 'CULTIVATING'
   | 'HARVEST_READY'
@@ -379,7 +380,7 @@ export interface RecordSpawnInspectionRequest {
 }
 
 export interface UpdateSessionStageRequest {
-  stage: 'SPAWN_RESTING' | 'MYCELIAL_DEVELOPMENT' | 'READY_FOR_CULTIVATION';
+  stage: 'SPAWN_RESTING' | 'MYCELIAL_DEVELOPMENT' | 'THERMAL_SHOCK' | 'READY_FOR_CULTIVATION';
 }
 
 export interface AvailableTrayForSession {

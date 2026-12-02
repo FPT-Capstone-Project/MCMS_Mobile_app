@@ -523,10 +523,12 @@ function SessionDetail({ session, onClose }: { session: CustomerSession; onClose
                 <AppText variant="caption" color={theme.colors.text.secondary}>
                   Bắt đầu: {formatDate(session.start_at)} · Kết thúc: {formatDate(session.end_at)}
                 </AppText>
-                <AppText variant="bodyMedium" weight="bold">Khay nuôi trồng ({session.trays.length})</AppText>
+                {(session.status !== 'COMPLETED' || session.trays.length > 0) && (
+                  <AppText variant="bodyMedium" weight="bold">Khay nuôi trồng ({session.trays.length})</AppText>
+                )}
               </View>
             }
-            ListEmptyComponent={
+            ListEmptyComponent={session.status === 'COMPLETED' ? undefined :
               <AppEmptyState title="Chưa có khay được gán" description="Vị trí và trạng thái sẽ xuất hiện khi trang trại xếp khay." />
             }
           />
