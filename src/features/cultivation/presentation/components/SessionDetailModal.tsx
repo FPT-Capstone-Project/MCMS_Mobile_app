@@ -40,7 +40,7 @@ interface SessionDetailModalProps {
   onOpenSpawnHistory?: (session: CultivationSessionAdmin) => void;
   onOpenDailyTrayInspection?: (session: CultivationSessionAdmin, sessionTrayId?: number | null) => void;
   onOpenDailyTrayInspectionHistory?: (session: CultivationSessionAdmin, sessionTrayId?: number | null) => void;
-  onTransitionStage?: (session: CultivationSessionAdmin, stage: 'SPAWN_RESTING' | 'MYCELIAL_DEVELOPMENT' | 'READY_FOR_CULTIVATION') => void;
+  onTransitionStage?: (session: CultivationSessionAdmin, stage: 'SPAWN_RESTING' | 'MYCELIAL_DEVELOPMENT' | 'THERMAL_SHOCK' | 'READY_FOR_CULTIVATION') => void;
   onNavigateToAssignTrays?: () => void;
 }
 
@@ -106,7 +106,7 @@ const SessionDetailModalContent: React.FC<{
   onOpenSpawnHistory?: (session: CultivationSessionAdmin) => void;
   onOpenDailyTrayInspection?: (session: CultivationSessionAdmin, sessionTrayId?: number | null) => void;
   onOpenDailyTrayInspectionHistory?: (session: CultivationSessionAdmin, sessionTrayId?: number | null) => void;
-  onTransitionStage?: (session: CultivationSessionAdmin, stage: 'SPAWN_RESTING' | 'MYCELIAL_DEVELOPMENT' | 'READY_FOR_CULTIVATION') => void;
+  onTransitionStage?: (session: CultivationSessionAdmin, stage: 'SPAWN_RESTING' | 'MYCELIAL_DEVELOPMENT' | 'THERMAL_SHOCK' | 'READY_FOR_CULTIVATION') => void;
   onNavigateToAssignTrays?: () => void;
 }> = ({
   visible,
@@ -222,6 +222,7 @@ const SessionDetailModalContent: React.FC<{
       PENDING: 'Chờ xử lý',
       SPAWN_RESTING: 'Đang ủ tơ',
       MYCELIAL_DEVELOPMENT: 'Phát triển tơ nấm',
+      THERMAL_SHOCK: 'Sốc nhiệt',
       READY_FOR_CULTIVATION: 'Sẵn sàng trồng',
       CULTIVATING: 'Đang trồng',
       HARVEST_READY: 'Sẵn sàng thu hoạch',
@@ -524,7 +525,7 @@ const SessionDetailModalContent: React.FC<{
                   </View>
 
                   {/* Tray List / Assignment Status */}
-                  <View style={styles.traysListBox}>
+                  {(hasAssignedTrays || current.status !== 'COMPLETED') && <View style={styles.traysListBox}>
                     <View style={styles.trayHeaderRow}>
                       <AppText variant="caption" weight="bold" color={theme.colors.text.secondary}>
                         Danh sách khay ({assignedTrays.length}/{reqTrays} khay):
@@ -594,11 +595,11 @@ const SessionDetailModalContent: React.FC<{
                         )}
                       </View>
                     )}
-                  </View>
+                  </View>}
 
                   {/* Actions for Daily Tray Report */}
                   <View style={styles.sectionButtonsRow}>
-                    <AppButton
+                    {current.status !== 'COMPLETED' && <AppButton
                       title={hasAssignedTrays ? 'Báo cáo sự cố' : 'Chưa gán khay'}
                       variant="primary"
                       size="sm"
@@ -610,7 +611,7 @@ const SessionDetailModalContent: React.FC<{
                         onOpenDailyTrayInspection?.(current);
                       }}
                       style={{ flex: 1 }}
-                    />
+                    />}
                     <AppButton
                       title="Lịch sử báo cáo khay"
                       variant="outline"
@@ -731,17 +732,27 @@ const SessionDetailModalContent: React.FC<{
                 </View>
                 {onTransitionStage && (
                   <AppButton
-                    title="Xác nhận Sẵn sàng trồng"
+                    title="Bắt đầu sốc nhiệt"
                     variant="secondary"
                     size="sm"
                     leftIcon={<Ionicons name="checkmark-done" size={16} color={theme.colors.success.dark} />}
                     onPress={() => {
                       onClose();
-                      onTransitionStage(current, 'READY_FOR_CULTIVATION');
+                      onTransitionStage(current, 'THERMAL_SHOCK');
                     }}
                   />
                 )}
               </View>
+            )}
+
+            {current.status === 'THERMAL_SHOCK' && onTransitionStage && (
+              <AppButton
+                title="Hoàn tất sốc nhiệt · Sẵn sàng gán khay"
+                onPress={() => {
+                  onClose();
+                  onTransitionStage(current, 'READY_FOR_CULTIVATION');
+                }}
+              />
             )}
 
             {/* If READY_FOR_CULTIVATION */}

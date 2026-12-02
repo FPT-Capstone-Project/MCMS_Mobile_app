@@ -5,6 +5,7 @@ export const SESSION_FILTERS = [
   { value: 'ALL', label: 'Tất cả' },
   { value: 'PENDING', label: 'Chưa ủ tơ' },
   { value: 'INCUBATING', label: 'Ủ tơ' },
+  { value: 'THERMAL_SHOCK', label: 'Sốc nhiệt' },
   { value: 'READY_FOR_CULTIVATION', label: 'Chờ gán khay' },
   { value: 'CULTIVATING', label: 'Đang trồng' },
   { value: 'HARVEST_READY', label: 'Sẵn sàng thu hoạch' },

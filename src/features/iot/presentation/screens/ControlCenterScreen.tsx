@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { theme } from '../../../../core/theme';
+import { useRealtimeRefresh } from '../../../../app/providers/RealtimeProvider';
 import {
   AppButton,
   AppCard,
@@ -42,6 +43,23 @@ export const ControlCenterScreen: React.FC = () => {
   const [masters, setMasters] = useState<IotMaster[]>([]);
   const [floors, setFloors] = useState<FloorMapping[]>([]);
   const [ssrData, setSsrData] = useState<Record<string, IotSsr>>({});
+  const ssrRequests = useRef<Record<string, number>>({});
+  const refreshMasterSsr = useCallback(async (masterId: string) => {
+    const request = (ssrRequests.current[masterId] ?? 0) + 1;
+    ssrRequests.current[masterId] = request;
+    const snapshot = await iotRepository.getMasterSsr(masterId);
+    if (ssrRequests.current[masterId] === request) {
+      setSsrData(previous => ({ ...previous, [masterId]: snapshot }));
+    }
+  }, []);
+
+  const roomMasters = masters.filter(m => m.cultivationRoomId === selectedRoomId);
+  useRealtimeRefresh('iot:ssr.state.updated', () =>
+    Promise.allSettled(roomMasters.map(m => refreshMasterSsr(m.masterId))), {
+    roomType: 'room',
+    ids: [selectedRoomId],
+    accepts: event => roomMasters.some(m => m.masterId === event.masterId),
+  });
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -50,8 +68,7 @@ export const ControlCenterScreen: React.FC = () => {
   const [channelLoading, setChannelLoading] = useState<Record<string, boolean>>({});
   const [channelStatusMsg, setChannelStatusMsg] = useState<Record<string, string>>({});
 
-  // Active polling tracking
-  const activePollers = useRef<Record<string, ReturnType<typeof setInterval>>>({});
+  const sendingChannels = useRef(new Set<string>());
 
   // Light Configuration Modal State
   const [isConfigModalVisible, setIsConfigModalVisible] = useState(false);
@@ -64,11 +81,6 @@ export const ControlCenterScreen: React.FC = () => {
   const [selectedConfigFloor, setSelectedConfigFloor] = useState<FloorMapping | null>(null);
   const [selectedFanChannel, setSelectedFanChannel] = useState<number | null>(null);
   const [fanConfigSaving, setFanConfigSaving] = useState(false);
-
-  const clearAllPollers = () => {
-    Object.values(activePollers.current).forEach(clearInterval);
-    activePollers.current = {};
-  };
 
   const loadData = useCallback(async () => {
     try {
@@ -88,18 +100,7 @@ export const ControlCenterScreen: React.FC = () => {
       }
 
       // Load SSR states for all masters
-      const ssrMap: Record<string, IotSsr> = {};
-      await Promise.all(
-        mastersData.map(async (m) => {
-          try {
-            const ssr = await iotRepository.getMasterSsr(m.masterId);
-            ssrMap[m.masterId] = ssr;
-          } catch {
-            // Ignore single master failure
-          }
-        })
-      );
-      setSsrData(ssrMap);
+      await Promise.allSettled(mastersData.map(m => refreshMasterSsr(m.masterId)));
     } catch (err: unknown) {
       Alert.alert(
         'Lỗi nạp dữ liệu',
@@ -113,14 +114,11 @@ export const ControlCenterScreen: React.FC = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [refreshMasterSsr]);
 
   useFocusEffect(
     useCallback(() => {
       loadData();
-      return () => {
-        clearAllPollers();
-      };
     }, [loadData])
   );
 
@@ -157,7 +155,8 @@ export const ControlCenterScreen: React.FC = () => {
     action: 'ON' | 'OFF'
   ) => {
     const key = `${masterIdString}_${channelNum}`;
-    if (channelLoading[key]) return; // Block duplicate taps while executing
+    if (sendingChannels.current.has(key)) return;
+    sendingChannels.current.add(key);
 
     const actionText = action === 'ON' ? 'BẬT' : 'TẮT';
     setChannelLoading((prev) => ({ ...prev, [key]: true }));
@@ -165,55 +164,10 @@ export const ControlCenterScreen: React.FC = () => {
 
     try {
       const command = await iotRepository.sendSsrCommand(masterIdString, channelNum, action);
-      const brokerStatus = formatMistingCode('iotCommandStatus', command.status);
-      setChannelStatusMsg((prev) => ({
-        ...prev,
-        [key]: `Lệnh: ${brokerStatus}. Đang kiểm tra phản hồi từ thiết bị...`,
-      }));
-
-      // Poll command status until final state
-      let pollCount = 0;
-      const intervalId = setInterval(async () => {
-        pollCount += 1;
-        try {
-          const cmdStatus = await iotRepository.getCommandStatus(command.commandId);
-          if (
-            cmdStatus.status === 'PUBLISHED' ||
-            cmdStatus.status === 'FAILED' ||
-            cmdStatus.status === 'TIMED_OUT' ||
-            pollCount >= 6
-          ) {
-            clearInterval(intervalId);
-            delete activePollers.current[key];
-
-            const statusText =
-              cmdStatus.status === 'PUBLISHED'
-                ? formatMistingCode('iotCommandStatus', 'PUBLISHED')
-                : cmdStatus.status === 'FAILED'
-                ? `Gửi thất bại: ${cmdStatus.errorMessage || 'Lỗi MQTT'}`
-                : cmdStatus.status === 'TIMED_OUT'
-                ? formatMistingCode('iotCommandStatus', 'TIMED_OUT')
-                : formatMistingCode('iotCommandStatus', cmdStatus.status);
-
-            setChannelStatusMsg((prev) => ({ ...prev, [key]: statusText }));
-            setChannelLoading((prev) => ({ ...prev, [key]: false }));
-
-            // Refresh SSR data to verify reportedState
-            const updatedSsr = await iotRepository.getMasterSsr(masterIdString);
-            setSsrData((prev) => ({ ...prev, [masterIdString]: updatedSsr }));
-          }
-        } catch {
-          if (pollCount >= 6) {
-            clearInterval(intervalId);
-            delete activePollers.current[key];
-            setChannelLoading((prev) => ({ ...prev, [key]: false }));
-          }
-        }
-      }, 1500);
-
-      activePollers.current[key] = intervalId;
+      const status = formatMistingCode('iotCommandStatus', command.status);
+      setChannelStatusMsg(prev => ({ ...prev, [key]: status }));
+      void refreshMasterSsr(masterIdString).catch(() => {});
     } catch (err: unknown) {
-      setChannelLoading((prev) => ({ ...prev, [key]: false }));
       const msg =
         typeof err === 'string'
           ? err
@@ -222,6 +176,9 @@ export const ControlCenterScreen: React.FC = () => {
           : 'Lỗi gửi lệnh điều khiển.';
       setChannelStatusMsg((prev) => ({ ...prev, [key]: `Lỗi: ${msg}` }));
       Alert.alert(`Thất bại: ${targetName}`, msg);
+    } finally {
+      sendingChannels.current.delete(key);
+      setChannelLoading(prev => ({ ...prev, [key]: false }));
     }
   };
 
@@ -385,7 +342,6 @@ export const ControlCenterScreen: React.FC = () => {
   const channelInfo2 = getChannelInfo(masterId2, floor2?.misting_ssr_channel);
 
   // Masters belonging strictly to this cultivation room
-  const roomMasters = masters.filter((m) => m.cultivationRoomId === selectedRoomId);
 
   // Floors belonging strictly to this cultivation room, ordered by floor_number
   const selectedRoomFloors = floors
@@ -546,7 +502,6 @@ export const ControlCenterScreen: React.FC = () => {
               variant="primary"
               size="md"
               style={styles.actionBtn}
-              loading={channelLoading[`${masterId1}_${floor1?.misting_ssr_channel}`]}
               disabled={
                 !floor1 ||
                 !masterId1 ||
@@ -564,7 +519,6 @@ export const ControlCenterScreen: React.FC = () => {
               variant="outline"
               size="md"
               style={styles.actionBtn}
-              loading={channelLoading[`${masterId1}_${floor1?.misting_ssr_channel}`]}
               disabled={
                 !floor1 ||
                 !masterId1 ||
@@ -644,7 +598,6 @@ export const ControlCenterScreen: React.FC = () => {
               variant="primary"
               size="md"
               style={styles.actionBtn}
-              loading={channelLoading[`${masterId2}_${floor2?.misting_ssr_channel}`]}
               disabled={
                 !floor2 ||
                 !masterId2 ||
@@ -662,7 +615,6 @@ export const ControlCenterScreen: React.FC = () => {
               variant="outline"
               size="md"
               style={styles.actionBtn}
-              loading={channelLoading[`${masterId2}_${floor2?.misting_ssr_channel}`]}
               disabled={
                 !floor2 ||
                 !masterId2 ||
@@ -843,7 +795,6 @@ export const ControlCenterScreen: React.FC = () => {
                     variant="primary"
                     size="md"
                     style={styles.actionBtn}
-                    loading={isChLoading}
                     disabled={!isConfigured || !masterIdStr || isChLoading || !canControlIot}
                     onPress={() =>
                       isConfigured &&
@@ -856,7 +807,6 @@ export const ControlCenterScreen: React.FC = () => {
                     variant="outline"
                     size="md"
                     style={styles.actionBtn}
-                    loading={isChLoading}
                     disabled={!isConfigured || !masterIdStr || isChLoading || !canControlIot}
                     onPress={() =>
                       isConfigured &&
@@ -1037,7 +987,6 @@ export const ControlCenterScreen: React.FC = () => {
                     variant="primary"
                     size="md"
                     style={styles.actionBtn}
-                    loading={isChLoading}
                     disabled={!isConfigured || isChLoading || !canControlIot}
                     onPress={() =>
                       isConfigured &&
@@ -1049,7 +998,6 @@ export const ControlCenterScreen: React.FC = () => {
                     variant="outline"
                     size="md"
                     style={styles.actionBtn}
-                    loading={isChLoading}
                     disabled={!isConfigured || isChLoading || !canControlIot}
                     onPress={() =>
                       isConfigured &&

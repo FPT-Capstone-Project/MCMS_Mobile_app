@@ -451,7 +451,7 @@ function localizeGrowthDescription(value: unknown): string | null {
       SPAWN_PENDING: 'chuẩn bị phôi',
       SPAWN_RESTING: 'ủ phôi',
       MYCELIAL_DEVELOPMENT: 'phát triển tơ nấm',
-      READY_FOR_CULTIVATION: 'sẵn sàng nuôi trồng',
+      THERMAL_SHOCK: 'Sốc nhiệt', READY_FOR_CULTIVATION: 'sẵn sàng nuôi trồng',
       FRUITING_INITIATION: GROWTH_STAGE_LABELS.FRUITING_INITIATION,
       PINNING: GROWTH_STAGE_LABELS.PINNING,
       YOUNG_FRUITING: GROWTH_STAGE_LABELS.YOUNG_FRUITING,

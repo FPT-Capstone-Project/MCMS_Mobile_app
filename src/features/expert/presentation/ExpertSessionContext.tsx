@@ -10,7 +10,7 @@ const labels: Record<string, string> = {
   ...GROWTH_STAGE_LABELS,
   PENDING: 'Chờ bắt đầu', SPAWN_PENDING: 'Chờ phôi', SPAWN_ISSUED: 'Đã xuất phôi',
   RESTING: 'Phôi đang nghỉ', SPAWN_RESTING: 'Phôi đang nghỉ',
-  MYCELIAL_DEVELOPMENT: 'Phát triển tơ', READY_FOR_CULTIVATION: 'Sẵn sàng đưa vào khay',
+  MYCELIAL_DEVELOPMENT: 'Phát triển tơ', THERMAL_SHOCK: 'Sốc nhiệt', READY_FOR_CULTIVATION: 'Sẵn sàng đưa vào khay',
   CULTIVATING: 'Đang trồng', HARVEST_READY: 'Sẵn sàng thu hoạch',
   HARVESTING: 'Đang thu hoạch', COMPLETED: 'Đã hoàn thành', CANCELLED: 'Đã hủy',
   NORMAL: 'Bình thường', WARNING: 'Cần theo dõi', ABNORMAL: 'Bất thường',

@@ -223,7 +223,7 @@ export const AdminOrdersScreen: React.FC<{
   // Stage transition action handler
   const handleTransitionStage = async (
     session: CultivationSessionAdmin,
-    targetStage: 'SPAWN_RESTING' | 'MYCELIAL_DEVELOPMENT' | 'READY_FOR_CULTIVATION'
+    targetStage: 'SPAWN_RESTING' | 'MYCELIAL_DEVELOPMENT' | 'THERMAL_SHOCK' | 'READY_FOR_CULTIVATION'
   ) => {
     setActionLoadingSessionId(session.session_id);
     try {
@@ -232,6 +232,8 @@ export const AdminOrdersScreen: React.FC<{
       let msg = '';
       if (targetStage === 'SPAWN_RESTING') {
         msg = `Đơn hàng #${session.order_id} đã bắt đầu giai đoạn ủ tơ / hồi sức phôi.`;
+      } else if (targetStage === 'THERMAL_SHOCK') {
+        msg = 'Phôi đã chuyển sang giai đoạn sốc nhiệt.';
       } else if (targetStage === 'READY_FOR_CULTIVATION') {
         msg = `Đơn hàng #${session.order_id} đã chuyển sang Sẵn sàng trồng. Bạn có thể xếp khay vào tầng ngay bây giờ!`;
       }
@@ -241,9 +243,9 @@ export const AdminOrdersScreen: React.FC<{
     } catch (err: any) {
       const errText = err?.message || '';
       let friendlyText = 'Không thể chuyển giai đoạn nuôi trồng.';
-      if (errText.includes('Stage transition requirements') || errText.includes('409') || errText.includes('NORMAL')) {
+      if (targetStage === 'THERMAL_SHOCK' && /inspection|NORMAL|409/i.test(errText)) {
         friendlyText =
-          'Chưa đạt điều kiện: Đợt kiểm tra phôi gần nhất phải đạt chuẩn và kiểm tra đủ toàn bộ số bịch phôi trước khi chuyển sang Sẵn sàng trồng.';
+          'Chưa đạt điều kiện: Đợt kiểm tra phôi gần nhất phải đạt chuẩn và kiểm tra đủ toàn bộ số bịch phôi trước khi bắt đầu sốc nhiệt.';
       } else if (errText) {
         friendlyText = errText;
       }
@@ -308,6 +310,8 @@ export const AdminOrdersScreen: React.FC<{
         return <StatusBadge variant="info" label="Đang ủ tơ" />;
       case 'MYCELIAL_DEVELOPMENT':
         return <StatusBadge variant="info" label="Phát triển tơ nấm" />;
+      case 'THERMAL_SHOCK':
+        return <StatusBadge variant="info" label="Sốc nhiệt" />;
       case 'READY_FOR_CULTIVATION':
         return <StatusBadge variant="warning" label="Chờ gán khay" />;
       case 'CULTIVATING':
@@ -535,12 +539,12 @@ export const AdminOrdersScreen: React.FC<{
                 />
               </View>
               <AppButton
-                title={isActionLoading ? 'Đang xác nhận...' : 'Xác nhận sẵn sàng trồng'}
+                title={isActionLoading ? 'Đang xác nhận...' : 'Bắt đầu sốc nhiệt'}
                 variant="secondary"
                 size="sm"
                 leftIcon={<Ionicons name="checkmark-done" size={16} color={theme.colors.success.dark} />}
                 disabled={isActionLoading}
-                onPress={() => handleTransitionStage(session, 'READY_FOR_CULTIVATION')}
+                onPress={() => handleTransitionStage(session, 'THERMAL_SHOCK')}
               />
               <AppButton
                 title="Xem chi tiết nuôi trồng"
@@ -553,6 +557,16 @@ export const AdminOrdersScreen: React.FC<{
                 }}
               />
             </View>
+          )}
+
+          {session.status === 'THERMAL_SHOCK' && (
+            <AppButton
+              title="Hoàn tất sốc nhiệt · Sẵn sàng gán khay"
+              variant="primary"
+              size="sm"
+              disabled={isActionLoading}
+              onPress={() => handleTransitionStage(session, 'READY_FOR_CULTIVATION')}
+            />
           )}
 
           {/* 3. READY_FOR_CULTIVATION: Assign trays */}
