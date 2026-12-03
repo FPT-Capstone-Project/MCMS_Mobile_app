@@ -153,6 +153,27 @@ export interface SpawnProgressEntry {
   timestamp: string;
 }
 
+export interface CustomerSpawnInspection {
+  inspection_id: number;
+  session_id: number;
+  stage: string;
+  total_checked: number;
+  normal_quantity: number;
+  warning_quantity: number;
+  abnormal_quantity: number;
+  replacement_quantity: number;
+  condition: string;
+  notes: string | null;
+  next_check_at: string | null;
+  inspected_at: string;
+  inspected_by_name: string | null;
+  images: {
+    image_id: number;
+    image_url: string;
+    caption: string | null;
+  }[];
+}
+
 export type CustomerSessionFilter = 'ALL' | 'GROWING' | 'COMPLETED';
 
 export interface CustomerSession {

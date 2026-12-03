@@ -90,6 +90,8 @@ export const API_ENDPOINTS = {
       `/api/customer/orders/${orderId}/cultivation-status`,
     CULTIVATION_PROGRESS: (orderId: string | number) =>
       `/api/customer/orders/${orderId}/cultivation-progress`,
+    SPAWN_INSPECTIONS: (orderId: string | number) =>
+      `/api/customer/orders/${orderId}/spawn-inspections`,
     IOT_HISTORY: (sessionId: string | number) =>
       `/api/customer/sessions/${sessionId}/iot-history`,
     IOT_SENSOR_HISTORY: (sessionId: string | number) =>
