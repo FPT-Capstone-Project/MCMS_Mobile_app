@@ -80,7 +80,7 @@ export const CustomerDailyReport: React.FC<CustomerDailyReportProps> = ({ sessio
   const [endAt, setEndAt] = useState<string | null>();
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [selectedDate, setSelectedDate] = useState(getLocalDateKey(new Date()));
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [datePickerVisible, setDatePickerVisible] = useState(false);
   const [photo, setPhoto] = useState<ReportPhoto | null>(null);
   const [retryCount, setRetryCount] = useState(0);
@@ -112,11 +112,6 @@ export const CustomerDailyReport: React.FC<CustomerDailyReportProps> = ({ sessio
     };
   }, [sessionId, retryCount]);
 
-  const availableDates = useMemo(() => getDateRange(startAt, endAt), [startAt, endAt]);
-  const activeSelectedDate =
-    availableDates.length > 0 && !availableDates.includes(selectedDate)
-      ? availableDates[0]
-      : selectedDate;
   const trayInspections = useMemo(
     () => inspections.filter((inspection) => sessionTrayId != null
       ? inspection.sessionTrayId === sessionTrayId
@@ -131,6 +126,13 @@ export const CustomerDailyReport: React.FC<CustomerDailyReportProps> = ({ sessio
     }
     return counts;
   }, [trayInspections]);
+  const availableDates = useMemo(() => {
+    const dates = new Set([...getDateRange(startAt, endAt), ...inspectionCountByDate.keys()]);
+    return Array.from(dates).sort().reverse();
+  }, [startAt, endAt, inspectionCountByDate]);
+  const activeSelectedDate = selectedDate && availableDates.includes(selectedDate)
+    ? selectedDate
+    : availableDates.find(date => inspectionCountByDate.has(date)) ?? availableDates[0];
   const reportsForDate = useMemo(
     () =>
       trayInspections.filter(
@@ -158,7 +160,7 @@ export const CustomerDailyReport: React.FC<CustomerDailyReportProps> = ({ sessio
             Báo cáo sinh trưởng theo ngày
           </AppText>
         </View>
-        {availableDates.length > 0 ? (
+        {activeSelectedDate ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Chọn ngày xem báo cáo nấm"
@@ -320,7 +322,7 @@ const DatePickerModal: React.FC<{
           <View>
             <AppText variant="bodyMedium" weight="bold">Chọn ngày báo cáo</AppText>
             <AppText variant="caption" color={theme.colors.text.secondary}>
-              Trong thời gian của phiên trồng
+              Số báo cáo của khay theo từng ngày
             </AppText>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Đóng chọn ngày" onPress={onClose} hitSlop={8}>
