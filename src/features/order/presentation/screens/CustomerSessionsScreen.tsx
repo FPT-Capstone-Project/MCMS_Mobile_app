@@ -2,7 +2,7 @@ import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { Ionicons } from '@expo/vector-icons';
 import { Href, useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollViewInstance, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { theme } from '../../../../core/theme';
 import { AppError } from '../../../../core/errors/appError';
 import { formatVND } from '../../../../core/utils/currency';
@@ -24,6 +24,7 @@ import { CompletedOrderReportModal } from '../components/CompletedOrderReportMod
 import { HarvestReceivingModal } from '../components/HarvestReceivingModal';
 import { OrderComplaintHistory } from '../components/OrderComplaintHistory';
 import { OrderDeliveryActions } from '../components/OrderDeliveryActions';
+import { SpawnProgressDetail } from '../components/SpawnProgressTimeline';
 import { canCustomerUpdateHarvestMethod } from '../../domain/harvestSchedule';
 import {
   canCustomerConfirmDeliveryReceipt,
@@ -39,9 +40,7 @@ import {
   customerSessionMatchesFilter,
   customerSessionTrayLabel,
   customerSessionTrayDetail,
-  customerTrayAssignmentLabel,
   customerTrayLocation,
-  customerTrayStatusLabel,
 } from '../../domain/customerSessions';
 import type {
   CustomerCultivationStatus,
@@ -493,10 +492,6 @@ function TrayCard({ tray, label, onOpen }: {
     >
       <AppCard variant="outlined" style={styles.card}>
         <AppText variant="bodyMedium" weight="bold">{label}</AppText>
-        <AppText variant="bodySmall">Trạng thái gán khay: {customerTrayAssignmentLabel(tray.assignment_status)}</AppText>
-        {tray.assignment_status.toUpperCase() === 'ACTIVE' ? (
-          <AppText variant="bodySmall">Trạng thái khay: {customerTrayStatusLabel(tray.tray_status)}</AppText>
-        ) : null}
         <View style={styles.location}>
           <Ionicons name="location-outline" size={17} color={theme.colors.primary[700]} />
           <AppText variant="bodySmall" color={theme.colors.text.secondary} style={styles.locationText}>
@@ -511,41 +506,77 @@ function TrayCard({ tray, label, onOpen }: {
 
 function SessionDetail({ session, onClose }: { session: CustomerSession; onClose: () => void }) {
   const [selectedTray, setSelectedTray] = useState<CustomerTrayCard | null>(null);
+  const [showSpawnHistory, setShowSpawnHistory] = useState(false);
   const deviceHistoryUnavailable = !customerSessionDeviceHistoryAvailable(session);
+
+  const prePreCultivationStatuses = ['PENDING', 'SPAWN_RESTING', 'MYCELIAL_DEVELOPMENT', 'THERMAL_SHOCK', 'READY_FOR_CULTIVATION'];
+  const isPreCultivation = prePreCultivationStatuses.includes(session.status);
 
   return (
     <AppModal visible animationType="slide" onRequestClose={onClose}>
       <View style={styles.screen}>
         <AppHeader title="Chi tiết nuôi trồng" subtitle={`Đơn hàng #${session.order_id}`} showBack onBack={onClose} />
         <ScreenContainer edges={['left', 'right', 'bottom']} keyboardAvoiding={false}>
-          <FlatList
-            data={session.trays}
-            keyExtractor={(tray) => String(tray.session_tray_id)}
-            renderItem={({ item }) => (
-              <TrayCard
-                tray={item}
-                label={customerSessionTrayLabel(session, item)}
-                onOpen={() => setSelectedTray(customerSessionTrayDetail(session, item))}
-              />
-            )}
-            contentInsetAdjustmentBehavior="automatic"
-            contentContainerStyle={styles.list}
-            ListHeaderComponent={
-              <View style={styles.summary}>
-                <AppText variant="title" weight="bold">{session.mushroom_name}</AppText>
-                <AppText variant="bodySmall">Đơn hàng #{session.order_id} · {lifecycleStatusLabel(session.status)}</AppText>
-                <AppText variant="caption" color={theme.colors.text.secondary}>
-                  Bắt đầu: {formatDate(session.start_at)} · Kết thúc: {formatDate(session.end_at)}
-                </AppText>
-                {(session.status !== 'COMPLETED' || session.trays.length > 0) && (
+          {isPreCultivation ? (
+            // Pre-cultivation: Show spawn progress only
+            <ScrollView contentContainerStyle={styles.list}>
+              {session.spawn_progress_history && session.spawn_progress_history.length > 0 ? (
+                <SpawnProgressDetail session={session} history={session.spawn_progress_history} />
+              ) : (
+                <AppEmptyState title="Chưa có báo cáo phôi" description="Dữ liệu sẽ cập nhật khi trang trại cung cấp báo cáo tiến độ phôi." />
+              )}
+            </ScrollView>
+          ) : (
+            // Post-cultivation: Show trays, spawn history as collapsible button
+            <FlatList
+              data={session.trays}
+              keyExtractor={(tray) => String(tray.session_tray_id)}
+              renderItem={({ item }) => (
+                <TrayCard
+                  tray={item}
+                  label={customerSessionTrayLabel(session, item)}
+                  onOpen={() => setSelectedTray(customerSessionTrayDetail(session, item))}
+                />
+              )}
+              contentInsetAdjustmentBehavior="automatic"
+              contentContainerStyle={styles.list}
+              ListHeaderComponent={
+                <View style={styles.summary}>
+                  <AppText variant="title" weight="bold">{session.mushroom_name}</AppText>
+                  <AppText variant="bodySmall">Đơn hàng #{session.order_id} · {lifecycleStatusLabel(session.status)}</AppText>
+                  <AppText variant="caption" color={theme.colors.text.secondary}>
+                    Bắt đầu: {formatDate(session.start_at)} · Kết thúc: {formatDate(session.end_at)}
+                  </AppText>
                   <AppText variant="bodyMedium" weight="bold">Khay nuôi trồng ({session.trays.length})</AppText>
-                )}
-              </View>
-            }
-            ListEmptyComponent={session.status === 'COMPLETED' ? undefined :
-              <AppEmptyState title="Chưa có khay được gán" description="Vị trí và trạng thái sẽ xuất hiện khi trang trại xếp khay." />
-            }
-          />
+                </View>
+              }
+              ListFooterComponent={
+                session.spawn_progress_history && session.spawn_progress_history.length > 0 ? (
+                  <View style={styles.spawnHistorySection}>
+                    {!showSpawnHistory ? (
+                      <AppButton
+                        title="📋 Xem báo cáo phôi"
+                        variant="outline"
+                        onPress={() => setShowSpawnHistory(true)}
+                      />
+                    ) : (
+                      <>
+                        <AppButton
+                          title="📋 Ẩn báo cáo phôi"
+                          variant="primary"
+                          onPress={() => setShowSpawnHistory(false)}
+                        />
+                        <SpawnProgressDetail session={session} history={session.spawn_progress_history} />
+                      </>
+                    )}
+                  </View>
+                ) : undefined
+              }
+              ListEmptyComponent={session.status === 'COMPLETED' ? undefined :
+                <AppEmptyState title="Chưa có khay được gán" description="Vị trí và trạng thái sẽ xuất hiện khi trang trại xếp khay." />
+              }
+            />
+          )}
         </ScreenContainer>
         {selectedTray ? (
           <AppModal visible transparent animationType="slide" onRequestClose={() => setSelectedTray(null)}>
@@ -894,4 +925,5 @@ const styles = StyleSheet.create({
   harvestNotice: { gap: theme.spacing.xs, padding: theme.spacing.sm, borderRadius: theme.borderRadius.md, backgroundColor: theme.colors.success.light },
   errorRow: { gap: theme.spacing.xs, alignItems: 'flex-start' },
   errorCard: { gap: theme.spacing.sm, borderColor: theme.colors.error.light },
+  spawnHistorySection: { gap: theme.spacing.md, padding: theme.spacing.md, borderTopWidth: 1, borderTopColor: theme.colors.border.light, marginTop: theme.spacing.md },
 });

@@ -5,6 +5,7 @@ import type {
   CustomerSessionFilter,
   CustomerSessionTray,
   CustomerSessionsPage,
+  SpawnProgressEntry,
 } from '../domain/entities/Order';
 
 function isNullableString(value: unknown): value is string | null {
@@ -13,6 +14,17 @@ function isNullableString(value: unknown): value is string | null {
 
 function isNullableNumber(value: unknown): value is number | null {
   return value === null || typeof value === 'number';
+}
+
+function isSpawnProgressEntry(value: unknown): value is SpawnProgressEntry {
+  if (!value || typeof value !== 'object') return false;
+  const entry = value as Record<string, unknown>;
+  return typeof entry.progress_id === 'number' &&
+    typeof entry.stage === 'string' &&
+    typeof entry.progress === 'number' &&
+    isNullableString(entry.condition) &&
+    isNullableString(entry.description) &&
+    typeof entry.timestamp === 'string';
 }
 
 function isCustomerSessionTray(value: unknown): value is CustomerSessionTray {
@@ -43,7 +55,9 @@ function isCustomerSession(value: unknown): value is CustomerSession {
     typeof session.mushroom_name === 'string' &&
     typeof session.tray_quantity === 'number' &&
     Array.isArray(session.trays) &&
-    session.trays.every(isCustomerSessionTray);
+    session.trays.every(isCustomerSessionTray) &&
+    Array.isArray(session.spawn_progress_history) &&
+    session.spawn_progress_history.every(isSpawnProgressEntry);
 }
 
 function isCustomerSessionsPage(value: unknown): value is CustomerSessionsPage {

@@ -144,6 +144,15 @@ export interface CustomerSessionTray {
   column_number: number | null;
 }
 
+export interface SpawnProgressEntry {
+  progress_id: number;
+  stage: string;
+  progress: number;
+  condition: string | null;
+  description: string | null;
+  timestamp: string;
+}
+
 export type CustomerSessionFilter = 'ALL' | 'GROWING' | 'COMPLETED';
 
 export interface CustomerSession {
@@ -156,6 +165,7 @@ export interface CustomerSession {
   mushroom_name: string;
   tray_quantity: number;
   trays: CustomerSessionTray[];
+  spawn_progress_history: SpawnProgressEntry[];
 }
 
 export interface CustomerSessionsPage {
