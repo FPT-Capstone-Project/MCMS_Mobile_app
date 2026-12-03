@@ -188,6 +188,7 @@ export type GrowthStage =
   | 'MATURATION';
 
 export interface CultivationSessionAdmin {
+  order_status?: string;
   session_id: number;
   id?: number;
   order_id?: number | null;

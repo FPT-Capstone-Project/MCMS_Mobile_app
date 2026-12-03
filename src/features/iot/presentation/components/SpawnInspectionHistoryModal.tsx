@@ -211,7 +211,7 @@ const SpawnInspectionHistoryModalContent: React.FC<{
                       {renderConditionBadge(item.condition)}
                     </View>
 
-                    {['SPAWN_RESTING', 'MYCELIAL_DEVELOPMENT'].includes(session.status) && !!(item.inspection_id || item.id) && (
+                    {session.order_status !== 'COMPLETED' && ['SPAWN_RESTING', 'MYCELIAL_DEVELOPMENT'].includes(session.status) && !!(item.inspection_id || item.id) && (
                       <AppButton title="Nhờ chuyên gia" variant="outline" size="sm" onPress={() => setExpertContext({
                         sessionId: session.session_id, spawnInspectionId: item.inspection_id || item.id,
                         label: `Kiểm tra phôi #${item.inspection_id || item.id}`,

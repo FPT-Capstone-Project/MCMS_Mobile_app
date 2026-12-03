@@ -138,7 +138,7 @@ const SessionDetailModalContent: React.FC<{
       // 1. Fetch cultivation session admin detail
       try {
         const detail = await iotRepository.getSessionAdminDetail(session.session_id);
-        setSessionDetail(detail);
+        setSessionDetail({ ...detail, order_status: detail.order_status ?? session.order_status });
         if (detail.trays && detail.trays.length > 0) {
           setSelectedSessionTrayId(detail.trays[0].session_tray_id);
         }
@@ -182,6 +182,8 @@ const SessionDetailModalContent: React.FC<{
   }, [fetchFullDetail]);
 
   const current = sessionDetail || session;
+  const readOnly = current.order_status === 'COMPLETED' || current.status === 'COMPLETED';
+  const canInspectSpawn = !readOnly && (current.status === 'SPAWN_RESTING' || current.status === 'MYCELIAL_DEVELOPMENT');
   const reqTrays = current.required_trays || current.tray_quantity || 1;
   const spawnQuantity =
     current.spawn_quantity != null && current.spawn_quantity > 0
@@ -479,7 +481,7 @@ const SessionDetailModalContent: React.FC<{
                   </View>
 
                   <View style={styles.sectionButtonsRow}>
-                    {onOpenSpawnInspection && (
+                    {canInspectSpawn && onOpenSpawnInspection && (
                       <AppButton
                         title="Kiểm tra phôi"
                         variant="primary"
@@ -525,7 +527,7 @@ const SessionDetailModalContent: React.FC<{
                   </View>
 
                   {/* Tray List / Assignment Status */}
-                  {(hasAssignedTrays || current.status !== 'COMPLETED') && <View style={styles.traysListBox}>
+                  {(hasAssignedTrays || !readOnly) && <View style={styles.traysListBox}>
                     <View style={styles.trayHeaderRow}>
                       <AppText variant="caption" weight="bold" color={theme.colors.text.secondary}>
                         Danh sách khay ({assignedTrays.length}/{reqTrays} khay):
@@ -599,7 +601,7 @@ const SessionDetailModalContent: React.FC<{
 
                   {/* Actions for Daily Tray Report */}
                   <View style={styles.sectionButtonsRow}>
-                    {current.status !== 'COMPLETED' && <AppButton
+                    {!readOnly && <AppButton
                       title={hasAssignedTrays ? 'Báo cáo sự cố' : 'Chưa gán khay'}
                       variant="primary"
                       size="sm"
@@ -683,7 +685,7 @@ const SessionDetailModalContent: React.FC<{
           </ScrollView>
 
           {/* Action Bar Footer */}
-          <View style={styles.footer}>
+          {!readOnly && <View style={styles.footer}>
             {/* If PENDING */}
             {current.status === 'PENDING' && onTransitionStage && (
               <AppButton
@@ -846,7 +848,7 @@ const SessionDetailModalContent: React.FC<{
                 )}
               </View>
             )}
-          </View>
+          </View>}
         </View>
       </View>
     </Modal>
