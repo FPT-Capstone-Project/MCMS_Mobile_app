@@ -196,7 +196,11 @@ export const AdminOrdersScreen: React.FC<{
         isHarvestWorkflow ? Promise.resolve([]) : orderRepository.getAdminOrders(),
       ]);
       setOrders(orderList);
-      setSessions(sessions);
+      const orderStatuses = new Map(orderList.map(order => [order.order_id, order.order_status]));
+      setSessions(sessions.map(session => ({
+        ...session,
+        order_status: session.order_id == null ? undefined : orderStatuses.get(session.order_id) ?? session.order_status,
+      })));
       hasLoaded.current = true;
     } catch (err: any) {
       setErrorMessage(
@@ -489,6 +493,7 @@ export const AdminOrdersScreen: React.FC<{
 
         {/* Action buttons based on lifecycle status */}
         <View style={styles.cardActions}>
+          {session.order_status !== 'COMPLETED' && <>
           {/* 1. PENDING: Start resting / incubation */}
           {session.status === 'PENDING' && (
             <View style={styles.actionCol}>
@@ -706,8 +711,9 @@ export const AdminOrdersScreen: React.FC<{
             </View>
           )}
 
+          </>}
           {/* 6. COMPLETED or CANCELLED */}
-          {(session.status === 'COMPLETED' || session.status === 'CANCELLED') && (
+          {(session.order_status === 'COMPLETED' || session.status === 'COMPLETED' || session.status === 'CANCELLED') && (
             <AppButton
               title="Xem chi tiết và lịch sử"
               variant="outline"

@@ -72,10 +72,18 @@ function TrayWorkflow({
   const [photos, setPhotos] = useState<ImagePicker.ImagePickerAsset[]>([]);
   const [issueId, setIssueId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const scrollView = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const showNextTrayControls = useRef(false);
   const lock = useRef(false);
   const scanned = useRef(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [savedTray, setSavedTray] = useState('');
+  useEffect(() => {
+    if (!savedTray) return;
+    const timeout = setTimeout(() => setSavedTray(''), 1800);
+    return () => clearTimeout(timeout);
+  }, [savedTray]);
   const [scanningGrowth, setScanningGrowth] = useState(false);
   const [paused, setPaused] = useState(false);
   const [existingReport, setExistingReport] = useState(false);
@@ -196,13 +204,14 @@ function TrayWorkflow({
       if (!result.canceled) setPhotos((prev) => [...prev, ...result.assets].slice(0, 10));
     });
   }
-  async function finishGrowth(result: TrayScan, qrToken: string, savedStage: GrowthStage) {
-    resetForm();
-    setNotice('Đã cập nhật ' + result.tray.tray_code + ' · ' + GROWTH_STAGE_LABELS[savedStage]);
+  function finishGrowth(result: TrayScan, savedStage: GrowthStage) {
+    restart();
+    setToken('');
+    setAction('growth');
+    setStage(savedStage);
+    showNextTrayControls.current = true;
+    setSavedTray(result.tray.tray_code);
     onSuccess();
-    const sessionId = result.sessions[0].session_id;
-    setOverview(await trayQr.overview(sessionId).catch(() => null));
-    setScan(await trayQr.scan(qrToken).catch(() => result));
   }
   async function saveGrowth(scan: TrayScan, qrToken: string) {
     const active = scan.sessions[0];
@@ -217,7 +226,7 @@ function TrayWorkflow({
     if (!existingReport) {
       try {
         await trayQr.growth(fields, photos);
-        await finishGrowth(scan, qrToken, stage);
+        finishGrowth(scan, stage);
         return;
       } catch (err) {
         if (!(
@@ -252,7 +261,7 @@ function TrayWorkflow({
       await trayQr.attachPhoto(id, image);
       setPhotos((prev) => prev.slice(1));
     }
-    await finishGrowth(scan, qrToken, stage);
+    finishGrowth(scan, stage);
   }
   async function submit() {
     await work(async () => {
@@ -304,7 +313,17 @@ function TrayWorkflow({
       <SafeAreaView style={styles.page} edges={['left', 'right', 'bottom']}>
         <AppHeader title={headerTitle} subtitle={action && scan ? 'Khay ' + scan.tray.tray_code : undefined}
           showBack backDisabled={busy} onBack={goBack} />
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+        <ScrollView
+          ref={scrollView}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.body}
+          onContentSizeChange={() => {
+            if (showNextTrayControls.current) {
+              showNextTrayControls.current = false;
+              scrollView.current?.scrollToEnd({ animated: false });
+            }
+          }}
+        >
           {!scan && (action !== 'growth' || scanningGrowth) && (
             <>
               <AppText>
@@ -587,6 +606,7 @@ function TrayWorkflow({
                 onPress={() => {
                   if (action === 'issue') return void submit();
                   if (scan) return void work(() => saveGrowth(scan, token));
+                  setSavedTray('');
                   setScanningGrowth(true);
                   if (permission?.canAskAgain && !permission.granted) void ask();
                 }}
@@ -596,6 +616,14 @@ function TrayWorkflow({
           {busy && !action && <ActivityIndicator />}
           {!!error && <AppText color={theme.colors.error.dark}>{error}</AppText>}
         </ScrollView>
+        {!!savedTray && (
+          <View pointerEvents="none" style={styles.confirmationOverlay}>
+            <View accessibilityLiveRegion="polite" style={styles.confirmation}>
+              <Ionicons name="checkmark-circle" size={28} color={theme.colors.success.dark} />
+              <AppText weight="bold">Đã cập nhật khay {savedTray}</AppText>
+            </View>
+          </View>
+        )}
       </SafeAreaView>
     </AppModal>
   );
@@ -603,6 +631,11 @@ function TrayWorkflow({
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.colors.background.default },
   body: { padding: 20, gap: 14, paddingBottom: 40 },
+  confirmationOverlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  confirmation: {
+    alignItems: 'center', gap: 8, padding: 18, borderRadius: 14, elevation: 5,
+    backgroundColor: theme.colors.background.paper, borderWidth: 1, borderColor: theme.colors.success.dark,
+  },
   stageGrid: { gap: 8 },
   stageRow: { flexDirection: 'row', gap: 8 },
   stageOption: {
