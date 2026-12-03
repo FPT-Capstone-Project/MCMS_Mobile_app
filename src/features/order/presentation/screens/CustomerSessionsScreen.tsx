@@ -221,7 +221,6 @@ function SessionTimelineCard({
   accountId,
   onReceiptConfirmed,
   onOpen,
-  onChooseReceiving,
 }: {
   orderId: number;
   session: CultivationSession;
@@ -230,7 +229,6 @@ function SessionTimelineCard({
   accountId: string;
   onReceiptConfirmed: () => void;
   onOpen: () => void;
-  onChooseReceiving: () => void;
 }) {
   const isDelivery = session.harvest_method === 'DELIVERY';
   const shipmentQuery = useGetOrderShipmentsQuery(
@@ -245,7 +243,6 @@ function SessionTimelineCard({
     shipmentQuery.currentData ?? [],
   );
   const canCancel = customerCanCancelHarvestRequest(session);
-  const canUpdateMethod = canCancel && canCustomerUpdateHarvestMethod(session.harvest_ready_at);
   const confirmReceived = () => {
     if (!sessionShipment || !canConfirmReceipt || confirmReceiptState.isLoading) return;
     AppAlert.alert(
@@ -307,9 +304,6 @@ function SessionTimelineCard({
               Không thể kiểm tra trạng thái thu hoạch. Vui lòng tải lại hoặc liên hệ hỗ trợ.
             </AppText>
           ) : null}
-          {customerCanChooseHarvestMethod(session) ? (
-            <AppButton title="Chọn cách nhận nấm" variant="outline" size="sm" onPress={onChooseReceiving} />
-          ) : null}
           {canCancel && <AppButton title="Hủy yêu cầu nhận" variant="ghost" loading={cancelState.isLoading} onPress={() =>
             AppAlert.alert('Hủy yêu cầu nhận nấm?', 'Bạn có thể chọn lại phương thức nhận trước khi thu hoạch.', [
               { text: 'Quay lại', style: 'cancel' }, { text: 'Hủy yêu cầu', onPress: async () => {
@@ -324,9 +318,6 @@ function SessionTimelineCard({
                 }
               } },
             ])} />}
-          {canUpdateMethod ? (
-            <AppButton title="Cập nhật phương thức nhận" variant="outline" size="sm" onPress={onChooseReceiving} />
-          ) : null}
         </View>
       ) : null}
       <SessionHandoverDetails
@@ -403,6 +394,42 @@ function OrderTimelineCard({
       </Pressable>
       <AppText>{[order.package_name, order.mushroom_name].filter(Boolean).join(' · ') || 'Chưa có thông tin sản phẩm'}</AppText>
       <AppButton title={expanded ? 'Thu gọn' : 'Xem đơn hàng'} variant="outline" size="sm" onPress={() => setExpanded(!expanded)} />
+      {visibleSessions.filter(customerCanChooseHarvestMethod).map((session) => (
+        <AppButton
+          key={session.session_id}
+          title={sessions.length > 1
+            ? `Chọn cách nhận nấm · ${session.mushroom_name} (#${session.session_id})`
+            : 'Chọn cách nhận nấm'}
+          variant="outline"
+          size="sm"
+          onPress={() => onChooseReceiving(session)}
+        />
+      ))}
+      {visibleSessions.filter((session) =>
+        customerCanCancelHarvestRequest(session) && canCustomerUpdateHarvestMethod(session.harvest_ready_at)
+      ).map((session) => (
+        <AppButton
+          key={session.session_id}
+          title={sessions.length > 1
+            ? `Cập nhật phương thức nhận · ${session.mushroom_name} (#${session.session_id})`
+            : 'Cập nhật phương thức nhận'}
+          variant="outline"
+          size="sm"
+          onPress={() => onChooseReceiving(session)}
+        />
+      ))}
+      {sessionFilter !== 'RECEIVING_METHOD' && accountId && complaints.length > 0 ? (
+        <OrderComplaintHistory orderId={order.order_id} accountId={accountId} complaints={complaints} />
+      ) : null}
+      {sessionFilter !== 'RECEIVING_METHOD' && completed ? (
+        <AppButton
+          title="Xem tổng kết đơn hàng"
+          variant="outline"
+          size="sm"
+          leftIcon={<Ionicons name="document-text-outline" size={17} color={theme.colors.primary[600]} />}
+          onPress={onOpenReport}
+        />
+      ) : null}
       {expanded && <>
       <AppText variant="label" weight="bold">Tiến trình đơn hàng</AppText>
       {cultivation?.loading ? <ActivityIndicator color={theme.colors.primary[600]} /> : null}
@@ -432,13 +459,9 @@ function OrderTimelineCard({
             const detail = sessionDetails.get(session.session_id);
             if (detail) onOpenSession(detail);
           }}
-          onChooseReceiving={() => onChooseReceiving(session)}
         />
       ))}
 
-      {sessionFilter !== 'RECEIVING_METHOD' && accountId && complaints.length > 0 ? (
-        <OrderComplaintHistory orderId={order.order_id} accountId={accountId} complaints={complaints} />
-      ) : null}
       {sessionFilter !== 'RECEIVING_METHOD' &&
       order.payment_status?.toUpperCase() === 'PAID' &&
       !['PENDING', 'CANCELLED'].includes(order.order_status) ? (
@@ -450,15 +473,6 @@ function OrderTimelineCard({
           pickupCompletedAt={sessions
             .filter((session) => session.harvest_method === 'PICKUP' && session.harvest_request_status === 'COMPLETED')
             .map((session) => session.handover_completed_at)}
-        />
-      ) : null}
-      {sessionFilter !== 'RECEIVING_METHOD' && completed ? (
-        <AppButton
-          title="Xem tổng kết đơn hàng"
-          variant="outline"
-          size="sm"
-          leftIcon={<Ionicons name="document-text-outline" size={17} color={theme.colors.primary[600]} />}
-          onPress={onOpenReport}
         />
       ) : null}
       </>}

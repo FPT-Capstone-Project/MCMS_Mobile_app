@@ -105,7 +105,7 @@ export function HarvestReceivingModal({ visible, session, profileAddress, profil
     if (method === 'PICKUP' && (!scheduledAt || !getCustomerPickupDateKeys(session?.harvest_ready_at).includes(pickupDate)
       || !getCustomerPickupTimeOptions(pickupDate).includes(pickupTime))) {
       setStep('schedule');
-      setError('Vui lòng chọn ngày trong 3 ngày từ khi sẵn sàng thu hoạch và giờ từ 07:00 đến 17:00.');
+      setError('Vui lòng chọn ngày trong 3 ngày từ khi sẵn sàng thu hoạch và giờ từ 09:00 đến 17:00.');
       return;
     }
     setSaving(true);
@@ -160,7 +160,7 @@ export function HarvestReceivingModal({ visible, session, profileAddress, profil
             <>
               <AppText variant="bodySmall" color={theme.colors.text.secondary}>Nấm đã sẵn sàng thu hoạch. Bạn muốn nhận nấm theo cách nào?</AppText>
               <Choice icon="location-outline" title="Đến trang trại hái nấm" detail="Tự đến nhận nấm tại trang trại" onPress={() => startConfirm('PICKUP')} />
-              <Choice icon="car-outline" title="Giao nấm đến địa chỉ" detail="Xác nhận địa chỉ nhận hàng của bạn" onPress={() => startConfirm('DELIVERY')} />
+              <Choice icon="car-outline" title="Giao nấm đến địa chỉ" detail="Xác nhận địa chỉ nhận hàng của bạn. Chi phí giao hàng (nếu phát sinh) sẽ được nhân viên thông báo cụ thể sau khi tiếp nhận yêu cầu giao hàng." onPress={() => startConfirm('DELIVERY')} />
             </>
           ) : null}
 
@@ -263,6 +263,9 @@ export function HarvestReceivingModal({ visible, session, profileAddress, profil
                 <AppText variant="bodySmall" style={styles.addressCopy}>{formatAddress(addressParts)}</AppText>
               </View>
               <AppText variant="caption" color={theme.colors.text.secondary}>Địa chỉ này sẽ được lưu cho yêu cầu thu hoạch này. Địa chỉ hồ sơ của bạn không thay đổi.</AppText>
+              <AppText variant="bodySmall" color={theme.colors.text.secondary}>
+                Chi phí giao hàng (nếu phát sinh) sẽ được nhân viên thông báo cụ thể sau khi tiếp nhận yêu cầu giao hàng.
+              </AppText>
               <AppButton title="Xác nhận địa chỉ và giao nấm" variant="primary" loading={saving} onPress={() => void submit()} />
             </AppCard>
           ) : null}
