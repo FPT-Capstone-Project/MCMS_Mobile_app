@@ -530,7 +530,12 @@ const GrowthHistory: React.FC<{
   columnNumber,
   trayCode,
 }) => {
-  const latestUpdate = history[history.length - 1];
+  // Filter to exclude 4 spawn stages in tray detail view
+  // 4 spawn stages before tray assignment: SPAWN_PENDING, SPAWN_RESTING, MYCELIAL_DEVELOPMENT, THERMAL_SHOCK
+  const spawnStages = ['SPAWN_PENDING', 'SPAWN_RESTING', 'MYCELIAL_DEVELOPMENT', 'THERMAL_SHOCK'];
+  const filteredHistory = history.filter((item) => !spawnStages.includes(item.current_stage));
+
+  const latestUpdate = filteredHistory[filteredHistory.length - 1] || history[history.length - 1];
   const growthStage = currentStage || latestUpdate?.current_stage || '';
   const normalizedProgress = Math.min(100, Math.max(0, progressPercent ?? 0));
   const resolvedHarvestStatus = cultivationStatus?.toUpperCase() === 'COMPLETED'
@@ -665,15 +670,15 @@ const GrowthHistory: React.FC<{
           <Ionicons name="time-outline" size={18} color={theme.colors.primary[600]} />
           <AppText variant="label" weight="bold">LỊCH SỬ TIẾN ĐỘ SINH TRƯỞNG</AppText>
         </View>
-        {history.length > 0 ? (
+        {filteredHistory.length > 0 ? (
           <View style={styles.timelineContainer}>
-            {history.map((item, index) => {
-              const isLatest = index === history.length - 1;
+            {filteredHistory.map((item, index) => {
+              const isLatest = index === filteredHistory.length - 1;
               return (
                 <View key={`${item.progress_id}-${index}`} style={styles.timelineItem}>
                   <View style={styles.timelineDotLine}>
                     <View style={[styles.timelineDot, isLatest && styles.timelineDotLatest]} />
-                    {index < history.length - 1 ? <View style={styles.timelineLine} /> : null}
+                    {index < filteredHistory.length - 1 ? <View style={styles.timelineLine} /> : null}
                   </View>
                   <View style={styles.timelineContent}>
                     <View style={styles.timelineHeader}>
