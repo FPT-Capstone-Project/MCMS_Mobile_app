@@ -57,7 +57,7 @@ export function PickupSchedulePicker({ dates, date, time, disabled = false, onCh
             <Ionicons name="time-outline" size={19} color={theme.colors.primary[700]} />
             <AppText variant="bodySmall" weight="bold">Chọn giờ đến nhận</AppText>
           </View>
-          <AppText variant="caption" color={theme.colors.text.secondary}>07:00–17:00 · Mỗi 15 phút · Giờ Việt Nam</AppText>
+          <AppText variant="caption" color={theme.colors.text.secondary}>09:00–17:00 · Mỗi 15 phút · Giờ Việt Nam</AppText>
           {!times.length ? <AppText variant="bodySmall" color={theme.colors.text.secondary}>Chọn một ngày còn lịch để xem giờ đến nhận.</AppText> : (
             <>
               <View style={styles.periods}>

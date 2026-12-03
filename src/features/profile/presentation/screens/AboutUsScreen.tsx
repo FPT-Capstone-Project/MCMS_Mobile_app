@@ -73,7 +73,8 @@ export const AboutUsScreen: React.FC = () => {
 
       // Xác định các dòng là tiêu đề / đề mục
       const isLevel2Header = /^(##\s*)?(\d+\.\s+[^\n]+)/.test(trimmed);
-      const isSubHeader = /^(###\s*)?(\d+\.\d+\.?\s+[^\n]+)/.test(trimmed);
+      const isSubHeader = /^(###\s*)?(\d+\.\d+\.?\s+[^\n]+)/.test(trimmed) &&
+        !(selectedPolicy?.id === 'harvest-delivery-policy' && /^3\.\d+\.?\s/.test(trimmed));
       const isStepOrStage = /^(Bước\s+\d+:|Giai đoạn\s+\d+:)/i.test(trimmed);
       const isSpecialHeader =
         /^(Bảng trạng thái|Quy trình giải quyết|Thời gian xử lý dự kiến|Hình thức nhận hàng|Các trường hợp|Nguyên tắc xác định)/i.test(

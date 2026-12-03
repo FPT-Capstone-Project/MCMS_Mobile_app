@@ -57,13 +57,13 @@ export function getCustomerPickupDateKeys(harvestReadyAt: string | null | undefi
 }
 
 export function getCustomerPickupHourOptions(dateKey: string, now = new Date()): string[] {
-  return Array.from({ length: 11 }, (_, index) => String(index + 7).padStart(2, '0'))
+  return Array.from({ length: 9 }, (_, index) => String(index + 9).padStart(2, '0'))
     .filter((hour) => getCustomerPickupMinuteOptions(dateKey, hour, now).length > 0);
 }
 
 export function getCustomerPickupMinuteOptions(dateKey: string, hour: string, now = new Date()): string[] {
   const hourNumber = Number(hour);
-  if (!Number.isInteger(hourNumber) || hourNumber < 7 || hourNumber > 17) return [];
+  if (!Number.isInteger(hourNumber) || hourNumber < 9 || hourNumber > 17) return [];
 
   const today = getVietnamDateKey(now);
   if (!today || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || dateKey < today) return [];

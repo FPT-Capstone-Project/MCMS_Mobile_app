@@ -835,7 +835,7 @@ Chính sách thu hoạch và giao nhận quy định quy trình xác định th�
 Chính sách áp dụng cho hoạt động:
 - Theo dõi, thu hoạch, phân loại và cân đo sản lượng nấm.
 - Nhận sản phẩm tại trang trại.
-- Giao hàng bởi Shipper được SmartMush phân công.
+- Giao hàng thông qua đơn vị vận chuyển bên thứ ba.
 - Xác nhận bàn giao, xử lý sự cố và phản ánh liên quan.
 
 2. Chính sách thu hoạch
@@ -848,10 +848,11 @@ Chính sách áp dụng cho hoạt động:
 
 2.2. Quy trình thu hoạch
 - Farm Operator kiểm tra và xác nhận nấm đủ điều kiện.
+- Khách hàng lựa chọn phương thức nhận nấm theo quy định tại mục 3.
 - Tiến hành thu hoạch theo quy trình kỹ thuật phù hợp.
 - Kiểm tra, phân loại và cân đo khối lượng thực tế.
 - Ghi nhận thông tin gồm loại nấm, sản lượng, thời gian thu hoạch, hình ảnh/ghi chú nếu có.
-- Thông báo kết quả để khách hàng xác nhận phương thức nhận.
+- Thông báo kết quả thu hoạch cho khách hàng.
 
 2.3. Sản lượng thu hoạch
 - Sản lượng được tính theo khối lượng thực tế sau thu hoạch và cân đo.
@@ -859,71 +860,137 @@ Chính sách áp dụng cho hoạt động:
 - SmartMush không cam kết sản lượng cố định trừ khi được quy định cụ thể trong gói dịch vụ hoặc đơn hàng.
 - Thông tin sản lượng thực tế được hệ thống xác nhận sẽ được cập nhật và thông báo cho khách hàng.
 
-3. Phương thức nhận nấm
-Sau khi thu hoạch, khách hàng có thể lựa chọn phương thức được SmartMush hỗ trợ:
-- Nhận trực tiếp tại trang trại theo thời gian đã thống nhất.
-- Giao hàng đến địa chỉ do khách hàng cung cấp, nếu dịch vụ giao hàng khả dụng.
+3. Điều kiện và thời hạn lựa chọn phương thức nhận nấm
+3.1. Khi phiên trồng được Farm Operator xác nhận đạt điều kiện thu hoạch, hệ thống cập nhật trạng thái phiên trồng thành Ready for Harvest (Sẵn sàng thu hoạch) và gửi thông báo đến khách hàng.
+
+3.2. Kể từ thời điểm phiên trồng chuyển sang trạng thái Ready for Harvest, khách hàng có tối đa 03 ngày để lựa chọn phương thức nhận nấm trên hệ thống SmartMush.
+
+3.3. Khách hàng có thể lựa chọn một trong các phương thức sau:
+- Delivery: Nhận nấm thông qua dịch vụ giao hàng bên thứ ba như Grab hoặc các đơn vị vận chuyển tương tự.
+- Farm Pickup / Self-Harvest: Đến trực tiếp trang trại để nhận hoặc tự thu hoạch nấm theo lịch hẹn được Farm Operator xác nhận.
 
 Phí, phạm vi và điều kiện giao hàng sẽ được thông báo trước khi khách hàng xác nhận khi có áp dụng.
 
-4. Quy trình giao hàng
-- SmartMush cập nhật thông tin sản lượng và chuẩn bị sản phẩm sau thu hoạch.
-- Khách hàng xác nhận phương thức nhận và kiểm tra thông tin giao hàng.
-- SmartMush tạo yêu cầu giao và phân công Shipper phù hợp.
-- Shipper nhận đúng sản phẩm tại trang trại và cập nhật tiến trình vận chuyển trong hệ thống.
-- Sản phẩm được giao đến địa chỉ đã xác nhận.
-- Khách hàng kiểm tra sản phẩm và xác nhận nhận hàng.
-- Hệ thống cập nhật trạng thái hoàn tất khi bàn giao được ghi nhận.
+3.4. Trong thời hạn 03 ngày, khách hàng được phép thay đổi phương thức nhận nấm nhiều lần nếu Farm Operator chưa cập nhật thông tin vận đơn hoặc chưa xác nhận việc chuẩn bị bàn giao theo phương thức đã lựa chọn.
 
-5. Quy trình nhận trực tiếp
-- Khách hàng thống nhất thời gian nhận với SmartMush.
-- Farm Operator chuẩn bị sản phẩm theo sản lượng đã ghi nhận.
-- Khách hàng kiểm tra số lượng và tình trạng sản phẩm.
-- Hai bên xác nhận bàn giao.
-- Hệ thống cập nhật trạng thái nhận hàng khi chức năng được hỗ trợ.
+3.5. Sau khi Farm Operator cập nhật thông tin vận đơn đối với phương thức giao hàng, hoặc xác nhận lịch hẹn nhận nấm tại trang trại, phương thức nhận hàng được xem là đã chốt. Khách hàng không thể tự thay đổi phương thức trên hệ thống và cần liên hệ SmartMush để được hỗ trợ nếu có nhu cầu thay đổi.
 
-6. Trách nhiệm của các bên
-6.1. SmartMush
-- Tổ chức thu hoạch phù hợp thông qua Farm Operator.
-- Kiểm tra, phân loại và ghi nhận sản lượng thực tế.
-- Cung cấp thông tin thu hoạch và chuẩn bị sản phẩm rõ ràng.
-- Phối hợp giao nhận, cập nhật trạng thái và tiếp nhận phản ánh.
+3.6. Nếu khách hàng không lựa chọn phương thức nhận nấm trong thời hạn 03 ngày, hệ thống sẽ tự động áp dụng Chính sách lưu kho của SmartMush. Khách hàng sẽ được thông báo về việc chuyển sang trạng thái lưu kho và các điều kiện liên quan.
+
+4. Quy trình thu hoạch và xác nhận phương thức nhận nấm
+4.1. Xác nhận nấm sẵn sàng thu hoạch
+- Farm Operator kiểm tra tình trạng thực tế của nấm.
+- Khi nấm đạt điều kiện thu hoạch, Farm Operator cập nhật trạng thái phiên trồng thành Ready for Harvest.
+- Hệ thống gửi thông báo cho khách hàng và bắt đầu tính thời hạn 03 ngày lựa chọn phương thức nhận nấm.
+
+4.2. Khách hàng lựa chọn phương thức nhận nấm
+Trong thời hạn 03 ngày, khách hàng lựa chọn một trong hai phương thức:
+
+a. Giao hàng thông qua đơn vị vận chuyển bên thứ ba
+- Khách hàng chọn phương thức Delivery và cung cấp địa chỉ nhận hàng.
+- SmartMush hoặc khách hàng tiến hành đặt dịch vụ vận chuyển theo quy trình được hỗ trợ.
+- Farm Operator chuẩn bị, đóng gói sản phẩm.
+- Khi thông tin vận đơn được cập nhật lên hệ thống, phương thức giao nhận được chốt và khách hàng không thể tự thay đổi phương thức trên ứng dụng.
+
+b. Đến nhận hoặc tự thu hoạch tại trang trại
+- Khách hàng chọn phương thức Farm Pickup / Self-Harvest.
+- Farm Operator chủ động liên hệ khách hàng để xác nhận thời gian đến trang trại.
+- Hai bên thống nhất lịch hẹn nhận nấm từ thời điểm hiện tại đến tối đa 03 ngày sau ngày sẵn sàng thu hoạch, trong giờ hoạt động từ 09:00 đến 17:00 theo giờ Việt Nam, theo mốc 15 phút.
+- Farm Operator ghi nhận thời gian hẹn và cập nhật thông tin xác nhận lên hệ thống.
+- Khách hàng có trách nhiệm đến trang trại đúng thời gian đã thống nhất.
+
+4.3. Trường hợp khách hàng không lựa chọn phương thức nhận nấm
+Nếu hết thời hạn 03 ngày kể từ khi phiên trồng chuyển sang trạng thái Ready for Harvest mà khách hàng không lựa chọn phương thức nhận nấm, hệ thống sẽ tự động chuyển yêu cầu sang quy trình lưu kho theo Chính sách lưu kho của SmartMush.
+
+4.4. Trường hợp khách hàng đã chọn đến nhận nấm tại trang trại nhưng không đến đúng hẹn
+- Farm Operator có trách nhiệm chủ động liên hệ và xác nhận lịch hẹn với khách hàng trước thời điểm nhận nấm.
+- Nếu khách hàng không đến nhận nấm theo lịch đã xác nhận, Farm Operator ghi nhận tình trạng không đến nhận và thông báo cho khách hàng.
+- Nếu khách hàng không phản hồi hoặc không thống nhất được lịch nhận mới trong thời hạn xử lý được thông báo, SmartMush sẽ chuyển sản phẩm sang quy trình lưu kho theo Chính sách lưu kho.
+- Trường hợp khách hàng có lý do chính đáng và chủ động thông báo trước hoặc trong thời gian hẹn, SmartMush có thể xem xét hỗ trợ điều chỉnh lịch nhận phù hợp với tình trạng thực tế của nấm và khả năng bảo quản của trang trại.
+
+4.5. Trường hợp khách hàng muốn thay đổi phương thức nhận nấm
+- Trong thời hạn 03 ngày, khách hàng có thể thay đổi phương thức nhận nấm khi Farm Operator chưa cập nhật thông tin vận đơn hoặc chưa chốt lịch bàn giao.
+- Sau khi thông tin vận đơn được cập nhật hoặc lịch nhận tại trang trại đã được xác nhận, khách hàng cần liên hệ SmartMush để gửi yêu cầu thay đổi.
+- SmartMush sẽ xem xét yêu cầu dựa trên tình trạng chuẩn bị sản phẩm, tiến độ bàn giao và khả năng hỗ trợ của trang trại hoặc đơn vị vận chuyển.
+- Mọi chi phí phát sinh hợp lệ do việc thay đổi phương thức nhận nấm sẽ được thông báo cho khách hàng trước khi thực hiện.
+
+5. Quy định về thời hạn nhận nấm và lưu kho
+5.1. Khách hàng có trách nhiệm lựa chọn phương thức nhận nấm trong thời hạn 03 ngày kể từ khi phiên trồng chuyển sang trạng thái Ready for Harvest.
+
+5.2. SmartMush sẽ áp dụng Chính sách lưu kho trong các trường hợp:
+- Khách hàng không lựa chọn phương thức nhận nấm trong thời hạn 03 ngày.
+- Khách hàng đã chọn nhận nấm tại trang trại nhưng không đến theo lịch hẹn đã xác nhận và không phản hồi hoặc không thống nhất được lịch nhận mới.
+- Khách hàng đã lựa chọn giao hàng nhưng không thể hoàn tất bàn giao do nguyên nhân từ phía khách hàng, sau khi SmartMush đã thông báo và thực hiện các biện pháp hỗ trợ phù hợp.
+
+5.3. Khi sản phẩm được chuyển sang trạng thái lưu kho:
+- Farm Operator ghi nhận thời điểm bắt đầu lưu kho và khối lượng sản phẩm.
+- Hệ thống cập nhật trạng thái lưu kho và thông báo cho khách hàng.
+- Việc bảo quản, thời hạn lưu kho, phí lưu kho (nếu có) và phương án nhận lại sản phẩm được thực hiện theo Chính sách lưu kho của SmartMush.
+- Khách hàng có trách nhiệm theo dõi thông báo và phối hợp xác nhận phương án nhận sản phẩm.
+
+5.4. Thời gian và điều kiện lưu kho phải phù hợp với đặc tính bảo quản của nấm tươi. SmartMush không mặc nhiên bảo đảm chất lượng sản phẩm không thay đổi trong suốt thời gian lưu kho.
+
+5.5. Trường hợp sản phẩm không còn bảo đảm chất lượng để tiếp tục lưu kho hoặc sử dụng, SmartMush sẽ thông báo cho khách hàng và phối hợp xử lý theo Chính sách lưu kho, Chính sách hoàn tiền và các thỏa thuận dịch vụ có liên quan.
+
+6. Trách nhiệm của các bên liên quan
+6.1. Khách hàng (Customer)
+- Theo dõi thông báo khi phiên trồng chuyển sang trạng thái Ready for Harvest.
+- Lựa chọn phương thức nhận nấm trong thời hạn 03 ngày.
+- Cung cấp thông tin giao hàng chính xác nếu chọn giao hàng.
+- Chủ động thay đổi phương thức nhận nấm trước khi phương thức được chốt trên hệ thống.
+- Có mặt đúng lịch hẹn nếu lựa chọn đến nhận nấm tại trang trại.
+- Phản hồi thông báo của Farm Operator khi có vấn đề liên quan đến lịch nhận hàng.
+- Tuân thủ Chính sách lưu kho nếu không hoàn tất việc lựa chọn hoặc nhận nấm đúng thời hạn.
 
 6.2. Farm Operator
-- Theo dõi và xác định thời điểm đạt điều kiện thu hoạch.
-- Thực hiện thu hoạch, phân loại, cân đo và ghi nhận thông tin.
-- Chuẩn bị bàn giao cho khách hàng hoặc Shipper.
-- Phối hợp xử lý vấn đề phát sinh tại trang trại.
+- Kiểm tra và xác nhận tình trạng nấm trước khi cập nhật Ready for Harvest.
+- Thực hiện việc chuẩn bị sản phẩm sau khi khách hàng lựa chọn phương thức nhận nấm.
+- Chủ động liên hệ khách hàng để xác nhận lịch hẹn đối với phương thức nhận tại trang trại.
+- Cập nhật thông tin vận đơn sau khi hoàn tất việc chuẩn bị bàn giao cho đơn vị vận chuyển.
+- Ghi nhận trường hợp khách hàng không đến nhận nấm theo lịch hẹn.
+- Thực hiện bảo quản sản phẩm theo quy trình khi chuyển sang trạng thái lưu kho.
+- Cập nhật đầy đủ thông tin và trạng thái xử lý lên hệ thống.
 
-6.3. Shipper
-- Kiểm tra đơn giao được phân công.
-- Nhận đúng sản phẩm và số lượng theo bàn giao.
-- Bảo quản phù hợp trong quá trình vận chuyển.
-- Cập nhật trạng thái giao hàng theo tiến trình thực tế.
-- Bàn giao đúng địa chỉ và thông báo sự cố, chậm trễ hoặc không thể hoàn tất.
+6.3. Administrator
+- Theo dõi các phiên trồng đã chuyển sang Ready for Harvest.
+- Giám sát thời hạn 03 ngày lựa chọn phương thức nhận nấm.
+- Hỗ trợ xử lý các trường hợp khách hàng yêu cầu thay đổi phương thức sau khi đã chốt.
+- Theo dõi các sản phẩm được chuyển sang trạng thái lưu kho.
+- Hỗ trợ giải quyết các vấn đề phát sinh giữa khách hàng và Farm Operator.
 
-6.4. Khách hàng
-- Cung cấp địa chỉ, số điện thoại và thông tin người nhận chính xác.
-- Theo dõi thông báo thu hoạch và giao nhận.
-- Có mặt hoặc bố trí người nhận tại thời gian đã thống nhất.
-- Kiểm tra sản phẩm sau khi nhận.
-- Xác nhận nhận hàng khi đã nhận sản phẩm.
-- Thông báo sai lệch, hư hỏng hoặc vấn đề liên quan.
+7. Trạng thái thu hoạch và giao nhận
+SmartMush có thể sử dụng các trạng thái sau để quản lý quy trình:
+- Ready for Harvest: Phiên trồng đã sẵn sàng thu hoạch, bắt đầu tính thời hạn 03 ngày.
+- Awaiting Delivery Method: Đang chờ khách hàng lựa chọn phương thức nhận nấm.
+- Delivery Selected: Khách hàng đã chọn giao hàng.
+- Pickup Selected: Khách hàng đã chọn nhận tại trang trại.
+- Awaiting Pickup Schedule: Đang chờ xác nhận lịch nhận tại trang trại.
+- Pickup Scheduled: Lịch nhận nấm tại trang trại đã được xác nhận.
+- Preparing for Delivery: Farm Operator đang chuẩn bị sản phẩm giao hàng.
+- Waiting for Pickup: Đang chờ tài xế đến nhận sản phẩm.
+- Delivering: Sản phẩm đang được vận chuyển.
+- Delivered: Sản phẩm đã được giao đến khách hàng.
+- Harvested / Picked Up: Khách hàng đã nhận hoặc tự thu hoạch nấm tại trang trại.
+- Storage Required: Khách hàng không hoàn tất việc lựa chọn hoặc nhận nấm đúng thời hạn, cần chuyển sang quy trình lưu kho.
+- In Storage: Sản phẩm đang được lưu kho.
+- Completed: Quy trình thu hoạch và bàn giao đã hoàn tất.
 
-7. Xử lý sự cố giao nhận
-7.1. Không giao thành công
+Các trạng thái có thể được điều chỉnh theo chức năng thực tế của hệ thống.
+
+8. Xử lý sự cố giao nhận
+8.1. Không giao thành công
 Nếu khách hàng không có mặt, địa chỉ không chính xác hoặc phát sinh nguyên nhân khách quan:
 - Shipper cập nhật trạng thái và thông báo SmartMush.
 - SmartMush liên hệ để thống nhất phương án tiếp theo.
 - Giao lại, đổi địa chỉ hoặc chi phí phát sinh, nếu có, được xử lý theo thông báo và thỏa thuận cụ thể.
 
-7.2. Sản phẩm bị hư hỏng hoặc sai thông tin
+8.2. Sản phẩm bị hư hỏng hoặc sai thông tin
 Khách hàng nên thông báo kèm hình ảnh hoặc thông tin liên quan. SmartMush kiểm tra thu hoạch, bàn giao và vận chuyển rồi xem xét đổi hàng, giao bổ sung, hoàn tiền hoặc phương án khác theo Chính sách Khiếu nại và Hoàn hàng, Hoàn tiền.
 
-7.3. Sản lượng khác dự kiến
+8.3. Sản lượng khác dự kiến
 SmartMush đối chiếu sản lượng thực tế với đơn hàng/gói dịch vụ. Farm Operator kiểm tra dữ liệu khi có phản ánh và SmartMush giải thích chênh lệch theo thỏa thuận đã xác nhận.
 
-8. Xác nhận hoàn tất
+9. Xác nhận hoàn tất
 Hoạt động được ghi nhận hoàn tất khi:
 - Đã thu hoạch, phân loại và ghi nhận sản lượng.
 - Sản phẩm đã bàn giao cho khách hàng hoặc Shipper theo phương thức đã thống nhất.
@@ -932,7 +999,7 @@ Hoạt động được ghi nhận hoàn tất khi:
 
 Việc xác nhận nhận hàng không làm mất quyền phản ánh về vấn đề không thể phát hiện hợp lý tại thời điểm bàn giao.
 
-9. Phản ánh và khiếu nại
+10. Phản ánh và khiếu nại
 Khách hàng có thể gửi phản ánh về:
 - Sản lượng, chất lượng hoặc tình trạng sản phẩm.
 - Sai lệch thông tin bàn giao.
@@ -941,7 +1008,7 @@ Khách hàng có thể gửi phản ánh về:
 
 SmartMush tiếp nhận, kiểm tra dữ liệu hệ thống, bàn giao và bằng chứng trước khi phản hồi theo quy trình khiếu nại.
 
-10. Điều khoản áp dụng
+11. Điều khoản áp dụng
 - Khách hàng nên đọc chính sách trước khi sử dụng dịch vụ.
 - Chi phí ngoài phạm vi gói được thông báo và thống nhất trước khi thực hiện.
 - SmartMush có thể cập nhật chính sách và thông báo thay đổi quan trọng qua hệ thống.

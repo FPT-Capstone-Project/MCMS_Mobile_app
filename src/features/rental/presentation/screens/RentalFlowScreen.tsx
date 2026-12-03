@@ -330,7 +330,7 @@ export const RentalFlowScreen: React.FC = () => {
                     <AppText variant="bodySmall" color={theme.colors.text.secondary}>
                       {automaticPackage.package_name} ({automaticPackage.duration_days} ngày) được
                       tự chọn theo giống nấm. Mỗi khay cần 2 đơn vị phôi; hệ thống sẽ kiểm tra khay
-                      và phôi trước khi giữ chỗ.
+                      và phôi trước khi giữ chỗ. Sản lượng nấm ước tính cho mỗi khay dao động từ 300–400g trong mỗi đợt thu hoạch.  
                     </AppText>
                   </View>
                   <AppCard elevation="sm" style={styles.quantityCard}>
@@ -422,6 +422,9 @@ export const RentalFlowScreen: React.FC = () => {
                         {formatVND(totalAmount)}
                       </AppText>
                     </View>
+                    <AppText variant="bodySmall" color={theme.colors.text.secondary}>
+                      Chi phí giao hàng (nếu phát sinh) sẽ được nhân viên thông báo cụ thể sau khi tiếp nhận yêu cầu giao hàng.
+                    </AppText>
                     <View style={styles.holdNotice}>
                       <Ionicons name="time-outline" size={19} color={theme.colors.warning.dark} />
                       <AppText

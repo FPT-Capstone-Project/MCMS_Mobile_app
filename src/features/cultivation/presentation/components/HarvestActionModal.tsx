@@ -217,7 +217,7 @@ const HarvestActionModalContent: React.FC<{
     if (!receivingMethod || actionLoading || !canEditReceiving) return;
     const scheduledAt = receivingMethod === 'PICKUP' ? parsePickupTime(pickupDate, pickupTime) : undefined;
     if (receivingMethod === 'PICKUP' && (!scheduledAt || !dateKey || !dateOptions.includes(dateKey) || Date.parse(scheduledAt) <= new Date().getTime() || !getCustomerPickupTimeOptions(dateKey).includes(pickupTime))) {
-      Alert.alert('Lịch hẹn chưa hợp lệ', 'Chọn ngày trong vòng 3 ngày từ khi nấm sẵn sàng, giờ từ 07:00 đến 17:00 theo mốc 15 phút và sau thời điểm hiện tại.');
+      Alert.alert('Lịch hẹn chưa hợp lệ', 'Chọn ngày trong vòng 3 ngày từ khi nấm sẵn sàng, giờ từ 09:00 đến 17:00 theo mốc 15 phút và sau thời điểm hiện tại.');
       return;
     }
     setActionLoading(true); setErrorMessage(null);

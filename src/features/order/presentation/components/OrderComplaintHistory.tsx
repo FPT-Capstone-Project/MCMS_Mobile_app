@@ -369,10 +369,10 @@ export function ComplaintConversation({
 
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
-    <View style={styles.section}>
-      <AppText variant="caption" color={theme.colors.text.secondary}>{label}</AppText>
-      <AppText selectable>{value}</AppText>
-    </View>
+    <AppText selectable>
+      <AppText color={theme.colors.text.secondary}>{label}: </AppText>
+      {value}
+    </AppText>
   );
 }
 
