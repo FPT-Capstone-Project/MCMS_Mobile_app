@@ -20,3 +20,14 @@ export function cultivationNote(value?: string | null): string {
   if (stage) return `Đã chuyển giai đoạn phôi: ${statusLabel(stage[1])}.`;
   return defaults[text.toUpperCase().replace(/\.$/, '')] ?? text;
 }
+
+export function spawnProgressNote(stage: string, description?: string | null): string {
+  const descriptions: Record<string, string> = {
+    INCUBATING: 'Phôi đang trong giai đoạn ủ tơ tại trang trại.',
+    SPAWN_RESTING: 'Phôi đang trong giai đoạn ủ tơ tại trang trại.',
+    MYCELIAL_DEVELOPMENT: 'Phôi đang trong giai đoạn ủ tơ tại trang trại.',
+    THERMAL_SHOCK: 'Phôi đang được xử lý qua giai đoạn sốc nhiệt.',
+    READY_FOR_CULTIVATION: 'Phôi đã hoàn tất giai đoạn chuẩn bị và đang chờ được bố trí lên khay trồng.',
+  };
+  return descriptions[stage.trim().toUpperCase()] ?? cultivationNote(description);
+}

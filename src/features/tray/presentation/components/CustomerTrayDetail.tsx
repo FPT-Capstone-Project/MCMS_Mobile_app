@@ -6,7 +6,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppError } from '../../../../core/errors/appError';
 import { theme } from '../../../../core/theme';
-import { statusLabel } from '../../../cultivation/domain/sessionWorkflow';
+import {
+  isPreCultivationStatus,
+  statusLabel,
+} from '../../../cultivation/domain/sessionWorkflow';
 import { AppButton, AppCard, AppText } from '../../../../shared/components';
 import type {
   CustomerDeviceLogItem,
@@ -530,13 +533,12 @@ const GrowthHistory: React.FC<{
   columnNumber,
   trayCode,
 }) => {
-  // Filter to exclude 4 spawn stages in tray detail view
-  // 4 spawn stages before tray assignment: SPAWN_PENDING, SPAWN_RESTING, MYCELIAL_DEVELOPMENT, THERMAL_SHOCK
-  const spawnStages = ['SPAWN_PENDING', 'SPAWN_RESTING', 'MYCELIAL_DEVELOPMENT', 'THERMAL_SHOCK'];
-  const filteredHistory = history.filter((item) => !spawnStages.includes(item.current_stage));
+  const filteredHistory = history.filter((item) => !isPreCultivationStatus(item.current_stage));
 
-  const latestUpdate = filteredHistory[filteredHistory.length - 1] || history[history.length - 1];
-  const growthStage = currentStage || latestUpdate?.current_stage || '';
+  const latestUpdate = filteredHistory[filteredHistory.length - 1];
+  const growthStage = isPreCultivationStatus(currentStage)
+    ? latestUpdate?.current_stage || ''
+    : currentStage || latestUpdate?.current_stage || '';
   const normalizedProgress = Math.min(100, Math.max(0, progressPercent ?? 0));
   const resolvedHarvestStatus = cultivationStatus?.toUpperCase() === 'COMPLETED'
     ? 'COMPLETED'
@@ -574,7 +576,7 @@ const GrowthHistory: React.FC<{
             </View>
           ) : null}
          
-          {cultivationStatus ? (
+          {cultivationStatus && !isPreCultivationStatus(cultivationStatus) ? (
             <AppText variant="caption" color={theme.colors.text.secondary}>
               Trạng thái phiên: {statusLabel(cultivationStatus)}
             </AppText>
@@ -640,26 +642,6 @@ const GrowthHistory: React.FC<{
             <AppText variant="caption" color={theme.colors.text.muted}>Tình trạng quan sát</AppText>
             <AppText variant="bodySmall" weight="bold">
               {formatGrowthConditionText(displayedCondition)}
-            </AppText>
-          </View>
-        </View>
-      </AppCard>
-
-      <AppCard elevation="none" style={styles.sectionCard}>
-        <View style={styles.sectionTitleRow}>
-          <Ionicons name="flask-outline" size={18} color="#0284C7" />
-          <AppText variant="label" weight="bold" color="#0369A1">
-            KIỂM TRA PHÔI THEO PHIÊN
-          </AppText>
-        </View>
-        <AppText variant="caption" color={theme.colors.text.muted}>
-          Thông tin phôi được áp dụng chung cho cả phiên nuôi trồng.
-        </AppText>
-        <View style={styles.spawnSummary}>
-          <View style={styles.spawnSummaryRow}>
-            <AppText variant="caption" color={theme.colors.text.secondary}>Tiêu chuẩn phôi phiên:</AppText>
-            <AppText variant="caption" weight="bold">
-              {displayedSpawnQuantity} bịch ({trayCount} khay × {Math.round(displayedSpawnQuantity / trayCount)} bịch/khay)
             </AppText>
           </View>
         </View>
@@ -949,18 +931,6 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: '45%',
     gap: theme.spacing.xxs,
-  },
-  spawnSummary: {
-    backgroundColor: theme.colors.neutral[50],
-    padding: theme.spacing.sm,
-    borderRadius: theme.borderRadius.sm,
-    gap: theme.spacing.xs,
-  },
-  spawnSummaryRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
   },
   timelineContainer: {
     gap: theme.spacing.md,

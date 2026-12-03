@@ -3,22 +3,19 @@ import { StyleSheet, View } from 'react-native';
 import { AppText, AppCard } from '../../../../shared/components';
 import { theme } from '../../../../core/theme';
 import { Ionicons } from '@expo/vector-icons';
-import { statusLabel } from '../../../cultivation/domain/sessionWorkflow';
+import { spawnProgressNote } from '../../../cultivation/domain/cultivationNotes';
+import {
+  isPreCultivationStatus,
+  spawnStageLabel,
+} from '../../../cultivation/domain/sessionWorkflow';
 import type { SpawnProgressEntry, CustomerSession } from '../../domain/entities/Order';
+import { CustomerSpawnReports } from './CustomerSpawnReports';
 
 interface SpawnProgressDetailProps {
   session: CustomerSession;
   history: SpawnProgressEntry[];
+  mushroomImageUri?: string;
 }
-
-const conditionLabels: Record<string, string> = {
-  NORMAL: 'Bình thường, phát triển ổn định',
-  GOOD: 'Phát triển tốt',
-  OPTIMAL: 'Tối ưu',
-  WARNING: 'Cần theo dõi thêm',
-  ABNORMAL: 'Bất thường, cần can thiệp',
-  POOR: 'Kém phát triển',
-};
 
 function formatDate(dateString: string): string {
   try {
@@ -36,26 +33,9 @@ function formatDate(dateString: string): string {
 export const SpawnProgressDetail: React.FC<SpawnProgressDetailProps> = ({
   session,
   history,
+  mushroomImageUri,
 }) => {
-  if (!history || history.length === 0) {
-    return (
-      <AppText variant="bodySmall" color={theme.colors.text.secondary}>
-        Chưa có dữ liệu báo cáo phôi.
-      </AppText>
-    );
-  }
-
-  // Filter only 4 spawn stages before tray assignment: SPAWN_PENDING, SPAWN_RESTING, MYCELIAL_DEVELOPMENT, THERMAL_SHOCK
-  const spawnStages = ['SPAWN_PENDING', 'SPAWN_RESTING', 'MYCELIAL_DEVELOPMENT', 'THERMAL_SHOCK'];
-  const filteredHistory = history.filter((entry) => spawnStages.includes(entry.stage));
-
-  if (filteredHistory.length === 0) {
-    return (
-      <AppText variant="bodySmall" color={theme.colors.text.secondary}>
-        Chưa có báo cáo phôi trong 4 giai đoạn đầu.
-      </AppText>
-    );
-  }
+  const filteredHistory = history.filter((entry) => isPreCultivationStatus(entry.stage));
 
   return (
     <View style={styles.container}>
@@ -77,22 +57,30 @@ export const SpawnProgressDetail: React.FC<SpawnProgressDetailProps> = ({
         </View>
       </AppCard>
 
-      {/* KIỂM TRA PHÔI THEO PHIÊN */}
       <AppCard elevation="none" style={styles.sectionCard}>
         <View style={styles.sectionTitleRow}>
           <Ionicons name="flask-outline" size={18} color="#0284C7" />
           <AppText variant="label" weight="bold" color="#0369A1">
-            KIỂM TRA PHÔI THEO PHIÊN
+            Kiểm tra phôi trước khi lên khay
           </AppText>
         </View>
         <AppText variant="caption" color={theme.colors.text.muted} style={styles.sectionDescription}>
           Thông tin phôi được áp dụng chung cho cả phiên nuôi trồng.
         </AppText>
+        <View style={styles.currentStatus}>
+          <AppText variant="caption" color={theme.colors.text.secondary}>
+            Trạng thái phiên hiện tại:
+          </AppText>
+          <AppText variant="caption" weight="bold" color={theme.colors.primary[700]}>
+            {spawnStageLabel(session.status)}
+          </AppText>
+        </View>
 
         {filteredHistory.length > 0 ? (
           <View style={styles.timelineContainer}>
             {filteredHistory.map((item, index) => {
               const isLatest = index === filteredHistory.length - 1;
+              const description = spawnProgressNote(item.stage, item.description);
               return (
                 <View key={`${item.progress_id}-${index}`} style={styles.timelineItem}>
                   <View style={styles.timelineDotLine}>
@@ -106,20 +94,15 @@ export const SpawnProgressDetail: React.FC<SpawnProgressDetailProps> = ({
                         weight="bold"
                         color={isLatest ? theme.colors.primary[700] : theme.colors.text.primary}
                       >
-                        {statusLabel(item.stage)}
+                        {spawnStageLabel(item.stage)}
                       </AppText>
                       <AppText variant="caption" color={theme.colors.text.muted}>
                         {formatDate(item.timestamp)}
                       </AppText>
                     </View>
-                    <AppText variant="caption" color={theme.colors.text.secondary}>
-                      Tình trạng: <AppText variant="caption" weight="medium">
-                        {conditionLabels[item.condition as keyof typeof conditionLabels] ?? item.condition ?? 'Chưa ghi nhận'}
-                      </AppText>
-                    </AppText>
-                    {item.description ? (
+                    {description ? (
                       <AppText variant="caption" color={theme.colors.text.muted}>
-                        {item.description}
+                        {description}
                       </AppText>
                     ) : null}
                   </View>
@@ -133,6 +116,12 @@ export const SpawnProgressDetail: React.FC<SpawnProgressDetailProps> = ({
           </AppText>
         )}
       </AppCard>
+      <CustomerSpawnReports
+        orderId={session.order_id}
+        sessionId={session.session_id}
+        mushroomName={session.mushroom_name}
+        mushroomImageUri={mushroomImageUri}
+      />
     </View>
   );
 };
@@ -146,61 +135,73 @@ const styles = StyleSheet.create({
   sectionCard: {
     backgroundColor: theme.colors.background.paper,
     borderRadius: theme.borderRadius.md,
-    paddingHorizontal: theme.spacing.lg,
-    paddingVertical: theme.spacing.lg,
+    padding: theme.spacing.md,
     borderWidth: 1,
     borderColor: theme.colors.border.light,
+    gap: theme.spacing.sm,
   },
   sectionTitleRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-    marginBottom: theme.spacing.md,
-    paddingBottom: theme.spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border.default,
+    alignItems: 'flex-start',
+    gap: theme.spacing.xs,
   },
   sectionDescription: {
     marginBottom: theme.spacing.md,
   },
+  currentStatus: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.sm,
+  },
   infoGrid: {
-    gap: theme.spacing.md,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing.sm,
   },
   gridColumn: {
-    gap: theme.spacing.xs,
+    flex: 1,
+    minWidth: '45%',
+    gap: theme.spacing.xxs,
   },
   timelineContainer: {
-    marginTop: theme.spacing.md,
+    gap: theme.spacing.md,
+    marginTop: theme.spacing.xs,
   },
   timelineItem: {
     flexDirection: 'row',
-    gap: theme.spacing.md,
-    marginBottom: theme.spacing.lg,
+    gap: theme.spacing.sm,
   },
   timelineDotLine: {
     alignItems: 'center',
-    gap: theme.spacing.sm,
-    paddingTop: theme.spacing.xs,
+    width: 14,
   },
   timelineDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: theme.colors.primary[200],
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: theme.colors.neutral[300],
+    marginTop: 4,
   },
   timelineDotLatest: {
-    backgroundColor: theme.colors.primary[500],
+    backgroundColor: theme.colors.primary[600],
   },
   timelineLine: {
-    width: 2,
     flex: 1,
-    backgroundColor: theme.colors.primary[200],
+    width: 2,
+    backgroundColor: theme.colors.neutral[200],
+    marginTop: 4,
   },
   timelineContent: {
     flex: 1,
-    gap: theme.spacing.xs,
+    backgroundColor: theme.colors.neutral[50],
+    padding: theme.spacing.sm,
+    borderRadius: theme.borderRadius.sm,
+    gap: theme.spacing.xxs,
   },
   timelineHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     gap: theme.spacing.xs,
   },
 });

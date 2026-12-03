@@ -1,10 +1,12 @@
 import { baseApi } from '../../../core/api/baseApi';
 import { API_ENDPOINTS } from '../../../core/api/endpoints';
+import { parseSpawnInspections } from './spawnInspectionReports';
 import type {
   CustomerSession,
   CustomerSessionFilter,
   CustomerSessionTray,
   CustomerSessionsPage,
+  CustomerSpawnInspection,
   SpawnProgressEntry,
 } from '../domain/entities/Order';
 
@@ -79,6 +81,28 @@ const invalidSessionsResponse = {
 
 export const customerSessionApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    getCustomerSpawnInspections: builder.query<CustomerSpawnInspection[], {
+      orderId: number;
+      sessionId: number;
+      accountId: string;
+    }>({
+      async queryFn({ orderId, sessionId }, _api, _extraOptions, baseQuery) {
+        const result = await baseQuery({ url: API_ENDPOINTS.CUSTOMER.SPAWN_INSPECTIONS(orderId) });
+        if (result.error) return { error: result.error };
+        const inspections = parseSpawnInspections(result.data, sessionId);
+        if (!inspections) {
+          return {
+            error: {
+              status: 500,
+              code: 'INVALID_RESPONSE',
+              message: 'Dữ liệu báo cáo phôi từ máy chủ không hợp lệ.',
+            },
+          };
+        }
+        return { data: inspections };
+      },
+      keepUnusedDataFor: 0,
+    }),
     getCustomerSessions: builder.query<CustomerSessionsPage, { accountId: string; page: number; status: CustomerSessionFilter }>({
       query: ({ page, status }) => ({
         url: API_ENDPOINTS.CUSTOMER.SESSIONS,
@@ -130,6 +154,7 @@ export const customerSessionApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useGetCustomerSpawnInspectionsQuery,
   useGetCustomerSessionsQuery,
   useGetAllCustomerSessionsQuery,
 } = customerSessionApi;

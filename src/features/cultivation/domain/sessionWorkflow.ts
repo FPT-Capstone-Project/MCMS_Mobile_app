@@ -6,7 +6,7 @@ export const SESSION_FILTERS = [
   { value: 'PENDING', label: 'Chưa ủ tơ' },
   { value: 'INCUBATING', label: 'Ủ tơ' },
   { value: 'THERMAL_SHOCK', label: 'Sốc nhiệt' },
-  { value: 'READY_FOR_CULTIVATION', label: 'Chờ gán khay' },
+  { value: 'READY_FOR_CULTIVATION', label: 'Chờ gắn khay' },
   { value: 'CULTIVATING', label: 'Đang trồng' },
   { value: 'HARVEST_READY', label: 'Sẵn sàng thu hoạch' },
   { value: 'HARVESTING', label: 'Đang thu hoạch' },
@@ -32,6 +32,32 @@ const labels: Record<string, string> = {
 };
 export function statusLabel(value?: string | null): string {
   return value ? labels[value.trim().toUpperCase()] ?? 'Chưa xác định' : 'Chưa ghi nhận';
+}
+const PRE_CULTIVATION_STATUSES = new Set([
+  'PENDING',
+  'SPAWN_PENDING',
+  'INCUBATING',
+  'SPAWN_RESTING',
+  'MYCELIAL_DEVELOPMENT',
+  'THERMAL_SHOCK',
+  'READY_FOR_CULTIVATION',
+]);
+export function isPreCultivationStatus(value?: string | null): boolean {
+  return value ? PRE_CULTIVATION_STATUSES.has(value.trim().toUpperCase()) : false;
+}
+const spawnStageLabels: Record<string, string> = {
+  PENDING: 'Chờ ủ tơ',
+  SPAWN_PENDING: 'Chờ ủ tơ',
+  INCUBATING: 'Đang ủ tơ',
+  SPAWN_RESTING: 'Đang ủ tơ',
+  MYCELIAL_DEVELOPMENT: 'Đang ủ tơ',
+  THERMAL_SHOCK: 'Sốc nhiệt',
+  READY_FOR_CULTIVATION: 'Chờ gắn khay',
+};
+export function spawnStageLabel(value?: string | null): string {
+  if (!value) return 'Chưa ghi nhận';
+  const normalized = value.trim().toUpperCase();
+  return spawnStageLabels[normalized] ?? statusLabel(normalized);
 }
 const lifecycleLabels: Record<string, string> = {
   RECEIVED: 'Phôi đã được tiếp nhận',

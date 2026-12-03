@@ -12,7 +12,11 @@ import { AppAlert, AppModal } from '../../../../shared/components/feedback/AppDi
 import { MushroomImage } from '../../../../shared/components/MushroomImage';
 import { useAuth } from '../../../auth';
 import { ABOUT_US_INFO } from '../../../profile/data/policiesData';
-import { lifecycleStatusLabel, statusLabel } from '../../../cultivation/domain/sessionWorkflow';
+import {
+  isPreCultivationStatus,
+  lifecycleStatusLabel,
+  statusLabel,
+} from '../../../cultivation/domain/sessionWorkflow';
 import type { CustomerTrayCard } from '../../../tray/domain/entities/Tray';
 import { CustomerTrayDetail } from '../../../tray/presentation/components/CustomerTrayDetail';
 import { useGetMyComplaintsQuery, type OrderComplaint } from '../../data/complaintApi';
@@ -364,7 +368,7 @@ function OrderTimelineCard({
   accountId: string;
   onRetryCultivation: () => void;
   onReceiptConfirmed: (orderId: number) => void;
-  onOpenSession: (session: CustomerSession) => void;
+  onOpenSession: (session: CustomerSession, mushroomImageUri?: string) => void;
   onChooseReceiving: (session: CultivationSession) => void;
   onOpenReport: () => void;
 }) {
@@ -456,7 +460,7 @@ function OrderTimelineCard({
           onReceiptConfirmed={() => onReceiptConfirmed(order.order_id)}
           onOpen={() => {
             const detail = sessionDetails.get(session.session_id);
-            if (detail) onOpenSession(detail);
+            if (detail) onOpenSession(detail, sessionMushroomImage(order, session));
           }}
         />
       ))}
@@ -504,13 +508,16 @@ function TrayCard({ tray, label, onOpen }: {
   );
 }
 
-function SessionDetail({ session, onClose }: { session: CustomerSession; onClose: () => void }) {
+function SessionDetail({ session, mushroomImageUri, onClose }: {
+  session: CustomerSession;
+  mushroomImageUri?: string;
+  onClose: () => void;
+}) {
   const [selectedTray, setSelectedTray] = useState<CustomerTrayCard | null>(null);
   const [showSpawnHistory, setShowSpawnHistory] = useState(false);
   const deviceHistoryUnavailable = !customerSessionDeviceHistoryAvailable(session);
 
-  const prePreCultivationStatuses = ['PENDING', 'SPAWN_RESTING', 'MYCELIAL_DEVELOPMENT', 'THERMAL_SHOCK', 'READY_FOR_CULTIVATION'];
-  const isPreCultivation = prePreCultivationStatuses.includes(session.status);
+  const isPreCultivation = isPreCultivationStatus(session.status);
 
   return (
     <AppModal visible animationType="slide" onRequestClose={onClose}>
@@ -520,11 +527,7 @@ function SessionDetail({ session, onClose }: { session: CustomerSession; onClose
           {isPreCultivation ? (
             // Pre-cultivation: Show spawn progress only
             <ScrollView contentContainerStyle={styles.list}>
-              {session.spawn_progress_history && session.spawn_progress_history.length > 0 ? (
-                <SpawnProgressDetail session={session} history={session.spawn_progress_history} />
-              ) : (
-                <AppEmptyState title="Chưa có báo cáo phôi" description="Dữ liệu sẽ cập nhật khi trang trại cung cấp báo cáo tiến độ phôi." />
-              )}
+              <SpawnProgressDetail session={session} history={session.spawn_progress_history ?? []} mushroomImageUri={mushroomImageUri} />
             </ScrollView>
           ) : (
             // Post-cultivation: Show trays, spawn history as collapsible button
@@ -551,7 +554,6 @@ function SessionDetail({ session, onClose }: { session: CustomerSession; onClose
                 </View>
               }
               ListFooterComponent={
-                session.spawn_progress_history && session.spawn_progress_history.length > 0 ? (
                   <View style={styles.spawnHistorySection}>
                     {!showSpawnHistory ? (
                       <AppButton
@@ -566,11 +568,10 @@ function SessionDetail({ session, onClose }: { session: CustomerSession; onClose
                           variant="primary"
                           onPress={() => setShowSpawnHistory(false)}
                         />
-                        <SpawnProgressDetail session={session} history={session.spawn_progress_history} />
+                        <SpawnProgressDetail session={session} history={session.spawn_progress_history ?? []} mushroomImageUri={mushroomImageUri} />
                       </>
                     )}
                   </View>
-                ) : undefined
               }
               ListEmptyComponent={session.status === 'COMPLETED' ? undefined :
                 <AppEmptyState title="Chưa có khay được gán" description="Vị trí và trạng thái sẽ xuất hiện khi trang trại xếp khay." />
@@ -603,7 +604,10 @@ export function CustomerSessionsScreen() {
   const [cultivationByOrder, setCultivationByOrder] = useState<Record<number, CultivationLoadState>>({});
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [ordersError, setOrdersError] = useState<string | null>(null);
-  const [selectedSession, setSelectedSession] = useState<CustomerSession | null>(null);
+  const [selectedSession, setSelectedSession] = useState<{
+    session: CustomerSession;
+    mushroomImageUri?: string;
+  } | null>(null);
   const [reportOrderId, setReportOrderId] = useState<number | null>(null);
   const [pulling, setPulling] = useState(false);
   const [receivingContext, setReceivingContext] = useState<{
@@ -834,7 +838,7 @@ export function CustomerSessionsScreen() {
                 accountId={accountId}
                 onRetryCultivation={() => void loadCultivationStatus(order.order_id)}
                 onReceiptConfirmed={(orderId) => void loadCultivationStatus(orderId)}
-                onOpenSession={setSelectedSession}
+                onOpenSession={(session, mushroomImageUri) => setSelectedSession({ session, mushroomImageUri })}
                 onChooseReceiving={(session) => setReceivingContext({ orderId: order.order_id, session })}
                 onOpenReport={() => setReportOrderId(order.order_id)}
               />
@@ -858,7 +862,11 @@ export function CustomerSessionsScreen() {
       />
 
       {selectedSession ? (
-        <SessionDetail session={sessionDetailsById.get(selectedSession.session_id) ?? selectedSession} onClose={() => setSelectedSession(null)} />
+        <SessionDetail
+          session={sessionDetailsById.get(selectedSession.session.session_id) ?? selectedSession.session}
+          mushroomImageUri={selectedSession.mushroomImageUri}
+          onClose={() => setSelectedSession(null)}
+        />
       ) : null}
       <CompletedOrderReportModal
         visible={reportOrderId !== null}
