@@ -1,5 +1,5 @@
 import { AppAlert as Alert, AppModal as Modal } from '../../../../shared/components/feedback/AppDialog';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
 import {
@@ -8,6 +8,7 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  Switch,
   View,
 } from 'react-native';
 import { theme } from '../../../../core/theme';
@@ -32,6 +33,19 @@ import {
 import { iotRepository } from '../../data/repositories/IotRepository';
 import { formatMistingCode } from '../../utils/mistingI18n';
 
+type Device = {
+  name: string;
+  kind: 'fan' | 'valve' | 'light';
+  master?: IotMaster;
+  channel?: number | null;
+  configure?: () => void;
+};
+
+function confirmedState(master?: IotMaster, channel?: IotSsrChannel) {
+  if (master?.reportedStatus !== 'online' || !channel?.lastReportedAt || channel.reportedRetained !== false) return null;
+  return channel.reportedState;
+}
+
 export const ControlCenterScreen: React.FC = () => {
   const router = useRouter();
   const { canControlIot } = useAuth();
@@ -43,6 +57,7 @@ export const ControlCenterScreen: React.FC = () => {
   const [masters, setMasters] = useState<IotMaster[]>([]);
   const [floors, setFloors] = useState<FloorMapping[]>([]);
   const [ssrData, setSsrData] = useState<Record<string, IotSsr>>({});
+  const feedbackWaiters = useRef(new Map<string, (snapshot: IotSsr) => void>());
   const ssrRequests = useRef<Record<string, number>>({});
   const refreshMasterSsr = useCallback(async (masterId: string) => {
     const request = (ssrRequests.current[masterId] ?? 0) + 1;
@@ -50,10 +65,14 @@ export const ControlCenterScreen: React.FC = () => {
     const snapshot = await iotRepository.getMasterSsr(masterId);
     if (ssrRequests.current[masterId] === request) {
       setSsrData(previous => ({ ...previous, [masterId]: snapshot }));
+      for (const channel of snapshot.channels) feedbackWaiters.current.get(`${masterId}_${channel.channel}`)?.(snapshot);
     }
   }, []);
 
   const roomMasters = masters.filter(m => m.cultivationRoomId === selectedRoomId);
+  useRealtimeRefresh('iot:master.status.updated', async () => setMasters(await iotRepository.getMasters()), {
+    roomType: 'room', ids: [selectedRoomId],
+  });
   useRealtimeRefresh('iot:ssr.state.updated', () =>
     Promise.allSettled(roomMasters.map(m => refreshMasterSsr(m.masterId))), {
     roomType: 'room',
@@ -134,11 +153,7 @@ export const ControlCenterScreen: React.FC = () => {
     return floors.find((f) => f.room_id === selectedRoomId && f.floor_number === floorNum);
   };
 
-  // Resolve masterId string from floor's numeric master_id
-  const getMasterIdString = (numericMasterId: number): string | undefined => {
-    const found = masters.find((m) => m.id === numericMasterId);
-    return found?.masterId;
-  };
+  const getMasterIdString = (id: number) => masters.find(master => master.id === id)?.masterId;
 
   // Get SSR channel object
   const getChannelInfo = (masterIdString?: string, channelNum?: number): IotSsrChannel | undefined => {
@@ -166,7 +181,29 @@ export const ControlCenterScreen: React.FC = () => {
       const command = await iotRepository.sendSsrCommand(masterIdString, channelNum, action);
       const status = formatMistingCode('iotCommandStatus', command.status);
       setChannelStatusMsg(prev => ({ ...prev, [key]: status }));
-      void refreshMasterSsr(masterIdString).catch(() => {});
+      if (command.status === 'PUBLISHED') {
+        const confirmed = await new Promise<boolean>(resolve => {
+          const finish = (received: boolean) => {
+            clearTimeout(timer);
+            feedbackWaiters.current.delete(key);
+            resolve(received);
+          };
+          const timer = setTimeout(() => finish(false), Math.max(0, Date.parse(command.expiresAt ?? '') - Date.now()));
+          feedbackWaiters.current.set(key, snapshot => {
+            const relay = snapshot.channels.find(ch => ch.channel === channelNum);
+            if (relay?.reportedState === action && relay.desiredState === action && relay.reportedRetained === false &&
+                relay.lastReportedAt && relay.lastCommandAt && Date.parse(relay.lastReportedAt) >= Date.parse(relay.lastCommandAt) &&
+                Date.parse(relay.lastReportedAt) >= Date.parse(command.requestedAt ?? '')) finish(true);
+          });
+          void refreshMasterSsr(masterIdString).catch(() => {});
+        });
+        if (!confirmed) {
+          setChannelStatusMsg(prev => ({ ...prev, [key]: 'Đã gửi lệnh, chưa xác nhận được trạng thái relay.' }));
+          void refreshMasterSsr(masterIdString).catch(() => {});
+        }
+      } else {
+        void refreshMasterSsr(masterIdString).catch(() => {});
+      }
     } catch (err: unknown) {
       const msg =
         typeof err === 'string'
@@ -176,6 +213,7 @@ export const ControlCenterScreen: React.FC = () => {
           : 'Lỗi gửi lệnh điều khiển.';
       setChannelStatusMsg((prev) => ({ ...prev, [key]: `Lỗi: ${msg}` }));
       Alert.alert(`Thất bại: ${targetName}`, msg);
+      void refreshMasterSsr(masterIdString).catch(() => {});
     } finally {
       sendingChannels.current.delete(key);
       setChannelLoading(prev => ({ ...prev, [key]: false }));
@@ -332,21 +370,75 @@ export const ControlCenterScreen: React.FC = () => {
 
   const selectedRoom = rooms.find((r) => r.room_id === selectedRoomId);
 
-  // Mappings for Floor 1 and Floor 2
-  const floor1 = getFloorForNumber(1);
-  const masterId1 = floor1 ? getMasterIdString(floor1.master_id) : undefined;
-  const channelInfo1 = getChannelInfo(masterId1, floor1?.misting_ssr_channel);
-
-  const floor2 = getFloorForNumber(2);
-  const masterId2 = floor2 ? getMasterIdString(floor2.master_id) : undefined;
-  const channelInfo2 = getChannelInfo(masterId2, floor2?.misting_ssr_channel);
-
-  // Masters belonging strictly to this cultivation room
-
-  // Floors belonging strictly to this cultivation room, ordered by floor_number
-  const selectedRoomFloors = floors
-    .filter((f) => f.room_id === selectedRoomId)
+  const selectedRoomFloors = floors.filter(f => f.room_id === selectedRoomId)
     .sort((a, b) => a.floor_number - b.floor_number);
+  const floorMaster = (floor?: FloorMapping) => roomMasters.find(master => master.id === floor?.master_id);
+  // These are the two manual valve controls supported by this screen.
+  const valves: Device[] = [1, 2].map(number => {
+    const floor = getFloorForNumber(number);
+    return { kind: 'valve', name: `Van tầng ${number}`, master: floorMaster(floor), channel: floor?.misting_ssr_channel };
+  });
+  const fans: Device[] = selectedRoomFloors.map(floor => ({
+    kind: 'fan', name: floor.floor_name ? `Quạt ${floor.floor_name}` : `Quạt tầng ${floor.floor_number}`,
+    master: floorMaster(floor), channel: floor.fan_ssr_channel, configure: () => handleOpenFanConfigModal(floor),
+  }));
+  const lights: Device[] = roomMasters.map(master => ({
+    kind: 'light', name: roomMasters.length > 1 ? `Đèn phòng (${master.masterId})` : 'Đèn phòng',
+    master, channel: master.light_ssr_channel, configure: () => handleOpenConfigModal(master),
+  }));
+  const deviceState = (device: Device) => confirmedState(device.master, getChannelInfo(device.master?.masterId, device.channel ?? undefined));
+  const states = [...valves, ...fans, ...lights].map(deviceState);
+
+  const renderDevice = (device: Device, index: number) => {
+    const { master, channel, kind, name } = device;
+    const state = deviceState(device);
+    const offline = master?.reportedStatus === 'offline';
+    const key = `${master?.masterId}_${channel}`;
+    const busy = !!channelLoading[key];
+    const disabled = busy || !canControlIot || !master || !channel;
+    const label = !channel || !master ? 'Chưa cấu hình' : offline ? 'Mất kết nối' :
+      state === 'ON' ? 'Đang bật' : state === 'OFF' ? 'Đang tắt' : 'Chưa xác định';
+    const send = (action: 'ON' | 'OFF') => {
+      if (!disabled && master && channel) void handleSendCommand(kind === 'light' ? 'Đèn phòng' : name, master.masterId, channel, action);
+    };
+    const [icon, tint, surface] = ({
+      fan: ['fan', '#08788A', '#E2F5F8'], valve: ['water-outline', '#2667A6', '#EAF3FF'],
+      light: ['lightbulb-outline', '#965214', '#FFF3E8'],
+    } as const)[kind];
+    return <AppCard key={`${kind}-${master?.id}-${index}`} elevation="none"
+      style={{ ...styles.controlCard, borderColor: state === 'ON' ? '#B9D8C3' : '#E2E8F0' }}>
+      <View style={styles.cardHeader}>
+        <View style={styles.titleWithIcon}>
+          <View style={[styles.deviceIconBox, { backgroundColor: state === 'ON' ? surface : '#EDF1F5' }]}>
+            <MaterialCommunityIcons name={icon} size={24} color={state === 'ON' ? tint : '#64748B'} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <AppText variant="bodyMedium" weight="600">{name}</AppText>
+            <AppText variant="caption" color="#64748B">{selectedRoom?.room_name || 'Chưa chọn phòng'} · {master?.masterId || 'Chưa gán Master'}</AppText>
+          </View>
+        </View>
+        <View style={styles.switchColumn}>
+          {busy && <ActivityIndicator accessibilityLabel="Đang chờ phản hồi" color="#287A3E" />}
+          {state != null ?
+            <Switch accessibilityLabel={name} disabled={disabled} value={state === 'ON'} onValueChange={value => send(value ? 'ON' : 'OFF')}
+              trackColor={{ true: '#287A3E', false: '#CBD5E1' }} ios_backgroundColor="#CBD5E1" style={{ minHeight: 48 }} /> :
+            <AppButton title="Điều khiển" size="sm" variant="ghost" disabled={disabled} style={{ minHeight: 48 }}
+              onPress={() => Alert.alert(name, `${label}. Chọn lệnh muốn gửi đến thiết bị.`, [
+                { text: 'Đóng', style: 'cancel' }, { text: 'Bật', onPress: () => send('ON') }, { text: 'Tắt', onPress: () => send('OFF') },
+              ])} />}
+          <AppText variant="caption" color="#475569">{busy ? 'Đang chờ phản hồi' : label}</AppText>
+        </View>
+      </View>
+      <AppDivider spacing="xs" />
+      <View style={styles.mappingInfoBox}>
+        <View style={{ flex: 1 }}><AppText variant="caption" color="#64748B">Kênh SSR điều khiển</AppText>
+          <AppText variant="bodySmall">{channel ? `Kênh SSR ${channel}` : 'Chưa cấu hình kênh'}</AppText></View>
+        {canControlIot && device.configure && <AppButton title={channel ? 'Đổi kênh' : kind === 'fan' ? 'Cấu hình quạt' : 'Cấu hình'}
+          size="sm" variant="ghost" style={{ minHeight: 48 }} leftIcon={<Ionicons name="options-outline" size={18} color="#287A3E" />} onPress={device.configure} />}
+      </View>
+      {!!channelStatusMsg[key] && <AppText accessibilityLiveRegion="polite" variant="caption">{channelStatusMsg[key]}</AppText>}
+    </AppCard>;
+  };
 
   if (loading) {
     return (
@@ -375,7 +467,7 @@ export const ControlCenterScreen: React.FC = () => {
 
   return (
     <ScreenContainer
-      scrollable
+      backgroundColor="#F5F7F9" scrollable
       edges={['left', 'right']}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void loadData(); }} />}
     >
@@ -433,206 +525,23 @@ export const ControlCenterScreen: React.FC = () => {
           </ScrollView>
         </View>
 
+        <View style={styles.metrics}>
+          {(['ON', 'OFF'] as const).map(state => <AppCard key={state} elevation="none" style={styles.metric}>
+            <AppText variant="caption">{state === 'ON' ? 'Thiết bị đang bật' : 'Thiết bị đang tắt'}</AppText>
+            <AppText variant="h3" weight="700">{states.filter(value => value === state).length}</AppText>
+          </AppCard>)}
+        </View>
+
         {/* ================= SECTION: VAN PHUN SƯƠNG ================= */}
-        <AppText variant="label" color={theme.colors.text.muted}>
-          VAN PHUN SƯƠNG THEO TẦNG
+        <AppText variant="bodyMedium" weight="600">
+          Van phun sương theo tầng
         </AppText>
 
-        {/* ================= CARD A: VAN TẦNG 1 ================= */}
-        <AppCard elevation="sm" style={styles.controlCard}>
-          <View style={styles.cardHeader}>
-            <View style={styles.titleWithIcon}>
-              <View style={[styles.deviceIconBox, { backgroundColor: theme.colors.primary[50] }]}>
-                <Ionicons name="water-outline" size={24} color={theme.colors.primary[600]} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <AppText variant="title" weight="bold">
-                  Van tầng 1
-                </AppText>
-                <AppText variant="caption" color={theme.colors.text.secondary}>
-                  {selectedRoom?.room_name || 'Chưa chọn phòng'} • {masterId1 ? `Master: ${masterId1}` : 'Chưa gán Master'}
-                </AppText>
-              </View>
-            </View>
-
-            {/* State badge */}
-            <View style={styles.stateBadge}>
-              <AppText
-                variant="captionMedium"
-                weight="bold"
-                color={
-                  channelInfo1?.reportedState === 'ON'
-                    ? theme.colors.success.dark
-                    : channelInfo1?.reportedState === 'OFF'
-                    ? theme.colors.neutral[600]
-                    : theme.colors.warning.dark
-                }
-              >
-                {formatMistingCode('ssrState', channelInfo1?.reportedState)}
-              </AppText>
-            </View>
-          </View>
-
-          <AppDivider spacing="xs" />
-
-          {/* Details & Mapping info */}
-          <View style={styles.mappingInfoBox}>
-            <AppText variant="caption" color={theme.colors.text.muted}>
-              Kênh SSR điều khiển:
-            </AppText>
-            <AppText variant="captionMedium" weight="medium">
-              {floor1?.misting_ssr_channel ? `Kênh SSR ${floor1.misting_ssr_channel}` : 'Chưa cấu hình kênh điều khiển'}
-            </AppText>
-          </View>
-
-          {/* Command Status Message */}
-          {channelStatusMsg[`${masterId1}_${floor1?.misting_ssr_channel}`] ? (
-            <View style={styles.statusMsgRow}>
-              <Ionicons name="information-circle-outline" size={16} color={theme.colors.primary[600]} />
-              <AppText variant="caption" color={theme.colors.primary[700]} style={styles.statusMsgText}>
-                {channelStatusMsg[`${masterId1}_${floor1?.misting_ssr_channel}`]}
-              </AppText>
-            </View>
-          ) : null}
-
-          {/* Action Buttons */}
-          <View style={styles.actionRow}>
-            <AppButton
-              title="Bật van"
-              variant="primary"
-              size="md"
-              style={styles.actionBtn}
-              disabled={
-                !floor1 ||
-                !masterId1 ||
-                channelLoading[`${masterId1}_${floor1?.misting_ssr_channel}`] ||
-                !canControlIot
-              }
-              onPress={() =>
-                masterId1 &&
-                floor1 &&
-                handleSendCommand('Van tầng 1', masterId1, floor1.misting_ssr_channel, 'ON')
-              }
-            />
-            <AppButton
-              title="Tắt van"
-              variant="outline"
-              size="md"
-              style={styles.actionBtn}
-              disabled={
-                !floor1 ||
-                !masterId1 ||
-                channelLoading[`${masterId1}_${floor1?.misting_ssr_channel}`] ||
-                !canControlIot
-              }
-              onPress={() =>
-                masterId1 &&
-                floor1 &&
-                handleSendCommand('Van tầng 1', masterId1, floor1.misting_ssr_channel, 'OFF')
-              }
-            />
-          </View>
-        </AppCard>
-
-        {/* ================= CARD B: VAN TẦNG 2 ================= */}
-        <AppCard elevation="sm" style={styles.controlCard}>
-          <View style={styles.cardHeader}>
-            <View style={styles.titleWithIcon}>
-              <View style={[styles.deviceIconBox, { backgroundColor: theme.colors.primary[50] }]}>
-                <Ionicons name="water-outline" size={24} color={theme.colors.primary[600]} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <AppText variant="title" weight="bold">
-                  Van tầng 2
-                </AppText>
-                <AppText variant="caption" color={theme.colors.text.secondary}>
-                  {selectedRoom?.room_name || 'Chưa chọn phòng'} • {masterId2 ? `Master: ${masterId2}` : 'Chưa gán Master'}
-                </AppText>
-              </View>
-            </View>
-
-            {/* State badge */}
-            <View style={styles.stateBadge}>
-              <AppText
-                variant="captionMedium"
-                weight="bold"
-                color={
-                  channelInfo2?.reportedState === 'ON'
-                    ? theme.colors.success.dark
-                    : channelInfo2?.reportedState === 'OFF'
-                    ? theme.colors.neutral[600]
-                    : theme.colors.warning.dark
-                }
-              >
-                {formatMistingCode('ssrState', channelInfo2?.reportedState)}
-              </AppText>
-            </View>
-          </View>
-
-          <AppDivider spacing="xs" />
-
-          {/* Details & Mapping info */}
-          <View style={styles.mappingInfoBox}>
-            <AppText variant="caption" color={theme.colors.text.muted}>
-              Kênh SSR điều khiển:
-            </AppText>
-            <AppText variant="captionMedium" weight="medium">
-              {floor2?.misting_ssr_channel ? `Kênh SSR ${floor2.misting_ssr_channel}` : 'Chưa cấu hình kênh điều khiển'}
-            </AppText>
-          </View>
-
-          {/* Command Status Message */}
-          {channelStatusMsg[`${masterId2}_${floor2?.misting_ssr_channel}`] ? (
-            <View style={styles.statusMsgRow}>
-              <Ionicons name="information-circle-outline" size={16} color={theme.colors.primary[600]} />
-              <AppText variant="caption" color={theme.colors.primary[700]} style={styles.statusMsgText}>
-                {channelStatusMsg[`${masterId2}_${floor2?.misting_ssr_channel}`]}
-              </AppText>
-            </View>
-          ) : null}
-
-          {/* Action Buttons */}
-          <View style={styles.actionRow}>
-            <AppButton
-              title="Bật van"
-              variant="primary"
-              size="md"
-              style={styles.actionBtn}
-              disabled={
-                !floor2 ||
-                !masterId2 ||
-                channelLoading[`${masterId2}_${floor2?.misting_ssr_channel}`] ||
-                !canControlIot
-              }
-              onPress={() =>
-                masterId2 &&
-                floor2 &&
-                handleSendCommand('Van tầng 2', masterId2, floor2.misting_ssr_channel, 'ON')
-              }
-            />
-            <AppButton
-              title="Tắt van"
-              variant="outline"
-              size="md"
-              style={styles.actionBtn}
-              disabled={
-                !floor2 ||
-                !masterId2 ||
-                channelLoading[`${masterId2}_${floor2?.misting_ssr_channel}`] ||
-                !canControlIot
-              }
-              onPress={() =>
-                masterId2 &&
-                floor2 &&
-                handleSendCommand('Van tầng 2', masterId2, floor2.misting_ssr_channel, 'OFF')
-              }
-            />
-          </View>
-        </AppCard>
+        {valves.map(renderDevice)}
 
         {/* ================= SECTION: QUẠT THEO TẦNG ================= */}
-        <AppText variant="label" color={theme.colors.text.muted}>
-          QUẠT THEO TẦNG
+        <AppText variant="bodyMedium" weight="600">
+          Quạt theo tầng
         </AppText>
 
         {selectedRoomFloors.length === 0 ? (
@@ -669,166 +578,18 @@ export const ControlCenterScreen: React.FC = () => {
             </View>
           </AppCard>
         ) : (
-          selectedRoomFloors.map((floor) => {
-            const fid = floor.floor_id ?? floor.id;
-            const fanChannel = floor.fan_ssr_channel ?? null;
-            const isConfigured = fanChannel != null;
-            const masterIdStr = getMasterIdString(floor.master_id);
-            const channelKey = isConfigured && masterIdStr ? `${masterIdStr}_${fanChannel}` : '';
-            const channelInfo = getChannelInfo(masterIdStr, fanChannel ?? undefined);
-            const isChLoading = channelKey ? Boolean(channelLoading[channelKey]) : false;
-            const isReportedOn = channelInfo?.reportedState === 'ON';
-            const isReportedOff = channelInfo?.reportedState === 'OFF';
-            const fanName = floor.floor_name ? `Quạt ${floor.floor_name}` : `Quạt tầng ${floor.floor_number}`;
-
-            return (
-              <AppCard key={`fan-${fid || floor.floor_number}`} elevation="sm" style={styles.controlCard}>
-                <View style={styles.cardHeader}>
-                  <View style={styles.titleWithIcon}>
-                    <View
-                      style={[
-                        styles.deviceIconBox,
-                        {
-                          backgroundColor: isReportedOn
-                            ? 'rgba(14, 165, 233, 0.15)'
-                            : theme.colors.neutral[100],
-                        },
-                      ]}
-                    >
-                      <Ionicons
-                        name="sync-outline"
-                        size={24}
-                        color={isReportedOn ? '#0284C7' : theme.colors.text.secondary}
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <AppText variant="title" weight="bold">
-                        {fanName}
-                      </AppText>
-                      <AppText variant="caption" color={theme.colors.text.secondary}>
-                        {selectedRoom?.room_name || 'Chưa chọn phòng'} • {masterIdStr ? `Master: ${masterIdStr}` : 'Chưa gán Master'}
-                      </AppText>
-                    </View>
-                  </View>
-
-                  {/* State badge: Chưa cấu hình kênh, Chờ phản hồi, BẬT, TẮT, Chưa có trạng thái */}
-                  <View
-                    style={[
-                      styles.stateBadge,
-                      {
-                        backgroundColor: !isConfigured
-                          ? theme.colors.neutral[100]
-                          : isChLoading
-                          ? 'rgba(234, 179, 8, 0.12)'
-                          : isReportedOn
-                          ? 'rgba(34, 197, 94, 0.12)'
-                          : isReportedOff
-                          ? theme.colors.neutral[100]
-                          : 'rgba(234, 179, 8, 0.12)',
-                      },
-                    ]}
-                  >
-                    <AppText
-                      variant="captionMedium"
-                      weight="bold"
-                      color={
-                        !isConfigured
-                          ? theme.colors.neutral[600]
-                          : isChLoading
-                          ? theme.colors.warning.dark
-                          : isReportedOn
-                          ? theme.colors.success.dark
-                          : isReportedOff
-                          ? theme.colors.neutral[600]
-                          : theme.colors.warning.dark
-                      }
-                    >
-                      {!isConfigured
-                        ? 'Chưa cấu hình kênh'
-                        : isChLoading
-                        ? 'Chờ phản hồi'
-                        : isReportedOn
-                        ? 'BẬT'
-                        : isReportedOff
-                        ? 'TẮT'
-                        : 'Chưa có trạng thái'}
-                    </AppText>
-                  </View>
-                </View>
-
-                <AppDivider spacing="xs" />
-
-                {/* Details & Mapping info */}
-                <View style={styles.mappingInfoBox}>
-                  <View>
-                    <AppText variant="caption" color={theme.colors.text.muted}>
-                      Kênh SSR điều khiển:
-                    </AppText>
-                    <AppText variant="captionMedium" weight="medium">
-                      {isConfigured ? `Kênh SSR ${fanChannel}` : 'Chưa cấu hình kênh'}
-                    </AppText>
-                  </View>
-                  {canControlIot && (
-                    <AppButton
-                      title={isConfigured ? 'Đổi kênh' : 'Cấu hình quạt'}
-                      variant="ghost"
-                      size="sm"
-                      onPress={() => handleOpenFanConfigModal(floor)}
-                    />
-                  )}
-                </View>
-
-                {/* Command Status Message */}
-                {channelKey && channelStatusMsg[channelKey] ? (
-                  <View style={styles.statusMsgRow}>
-                    <Ionicons name="information-circle-outline" size={16} color={theme.colors.primary[600]} />
-                    <AppText variant="caption" color={theme.colors.primary[700]} style={styles.statusMsgText}>
-                      {channelStatusMsg[channelKey]}
-                    </AppText>
-                  </View>
-                ) : null}
-
-                {/* Action Buttons */}
-                <View style={styles.actionRow}>
-                  <AppButton
-                    title="Bật quạt"
-                    variant="primary"
-                    size="md"
-                    style={styles.actionBtn}
-                    disabled={!isConfigured || !masterIdStr || isChLoading || !canControlIot}
-                    onPress={() =>
-                      isConfigured &&
-                      masterIdStr &&
-                      handleSendCommand(fanName, masterIdStr, fanChannel, 'ON')
-                    }
-                  />
-                  <AppButton
-                    title="Tắt quạt"
-                    variant="outline"
-                    size="md"
-                    style={styles.actionBtn}
-                    disabled={!isConfigured || !masterIdStr || isChLoading || !canControlIot}
-                    onPress={() =>
-                      isConfigured &&
-                      masterIdStr &&
-                      handleSendCommand(fanName, masterIdStr, fanChannel, 'OFF')
-                    }
-                  />
-                </View>
-              </AppCard>
-            );
-          })
+          fans.map(renderDevice)
         )}
 
         {/* ================= SECTION: ĐÈN PHÒNG ================= */}
         <View style={styles.sectionHeaderRow}>
-          <AppText variant="label" color={theme.colors.text.muted}>
-            ĐÈN CHIẾU SÁNG PHÒNG
+          <AppText variant="bodyMedium" weight="600">
+            Đèn chiếu sáng phòng
           </AppText>
           {canControlIot && roomMasters.length > 0 && (
             <AppButton
               title="Cấu hình đèn"
-              variant="outline"
+              variant="secondary" style={{ backgroundColor: '#E6F2E8', minHeight: 48, borderRadius: 12 }}
               size="sm"
               leftIcon={<Ionicons name="settings-outline" size={14} color={theme.colors.primary[600]} />}
               onPress={() => handleOpenConfigModal()}
@@ -870,144 +631,7 @@ export const ControlCenterScreen: React.FC = () => {
             </View>
           </AppCard>
         ) : (
-          roomMasters.map((master) => {
-            const lightChannel = master.light_ssr_channel;
-            const isConfigured = lightChannel != null;
-            const channelKey = isConfigured ? `${master.masterId}_${lightChannel}` : '';
-            const channelInfo = getChannelInfo(master.masterId, lightChannel ?? undefined);
-            const isChLoading = channelKey ? Boolean(channelLoading[channelKey]) : false;
-            const isReportedOn = channelInfo?.reportedState === 'ON';
-            const isReportedOff = channelInfo?.reportedState === 'OFF';
-
-            return (
-              <AppCard key={master.id} elevation="sm" style={styles.controlCard}>
-                <View style={styles.cardHeader}>
-                  <View style={styles.titleWithIcon}>
-                    <View
-                      style={[
-                        styles.deviceIconBox,
-                        {
-                          backgroundColor: isReportedOn
-                            ? 'rgba(234, 179, 8, 0.15)'
-                            : theme.colors.neutral[100],
-                        },
-                      ]}
-                    >
-                      <Ionicons
-                        name={isReportedOn ? 'bulb' : 'bulb-outline'}
-                        size={24}
-                        color={isReportedOn ? '#EAB308' : theme.colors.text.secondary}
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <AppText variant="title" weight="bold">
-                        {roomMasters.length > 1 ? `Đèn phòng (${master.masterId})` : 'Đèn phòng'}
-                      </AppText>
-                      <AppText variant="caption" color={theme.colors.text.secondary}>
-                        {isConfigured
-                          ? `${master.masterId} · Kênh ${lightChannel}`
-                          : `${master.masterId} · Chưa cấu hình`}
-                      </AppText>
-                    </View>
-                  </View>
-
-                  <View
-                    style={[
-                      styles.stateBadge,
-                      {
-                        backgroundColor: !isConfigured
-                          ? theme.colors.neutral[100]
-                          : isChLoading
-                          ? 'rgba(234, 179, 8, 0.12)'
-                          : isReportedOn
-                          ? 'rgba(34, 197, 94, 0.12)'
-                          : isReportedOff
-                          ? theme.colors.neutral[100]
-                          : 'rgba(234, 179, 8, 0.12)',
-                      },
-                    ]}
-                  >
-                    <AppText
-                      variant="captionMedium"
-                      weight="bold"
-                      color={
-                        !isConfigured
-                          ? theme.colors.neutral[600]
-                          : isChLoading
-                          ? theme.colors.warning.dark
-                          : isReportedOn
-                          ? theme.colors.success.dark
-                          : isReportedOff
-                          ? theme.colors.neutral[600]
-                          : theme.colors.warning.dark
-                      }
-                    >
-                      {!isConfigured
-                        ? 'Chưa cấu hình'
-                        : isChLoading
-                        ? 'Chờ phản hồi'
-                        : formatMistingCode('ssrState', channelInfo?.reportedState)}
-                    </AppText>
-                  </View>
-                </View>
-
-                <AppDivider spacing="xs" />
-
-                <View style={styles.mappingInfoBox}>
-                  <View>
-                    <AppText variant="caption" color={theme.colors.text.muted}>
-                      Kênh SSR điều khiển:
-                    </AppText>
-                    <AppText variant="captionMedium" weight="medium">
-                      {isConfigured ? `Kênh SSR ${lightChannel}` : 'Chưa cấu hình kênh điều khiển'}
-                    </AppText>
-                  </View>
-                  {canControlIot && (
-                    <AppButton
-                      title={isConfigured ? 'Đổi kênh' : 'Cấu hình'}
-                      variant="ghost"
-                      size="sm"
-                      onPress={() => handleOpenConfigModal(master)}
-                    />
-                  )}
-                </View>
-
-                {channelKey && channelStatusMsg[channelKey] ? (
-                  <View style={styles.statusMsgRow}>
-                    <Ionicons name="information-circle-outline" size={16} color={theme.colors.primary[600]} />
-                    <AppText variant="caption" color={theme.colors.primary[700]} style={styles.statusMsgText}>
-                      {channelStatusMsg[channelKey]}
-                    </AppText>
-                  </View>
-                ) : null}
-
-                <View style={styles.actionRow}>
-                  <AppButton
-                    title="Bật đèn"
-                    variant="primary"
-                    size="md"
-                    style={styles.actionBtn}
-                    disabled={!isConfigured || isChLoading || !canControlIot}
-                    onPress={() =>
-                      isConfigured &&
-                      handleSendCommand('Đèn phòng', master.masterId, lightChannel, 'ON')
-                    }
-                  />
-                  <AppButton
-                    title="Tắt đèn"
-                    variant="outline"
-                    size="md"
-                    style={styles.actionBtn}
-                    disabled={!isConfigured || isChLoading || !canControlIot}
-                    onPress={() =>
-                      isConfigured &&
-                      handleSendCommand('Đèn phòng', master.masterId, lightChannel, 'OFF')
-                    }
-                  />
-                </View>
-              </AppCard>
-            );
-          })
+          lights.map(renderDevice)
         )}
       </View>
 
@@ -1376,7 +1000,7 @@ export const ControlCenterScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   content: {
-    paddingHorizontal: theme.spacing.lg,
+    paddingHorizontal: 16,
     paddingTop: theme.spacing.md,
     paddingBottom: theme.spacing['2xl'],
     gap: theme.spacing.md,
@@ -1417,11 +1041,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: theme.spacing.xs,
   },
+  metrics: { flexDirection: 'row', gap: 12 },
+  metric: { flex: 1, borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 14, padding: 14, gap: 4 },
+  switchColumn: { alignItems: 'center', maxWidth: '42%', gap: 2 },
   controlCard: {
+    borderWidth: 1, borderColor: '#E2E8F0',
     backgroundColor: '#FFFFFF',
-    borderRadius: theme.borderRadius.lg,
-    padding: theme.spacing.md,
-    gap: theme.spacing.sm,
+    borderRadius: 14,
+    padding: 14,
+    gap: 10,
   },
   cardHeader: {
     flexDirection: 'row',

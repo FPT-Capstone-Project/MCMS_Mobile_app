@@ -10,6 +10,7 @@ import { AppText } from '../primitives/AppText';
 
 export interface AppHeaderProps {
   title?: string;
+  prominent?: boolean;
   subtitle?: string;
   showHome?: boolean;
   showBack?: boolean;
@@ -24,6 +25,7 @@ export interface AppHeaderProps {
 
 export const AppHeader: React.FC<AppHeaderProps> = ({
   title,
+  prominent = false,
   subtitle,
   showHome = true,
   showBack = false,
@@ -63,7 +65,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         style,
       ]}
     >
-      <View style={styles.content}>
+      <View style={[styles.content, prominent && styles.prominentContent]}>
         <View
           style={[
             styles.leftContainer,
@@ -99,7 +101,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           <View style={[styles.titleCopy, titleAlign === 'center' && styles.titleCopyCenter]}>
             {title ? (
               <AppText
-                variant="title"
+                variant={prominent ? "h3" : "title"}
                 weight="bold"
                 numberOfLines={1}
                 style={[
@@ -114,7 +116,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               <AppText
                 variant="caption"
                 color={theme.colors.text.secondary}
-                numberOfLines={1}
+                numberOfLines={prominent ? 2 : 1}
                 style={titleAlign === 'center' ? styles.alignCenter : undefined}
               >
                 {subtitle}
@@ -145,6 +147,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: theme.spacing.screenHorizontal,
   },
+  prominentContent: { minHeight: 64, height: 'auto', paddingVertical: 6 },
   leftContainer: {
     flexDirection: 'row',
     minWidth: 40,

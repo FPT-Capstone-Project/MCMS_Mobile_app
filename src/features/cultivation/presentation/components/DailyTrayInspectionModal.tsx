@@ -22,8 +22,10 @@ import { operatorConsultationRepository } from '../../../expert/data/repositorie
 import { trayQr, type GrowthStage, type TrayScan, type GrowthOverview } from '../../data/trayQr';
 import { cultivationRepository } from '../../data/repositories/CultivationRepository';
 import { AppError } from '../../../../core/errors/appError';
+import { CultivationAction, cultivationActionStyles } from './CultivationAction';
 
 const DEFAULT_TRAY_CONDITION = 'Bình thường';
+const MAX_PHOTOS = 10;
 const DEFAULT_MUSHROOM_CONDITION = 'Phát triển bình thường';
 const STAGE_ROWS = [
   ['FRUITING_INITIATION', 'PINNING'],
@@ -198,10 +200,10 @@ function TrayWorkflow({
         : await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ['images'],
             allowsMultipleSelection: true,
-            selectionLimit: 10 - photos.length,
+            selectionLimit: MAX_PHOTOS - photos.length,
             quality: 0.8,
           });
-      if (!result.canceled) setPhotos((prev) => [...prev, ...result.assets].slice(0, 10));
+      if (!result.canceled) setPhotos((prev) => [...prev, ...result.assets].slice(0, MAX_PHOTOS));
     });
   }
   function finishGrowth(result: TrayScan, savedStage: GrowthStage) {
@@ -560,7 +562,11 @@ function TrayWorkflow({
                   multiline
                 />
               )}
-              <View style={styles.row}>
+              <View style={styles.photoHeader}>
+                <AppText variant="bodyMedium" weight="600">Hình ảnh kiểm tra</AppText>
+                <AppText variant="bodySmall" color={theme.colors.text.secondary}>{photos.length}/{MAX_PHOTOS} ảnh</AppText>
+              </View>
+              {photos.length > 0 && <View style={styles.row}>
                 {photos.map((p, i) => (
                   <View key={p.uri + i}>
                     <Image source={{ uri: p.uri }} style={styles.photo} />
@@ -573,20 +579,14 @@ function TrayWorkflow({
                     />
                   </View>
                 ))}
+              </View>}
+              <View style={cultivationActionStyles.row}>
+                <CultivationAction title="Chụp ảnh" icon="camera-outline" variant="secondary" layout="tile"
+                  disabled={lockedForm || photos.length >= MAX_PHOTOS} onPress={() => void selectPhotos(true)} />
+                <CultivationAction title="Thư viện ảnh" icon="image-outline" variant="outlined" layout="tile"
+                  disabled={lockedForm || photos.length >= MAX_PHOTOS} onPress={() => void selectPhotos(false)} />
               </View>
-              <AppButton
-                title={'Chụp ảnh (' + photos.length + '/10)'}
-                variant="outline"
-                disabled={lockedForm || photos.length >= 10}
-                onPress={() => void selectPhotos(true)}
-              />
-              <AppButton
-                title="Chọn ảnh từ thư viện"
-                variant="ghost"
-                disabled={lockedForm || photos.length >= 10}
-                onPress={() => void selectPhotos(false)}
-              />
-              <AppButton
+              <CultivationAction
                 title={
                   action === 'issue'
                     ? issueId
@@ -629,6 +629,7 @@ function TrayWorkflow({
   );
 }
 const styles = StyleSheet.create({
+  photoHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   page: { flex: 1, backgroundColor: theme.colors.background.default },
   body: { padding: 20, gap: 14, paddingBottom: 40 },
   confirmationOverlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },

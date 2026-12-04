@@ -9,6 +9,7 @@ import { AppButton, AppCard, AppEmptyState, AppHeader, AppText, ScreenContainer 
 import { ShipmentTrackingButton } from '../components/ShipmentTracking';
 import { useGetAdminShipmentsQuery } from '../../data/shipmentApi';
 import { AdminOrdersScreen } from './AdminOrdersScreen';
+import { CompletedHarvestDetails, type CompletedHarvestSelection } from '../components/CompletedHarvestDetails';
 
 type OrderFilter = 'ALL' | 'DELIVERY_IN_PROGRESS' | 'PICKUP' | 'WAITING_DELIVERY' | 'COMPLETED';
 type TrackedOrder = { orderId: number; customerName: string; requests: AdminHarvestRequest[] };
@@ -58,6 +59,7 @@ function DeliveryOrdersScreen({ headerAccessory }: { headerAccessory: React.Reac
   const router = useRouter();
   const [requests, setRequests] = useState<AdminHarvestRequest[]>([]);
   const [filter, setFilter] = useState<OrderFilter>('ALL');
+  const [completedHarvest, setCompletedHarvest] = useState<CompletedHarvestSelection | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -167,6 +169,8 @@ function DeliveryOrdersScreen({ headerAccessory }: { headerAccessory: React.Reac
                     {isCompleted(request) ? 'Đã hoàn thành' : `Trạng thái: ${request.harvest_request_status}`}
                     {formatDate(request.scheduled_at) ? ` · ${formatDate(request.scheduled_at)}` : ''}
                   </AppText>
+                  {isCompleted(request) && <AppButton title="Xem thu hoạch và bàn giao" variant="outline" size="sm"
+                    onPress={() => setCompletedHarvest({ sessionId: request.session_id, orderId: item.orderId, requestId: request.harvest_request_id })} />}
                 </View>
               ))}
               {item.requests.some((request) => request.harvest_method === 'DELIVERY') ? (
@@ -222,6 +226,7 @@ function DeliveryOrdersScreen({ headerAccessory }: { headerAccessory: React.Reac
           }
         />
       </ScreenContainer>
+      {completedHarvest && <CompletedHarvestDetails selection={completedHarvest} onClose={() => setCompletedHarvest(null)} />}
     </View>
   );
 }

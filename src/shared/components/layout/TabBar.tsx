@@ -96,7 +96,7 @@ export const TabBar: React.FC<TabBarProps> = ({ state, descriptors, emitter, nav
 
           if (route.name === 'tray' && canControlIot) {
             config = {
-              label: 'Phòng nuôi trồng',
+              label: 'Phòng nuôi',
               activeIcon: 'layers',
               inactiveIcon: 'layers-outline',
               accessibilityLabel: 'Tab Sơ đồ phòng nuôi trồng',
@@ -140,9 +140,7 @@ export const TabBar: React.FC<TabBarProps> = ({ state, descriptors, emitter, nav
             });
           };
 
-          const iconColor = isFocused
-            ? theme.colors.primary[500]
-            : theme.colors.neutral[400];
+          const iconColor = isFocused ? '#287A3E' : '#64748B';
 
           const iconName = isFocused ? config.activeIcon : config.inactiveIcon;
 
@@ -170,7 +168,7 @@ export const TabBar: React.FC<TabBarProps> = ({ state, descriptors, emitter, nav
                 ]}
               >
                 <View style={styles.iconContainer}>
-                  <Ionicons name={iconName} size={22} color={iconColor} />
+                  <Ionicons name={iconName} size={24} color={iconColor} />
                   {route.name === 'notifications' && user && unreadCount > 0 && (
                     <View style={styles.unreadBadge} pointerEvents="none">
                       <AppText weight="bold" color="#FFFFFF" style={styles.unreadBadgeText}>
@@ -179,20 +177,16 @@ export const TabBar: React.FC<TabBarProps> = ({ state, descriptors, emitter, nav
                     </View>
                   )}
                 </View>
+              </View>
                 <AppText
                   variant="caption"
                   weight={isFocused ? 'bold' : 'medium'}
-                  color={
-                    isFocused
-                      ? theme.colors.primary[600]
-                      : theme.colors.neutral[500]
-                  }
+                  color={iconColor}
                   numberOfLines={1}
                   style={styles.label}
                 >
                   {config.label}
                 </AppText>
-              </View>
             </Pressable>
           );
         })}
@@ -254,11 +248,11 @@ const styles = StyleSheet.create({
     minWidth: 48,
   },
   pillActive: {
-    backgroundColor: theme.colors.primary[50],
+    backgroundColor: '#DDEFE1',
   },
   label: {
     marginTop: 2,
-    fontSize: 10.5,
+    fontSize: 11,
     lineHeight: 13,
     textAlign: 'center',
   },

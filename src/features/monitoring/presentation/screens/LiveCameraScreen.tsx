@@ -20,6 +20,7 @@ import {
 } from '../../../../shared/components';
 import { useAuth } from '../../../auth';
 import { cameraRepository } from '../../data/repositories/CameraRepository';
+import { floorCameras } from '../../domain/floorCameras';
 import { CameraLiveStream } from '../../domain/entities/CameraStream';
 import {
   NativeLivePlayer,
@@ -35,6 +36,9 @@ export const LiveCameraScreen: React.FC = () => {
     const id = Number(params.cameraId || ENV.cameraId);
     return Number.isSafeInteger(id) && id > 0 ? id : null;
   }, [params.cameraId]);
+
+  const floorNumber = floorCameras.find(camera => Number(camera.cameraId) === cameraId)?.floorNumber;
+  const cameraTitle = floorNumber ? `Camera tầng ${floorNumber}` : 'Camera trực tiếp';
 
   const [cameraName, setCameraName] = useState('Camera SmartMush');
   const [liveStream, setLiveStream] = useState<CameraLiveStream | null>(null);
@@ -125,7 +129,7 @@ export const LiveCameraScreen: React.FC = () => {
   return (
     <ScreenContainer edges={['top', 'left', 'right']}>
       <AppHeader
-        title="Camera trực tiếp"
+        title={cameraTitle}
         subtitle={cameraName}
         showBack
         onBack={() => {
@@ -221,7 +225,7 @@ export const LiveCameraScreen: React.FC = () => {
           <View style={styles.infoHeading}>
             <Ionicons name="videocam-outline" size={20} color={theme.colors.primary[600]} />
             <AppText variant="label" weight="bold">
-              Camera SmartMush
+              {cameraTitle}
             </AppText>
           </View>
           <AppText variant="caption" color={theme.colors.text.secondary}>

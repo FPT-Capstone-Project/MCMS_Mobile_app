@@ -101,6 +101,17 @@ export function growthStage(session: CultivationSessionAdmin): string {
   const stage = session.current_stage || session.growth_status;
   return GROWTH_FILTERS.some(x => x.value === stage) ? stage! : 'UNRECORDED';
 }
+export function orderMatchesGroup(
+  orderStatus: string,
+  sessions: readonly CultivationSessionAdmin[],
+  group: string,
+  growthFilter = 'ALL',
+): boolean {
+  if (group === 'ALL') return true;
+  if (orderStatus === 'CANCELLED') return group === 'CANCELLED';
+  return sessions.some(session => sessionGroup(session) === group &&
+    (group !== 'CULTIVATING' || growthFilter === 'ALL' || growthStage(session) === growthFilter));
+}
 export function compareSessions(a: CultivationSessionAdmin, b: CultivationSessionAdmin): number {
   const rank = (s: CultivationSessionAdmin) => {
     const index = SESSION_FILTERS.findIndex(x => x.value === sessionGroup(s));

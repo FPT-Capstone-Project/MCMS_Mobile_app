@@ -9,7 +9,6 @@ import {
   View,
 } from 'react-native';
 import { theme } from '../../src/core/theme';
-import { ENV } from '../../src/core/config';
 import {
   CustomerOrder,
   orderRepository,
@@ -25,7 +24,7 @@ import { useLiveEnvironment } from '../../src/features/analytics/presentation/ho
 import {
   AppButton,
   AppCard,
-  AppDivider,
+  AppIconButton,
   AppHeader,
   AppText,
   ScreenContainer,
@@ -55,8 +54,8 @@ const staffActions: QuickActionItem[] = [
     title: 'Làm việc với chuyên gia',
     desc: 'Yêu cầu tư vấn & theo dõi xử lý',
     icon: 'chatbubbles-outline',
-    iconColor: '#3B82F6',
-    iconBg: 'rgba(59, 130, 246, 0.1)',
+    iconColor: '#6944A1',
+    iconBg: '#F2EBFC',
     route: '/expert-support',
   },
   {
@@ -64,8 +63,8 @@ const staffActions: QuickActionItem[] = [
     title: 'Điều khiển thiết bị',
     desc: 'Điều khiển theo sơ đồ tầng',
     icon: 'options-outline',
-    iconColor: '#10B981',
-    iconBg: 'rgba(16, 185, 129, 0.1)',
+    iconColor: '#287A3E',
+    iconBg: '#E6F2E8',
     route: '/control',
   },
   {
@@ -73,8 +72,8 @@ const staffActions: QuickActionItem[] = [
     title: 'Tự động hóa',
     desc: 'Cấu hình vi khí hậu tự động',
     icon: 'water-outline',
-    iconColor: '#0EA5E9',
-    iconBg: 'rgba(14, 165, 233, 0.1)',
+    iconColor: '#287A3E',
+    iconBg: '#E6F2E8',
     route: '/automatic',
   },
   {
@@ -82,8 +81,8 @@ const staffActions: QuickActionItem[] = [
     title: 'Cảm biến & Biểu đồ',
     desc: 'Lịch sử đo vi khí hậu',
     icon: 'stats-chart-outline',
-    iconColor: '#F59E0B',
-    iconBg: 'rgba(245, 158, 11, 0.1)',
+    iconColor: '#225DA1',
+    iconBg: '#EAF3FF',
     route: '/sensors',
   },
   {
@@ -91,18 +90,18 @@ const staffActions: QuickActionItem[] = [
     title: 'Danh mục nấm',
     desc: 'Catalog & Điều kiện tối ưu',
     icon: 'leaf-outline',
-    iconColor: '#EC4899',
-    iconBg: 'rgba(236, 72, 153, 0.1)',
+    iconColor: '#287A3E',
+    iconBg: '#E6F2E8',
     route: '/mushrooms',
   },
   {
     id: 'camera',
     title: 'Camera phòng nuôi',
-    desc: 'Giám sát hình ảnh trực tiếp',
+    desc: 'Chọn tầng để xem trực tiếp',
     icon: 'videocam-outline',
     iconColor: '#0EA5E9',
     iconBg: 'rgba(14, 165, 233, 0.1)',
-    route: `/camera/${ENV.cameraId || '3'}`,
+    route: '/camera',
   },
 ];
 
@@ -148,8 +147,8 @@ const customerActions: QuickActionItem[] = [
     title: 'Danh mục nấm',
     desc: 'Các giống nấm phổ biến',
     icon: 'flower-outline',
-    iconColor: '#EC4899',
-    iconBg: 'rgba(236, 72, 153, 0.1)',
+    iconColor: '#287A3E',
+    iconBg: '#E6F2E8',
     route: '/mushrooms',
   },
   {
@@ -157,8 +156,8 @@ const customerActions: QuickActionItem[] = [
     title: 'Thông báo',
     desc: 'Cập nhật từ SmartMush',
     icon: 'notifications-outline',
-    iconColor: '#8B5CF6',
-    iconBg: 'rgba(139, 92, 246, 0.1)',
+    iconColor: '#225DA1',
+    iconBg: '#EAF3FF',
     route: '/(tabs)/notifications',
   },
 ];
@@ -178,8 +177,8 @@ const operatorActions: QuickActionItem[] = [
     title: 'Khiếu nại đơn hàng',
     desc: 'Xem danh sách khiếu nại từ khách hàng',
     icon: 'alert-circle-outline',
-    iconColor: '#E11D48',
-    iconBg: 'rgba(225, 29, 72, 0.1)',
+    iconColor: '#A65D17',
+    iconBg: '#FFF3E8',
     route: '/operator-complaints',
   },
 ];
@@ -197,11 +196,14 @@ export default function HomeScreen() {
   const displayedActions = isStaff
     ? isFarmOperator ? [...staffActions, ...operatorActions] : [...staffActions, operatorActions[0]]
     : customerActions;
-  const actionRows: QuickActionItem[][] = [];
-  for (let i = 0; i < displayedActions.length; i += 2) {
-    actionRows.push(displayedActions.slice(i, i + 2));
-  }
-
+  const groups = isStaff ? [
+    { title: 'Giám sát & điều khiển', ids: ['control', 'auto', 'sensors', 'camera'] },
+    { title: 'Quản lý nuôi trồng', ids: ['expert-support', 'mushrooms'] },
+    { title: 'Đơn hàng & dịch vụ', ids: ['operator-orders', 'operator-complaints'] },
+  ] : [
+    { title: 'Nuôi trồng', ids: ['rental', 'my-tray', 'mushrooms'] },
+    { title: 'Đơn hàng & dịch vụ', ids: ['my-sessions', 'orders', 'notifications'] },
+  ];
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [heroSlideIndex, setHeroSlideIndex] = useState(0);
   const [masters, setMasters] = useState<IotMaster[]>([]);
@@ -280,6 +282,7 @@ export default function HomeScreen() {
 
   return (
     <ScreenContainer
+      backgroundColor="#F5F7F9"
       scrollable
       edges={['left', 'right']}
       refreshControl={
@@ -291,7 +294,7 @@ export default function HomeScreen() {
         />
       }
     >
-      <AppHeader
+      <AppHeader prominent
         title="SmartMush"
         subtitle={isStaff ? 'Hệ thống Điều hành & Vận hành IoT (Admin & Farm Operator)' : 'Hệ thống quản lý vi khí hậu & nuôi trồng nấm'}
         rightAction={
@@ -326,6 +329,9 @@ export default function HomeScreen() {
                   : unpaidOrderCount}
               </AppText>
             </Pressable>
+          ) : isStaff ? (
+            <AppIconButton accessibilityLabel="Hồ sơ và cài đặt" onPress={() => router.navigate('/(tabs)/profile')}
+              style={{ backgroundColor: '#E6F2E8', width: 48, height: 48 }} icon={<Ionicons name="settings-outline" size={22} color="#287A3E" />} />
           ) : null
         }
       />
@@ -334,24 +340,24 @@ export default function HomeScreen() {
         {/* ================= HERO CTA BANNER ================= */}
         {isStaff ? (
           /* Admin & Farm Operator Banner */
-          <AppCard elevation="sm" style={styles.adminCtaCard}>
+          <AppCard elevation="none" style={styles.adminCtaCard}>
             <View style={styles.ctaHeader}>
-              <View style={[styles.ctaBadge, { backgroundColor: 'rgba(59, 130, 246, 0.3)' }]}>
-                <Ionicons name="shield-checkmark" size={16} color="#FFFFFF" />
-                <AppText variant="overline" color="#FFFFFF">
+              <View style={[styles.ctaBadge, { backgroundColor: '#D4E8DA' }]}>
+                <Ionicons name="shield-checkmark" size={16} color="#173D27" />
+                <AppText variant="overline" color="#173D27">
                   {isAdmin ? 'Quản trị viên' : 'Kỹ thuật viên vận hành'}
                 </AppText>
               </View>
-              <AppText variant="caption" color="rgba(255, 255, 255, 0.85)">
+              <AppText variant="caption" color="#567261">
                 Bảng điều khiển trung tâm
               </AppText>
             </View>
 
             <View style={styles.ctaContent}>
-              <AppText variant="h2" weight="bold" color="#FFFFFF">
+              <AppText variant="h2" weight="bold" color="#173D27">
                 Điều hành IoT & Hạ tầng
               </AppText>
-              <AppText variant="bodySmall" color="rgba(255, 255, 255, 0.9)" style={styles.ctaSubtitle}>
+              <AppText variant="bodySmall" color="#567261" style={styles.ctaSubtitle}>
                 Theo dõi đơn hàng, giám sát cảm biến và quản lý chăm sóc tự động.
               </AppText>
             </View>
@@ -359,26 +365,26 @@ export default function HomeScreen() {
             <View style={styles.ctaActionRow}>
               <AppButton
                 title="Đơn hàng"
-                variant="secondary"
+                variant="primary"
                 size="md"
-                style={styles.ctaButton}
-                leftIcon={<Ionicons name="receipt-outline" size={18} color={theme.colors.primary[700]} />}
+                style={{ flex: 1, minHeight: 48, borderRadius: 12, backgroundColor: '#287A3E' }}
+                leftIcon={<Ionicons name="receipt-outline" size={18} color="#FFFFFF" />}
                 onPress={() => router.navigate('/(tabs)/orders')}
               />
               <AppButton
                 title="Tự động hóa"
-                variant="outline"
+                variant="secondary"
                 size="md"
                 style={styles.ctaOutlineButton}
-                textStyle={{ color: '#FFFFFF' }}
-                leftIcon={<Ionicons name="water-outline" size={18} color="#FFFFFF" />}
+                textStyle={{ color: '#287A3E', flexShrink: 1 }}
+                leftIcon={<Ionicons name="water-outline" size={18} color="#173D27" />}
                 onPress={() => router.push('/automatic' as any)}
               />
             </View>
           </AppCard>
         ) : (
           /* Customer Rental Banner */
-          <AppCard elevation="sm" style={styles.rentalCtaCard}>
+          <AppCard elevation="none" style={styles.rentalCtaCard}>
             <Image
               source={mushroomHeroSlides[heroSlideIndex]}
               contentFit="cover"
@@ -408,10 +414,10 @@ export default function HomeScreen() {
               <View style={styles.ctaActionRow}>
                 <AppButton
                   title="Thuê khay ngay"
-                  variant="secondary"
+                  variant="primary"
                   size="md"
                   style={styles.ctaButton}
-                  leftIcon={<Ionicons name="cube" size={18} color={theme.colors.primary[700]} />}
+                  leftIcon={<Ionicons name="cube" size={18} color="#FFFFFF" />}
                   onPress={() => router.push('/rental' as any)}
                 />
               </View>
@@ -437,7 +443,7 @@ export default function HomeScreen() {
 
         {/* IoT Telemetry Summary (Staff only) */}
         {isStaff && (
-          <AppCard elevation="sm" style={styles.heroCard}>
+          <AppCard elevation="none" style={styles.heroCard}>
             <View style={styles.heroHeader}>
               <View style={styles.heroIconBadge}>
                 <Ionicons name="hardware-chip-outline" size={24} color={theme.colors.primary[500]} />
@@ -462,6 +468,7 @@ export default function HomeScreen() {
                     },
                   ]}
                 >
+                  <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: firstMaster.reportedStatus === 'online' ? '#287A3E' : '#A65D17' }} />
                   <AppText
                     variant="caption"
                     weight="bold"
@@ -488,84 +495,52 @@ export default function HomeScreen() {
             </AppText>
 
             <View style={styles.metricsRow}>
-              <View style={styles.metricItem}>
-                <AppText variant="caption" color={theme.colors.text.muted}>
-                  Nhiệt độ TB các tầng
-                </AppText>
-                <AppText variant="title" weight="bold" color="#c2413b">
-                  {latestDashboardTemp != null ? `${latestDashboardTemp.toFixed(1)} °C` : '—'}
-                </AppText>
-              </View>
-
-              <AppDivider orientation="vertical" spacing="sm" />
-
-              <View style={styles.metricItem}>
-                <AppText variant="caption" color={theme.colors.text.muted}>
-                  Độ ẩm TB các tầng
-                </AppText>
-                <AppText variant="title" weight="bold" color="#2563eb">
-                  {latestDashboardHum != null ? `${latestDashboardHum.toFixed(1)} %RH` : '—'}
-                </AppText>
-              </View>
-
-              <AppDivider orientation="vertical" spacing="sm" />
-
-              <View style={styles.metricItem}>
-                <AppText variant="caption" color={theme.colors.text.muted}>
-                  Số tầng giám sát
-                </AppText>
-                <AppText variant="title" weight="bold" color={theme.colors.text.primary}>
-                  {liveEnvironment.data?.floors ? `${liveEnvironment.data.floors.length} tầng` : '—'}
-                </AppText>
-              </View>
+              {([
+                ['thermometer-outline', 'Nhiệt độ TB', latestDashboardTemp?.toFixed(1), '°C', '#FFF4EC', '#984D13'],
+                ['water-outline', 'Độ ẩm TB', latestDashboardHum?.toFixed(1), '%RH', '#EAF3FF', '#225DA1'],
+                ['layers-outline', 'Tầng giám sát', liveEnvironment.data?.floors?.length, 'tầng', '#F1F3F6', '#334155'],
+              ] as const).map(([icon, label, value, unit, backgroundColor, color]) => (
+                <View key={icon} style={[styles.metricItem, { backgroundColor }]}>
+                  <Ionicons name={icon} size={20} color={color} />
+                  <AppText variant="caption" color="#475569">{label}</AppText>
+                  <AppText weight="700" color={color} style={{ fontSize: 24, lineHeight: 30 }}>{value ?? '—'}</AppText>
+                  <AppText variant="caption" color={color}>{unit}</AppText>
+                </View>
+              ))}
             </View>
-
-            <AppButton
-              title="Mở chi tiết biểu đồ và cảm biến"
-              variant="secondary"
-              size="md"
-              leftIcon={<Ionicons name="stats-chart" size={18} color={theme.colors.primary[700]} />}
-              onPress={() => router.push('/sensors' as any)}
-            />
+            <Pressable accessibilityRole="button" style={styles.metricLink} onPress={() => router.push('/sensors')}>
+              <Ionicons name="stats-chart-outline" size={20} color="#287A3E" />
+              <AppText style={{ flex: 1 }} weight="600" color="#287A3E">Chi tiết cảm biến & biểu đồ</AppText>
+              <Ionicons name="chevron-forward" size={18} color="#287A3E" />
+            </Pressable>
           </AppCard>
         )}
 
         {/* Quick Action Navigation Grid */}
-        <View style={styles.quickActionsSection}>
-          <AppText variant="label" color={theme.colors.text.muted}>
-            {isStaff ? 'CÔNG CỤ ĐIỀU KHIỂN & VẬN HÀNH (ADMIN & FARM OPERATOR)' : 'CHỨC NĂNG HỆ THỐNG'}
-          </AppText>
-
-          <View style={styles.actionGrid}>
-            {actionRows.map((row, rowIndex) => (
-              <View key={`action-row-${rowIndex}`} style={styles.actionRow}>
-                {row.map((item) => (
-                  <Pressable
-                    key={item.id}
-                    style={styles.actionCardWrapper}
-                    onPress={() => router.push(item.route as any)}
-                  >
-                    <AppCard elevation="xs" style={styles.quickActionCard}>
-                      <View style={styles.actionIconContainer}>
-                        <View style={[styles.actionIconCircle, { backgroundColor: item.iconBg }]}>
-                          <Ionicons name={item.icon} size={24} color={item.iconColor} />
-                        </View>
+        {groups.map(group => {
+          const items = group.ids.flatMap(id => displayedActions.filter(item => item.id === id));
+          if (!items.length) return null;
+          return <View key={group.title} style={styles.quickActionsSection}>
+            <AppText variant="title" weight="600">{group.title}</AppText>
+            {items.filter((_, index) => index % 2 === 0).map((first, index) => (
+              <View key={first.id} style={styles.actionRow}>
+                {items.slice(index * 2, index * 2 + 2).map(item => (
+                  <Pressable key={item.id} accessibilityRole="button" style={styles.quickActionCard} onPress={() => router.push(item.route as Href)}>
+                    <View style={styles.actionIconContainer}>
+                      <View style={[styles.actionIconCircle, { backgroundColor: item.iconBg }]}>
+                        <Ionicons name={item.icon} size={22} color={item.iconColor} />
                       </View>
-                      <View style={styles.actionTitleContainer}>
-                        <AppText variant="label" weight="bold" numberOfLines={2}>
-                          {item.title}
-                        </AppText>
-                      </View>
-                      <AppText variant="caption" color={theme.colors.text.secondary} numberOfLines={2}>
-                        {item.desc}
-                      </AppText>
-                    </AppCard>
+                      <Ionicons name="chevron-forward" size={16} color="#64748B" />
+                    </View>
+                    <AppText style={{ fontSize: 15 }} weight="600">{item.title}</AppText>
+                    <AppText variant="caption" color="#64748B">{item.desc}</AppText>
                   </Pressable>
                 ))}
+                {index * 2 + 1 === items.length && <View style={{ flex: 1 }} />}
               </View>
             ))}
-          </View>
-        </View>
+          </View>;
+        })}
       </View>
     </ScreenContainer>
   );
@@ -573,15 +548,16 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   content: {
-    paddingHorizontal: theme.spacing.lg,
+    paddingHorizontal: 16,
+    backgroundColor: '#F5F7F9',
     paddingTop: theme.spacing.md,
     paddingBottom: theme.spacing['2xl'],
-    gap: theme.spacing.md,
+    gap: 16,
   },
   adminCtaCard: {
-    backgroundColor: '#1E293B',
-    borderRadius: theme.borderRadius.xl,
-    padding: theme.spacing.lg,
+    backgroundColor: '#E5F1E8',
+    borderRadius: 16,
+    padding: 16,
     gap: theme.spacing.sm,
   },
   rentalCtaCard: {
@@ -603,6 +579,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.neutral[100],
   },
   ctaHeader: {
+    flexWrap: 'wrap', gap: 8,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -629,11 +606,10 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.xs,
   },
   ctaButton: {
-    alignSelf: 'flex-start',
+    minHeight: 48, borderRadius: 12, backgroundColor: '#287A3E', alignSelf: 'flex-start',
   },
   ctaOutlineButton: {
-    alignSelf: 'flex-start',
-    borderColor: '#FFFFFF',
+    flex: 1, minHeight: 48, borderRadius: 12, backgroundColor: '#FFFFFF',
   },
   orderHeaderAction: {
     width: 44,
@@ -677,18 +653,11 @@ const styles = StyleSheet.create({
   heroDescription: {
     lineHeight: 18,
   },
-  metricsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'center',
-    paddingVertical: theme.spacing.sm,
-  },
-  metricItem: {
-    alignItems: 'center',
-    flex: 1,
-  },
+  metricsRow: { flexDirection: 'row', gap: 8 },
+  metricItem: { flex: 1, minWidth: 0, paddingHorizontal: 8, paddingVertical: 12, gap: 4, borderRadius: 12 },
+  metricLink: { minHeight: 48, borderTopWidth: 1, borderColor: '#E4E9ED', flexDirection: 'row', alignItems: 'center', gap: 8 },
   quickActionsSection: {
-    gap: theme.spacing.sm,
+    gap: 12,
     marginTop: theme.spacing.xs,
   },
   environmentSection: {
@@ -764,42 +733,14 @@ const styles = StyleSheet.create({
     gap: theme.spacing.sm,
   },
   masterBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 5,
     paddingHorizontal: theme.spacing.sm,
     paddingVertical: 4,
     borderRadius: theme.borderRadius.full,
   },
-  actionGrid: {
-    gap: theme.spacing.sm,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    gap: theme.spacing.sm,
-  },
-  actionCardWrapper: {
-    flex: 1,
-  },
-  quickActionCard: {
-    flex: 1,
-    height: '100%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: theme.borderRadius.lg,
-    padding: theme.spacing.md,
-    gap: 4,
-    minHeight: 136,
-    justifyContent: 'flex-start',
-  },
-  actionIconContainer: {
-    marginBottom: 4,
-  },
-  actionIconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  actionTitleContainer: {
-    minHeight: 40,
-    justifyContent: 'center',
-  },
+  actionRow: { flexDirection: 'row', gap: 12 },
+  quickActionCard: { flex: 1, minWidth: 0, backgroundColor: '#FFFFFF', borderRadius: 14, borderWidth: 1,
+    borderColor: '#E4E9ED', padding: 14, gap: 8 },
+  actionIconContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  actionIconCircle: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });

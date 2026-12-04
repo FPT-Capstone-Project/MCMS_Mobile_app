@@ -53,12 +53,17 @@ export function ShipmentTrackingButton({ orderId, cultivationOrder = false }: { 
   );
 }
 
-export function ShipmentTracking({ orderId, disabled = false, cultivationOrder = false }: { orderId: number; disabled?: boolean; cultivationOrder?: boolean }) {
+export function ShipmentTracking({ orderId, disabled = false, cultivationOrder = false, readOnly = false, requestId }: {
+  orderId: number; disabled?: boolean; cultivationOrder?: boolean; readOnly?: boolean; requestId?: number;
+}) {
   const { user } = useAuth();
-  const canManage = user?.role === 'ADMIN' || user?.role === 'FARM_OPERATOR';
-  const { currentData: shipments, isFetching, isError, refetch } = useGetOrderShipmentsQuery(
+  const canManage = !readOnly && (user?.role === 'ADMIN' || user?.role === 'FARM_OPERATOR');
+  const { currentData, isFetching, isError, refetch } = useGetOrderShipmentsQuery(
     { orderId, accountId: user?.id || '' }, { skip: !user, refetchOnMountOrArgChange: true },
   );
+  const shipments = readOnly && currentData?.some(item => item.harvest_request_id != null)
+    ? currentData.filter(item => requestId != null && item.harvest_request_id === requestId)
+    : currentData;
   const [update, updateState] = useUpdateShipmentStatusMutation();
   const [updateDetails, detailsState] = useUpdateShipmentDetailsMutation();
   const [create, createState] = useCreateShipmentMutation();

@@ -10,7 +10,6 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -145,7 +144,6 @@ const HarvestActionModalContent: React.FC<{
   const [totalWeight, setTotalWeight] = useState('');
   const [usableWeight, setUsableWeight] = useState('');
   const [rejectedWeight, setRejectedWeight] = useState('');
-  const [qualityGrade, setQualityGrade] = useState('A');
   const [yieldNotes, setYieldNotes] = useState('');
 
   // Fetch or find harvest record for this session
@@ -180,9 +178,6 @@ const HarvestActionModalContent: React.FC<{
           }
           if (detail.rejected_weight_kg != null) {
             setRejectedWeight(String(detail.rejected_weight_kg));
-          }
-          if (detail.quality_grade) {
-            setQualityGrade(detail.quality_grade);
           }
           if (detail.notes) {
             setYieldNotes(detail.notes);
@@ -296,7 +291,6 @@ const HarvestActionModalContent: React.FC<{
         totalWeightKg: total,
         usableWeightKg: usable,
         rejectedWeightKg: rejected,
-        qualityGrade: qualityGrade.trim().toUpperCase() || undefined,
         notes: yieldNotes.trim() || undefined,
       };
       if (harvest) await iotRepository.recordHarvestYield(harvest.harvest_id, weights);
@@ -583,33 +577,6 @@ const HarvestActionModalContent: React.FC<{
                           </View>
                         )}
 
-                        {/* Quality grade selector */}
-                        <View style={styles.inputGroup}>
-                          <AppText variant="caption" weight="medium">
-                            Phân loại chất lượng
-                          </AppText>
-                          <View style={styles.gradesRow}>
-                            {['A', 'B', 'C'].map((g) => (
-                              <Pressable
-                                key={g}
-                                style={[
-                                  styles.gradeBtn,
-                                  qualityGrade === g && styles.gradeBtnActive,
-                                ]}
-                                onPress={() => setQualityGrade(g)}
-                              >
-                                <AppText
-                                  variant="caption"
-                                  weight="bold"
-                                  color={qualityGrade === g ? '#FFFFFF' : theme.colors.text.secondary}
-                                >
-                                  Loại {g}
-                                </AppText>
-                              </Pressable>
-                            ))}
-                          </View>
-                        </View>
-
                         {/* Notes */}
                         <View style={styles.inputGroup}>
                           <AppText variant="caption" weight="medium">
@@ -763,14 +730,6 @@ const HarvestActionModalContent: React.FC<{
                             </AppText>
                             <AppText variant="body" weight="bold" color={theme.colors.warning.dark}>
                               {harvest.rejected_weight_kg ?? rejectedWeight} kg
-                            </AppText>
-                          </View>
-                          <View style={styles.yieldGridItem}>
-                            <AppText variant="caption" color={theme.colors.text.muted}>
-                              Xếp loại
-                            </AppText>
-                            <AppText variant="body" weight="bold" color={theme.colors.primary[600]}>
-                              Loại {harvest.quality_grade ?? qualityGrade}
                             </AppText>
                           </View>
                         </View>
@@ -956,23 +915,6 @@ const styles = StyleSheet.create({
   },
   balanceInvalid: {
     backgroundColor: 'rgba(239, 68, 68, 0.1)',
-  },
-  gradesRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  gradeBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    alignItems: 'center',
-    borderRadius: theme.borderRadius.sm,
-    borderWidth: 1,
-    borderColor: theme.colors.border.default,
-    backgroundColor: theme.colors.neutral[50],
-  },
-  gradeBtnActive: {
-    backgroundColor: theme.colors.primary[600],
-    borderColor: theme.colors.primary[600],
   },
   completeBox: {
     gap: 8,

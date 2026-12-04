@@ -134,6 +134,8 @@ export interface CustomerTrayDetails {
 }
 
 export interface CustomerFloorRack {
+  totalRows?: number | null;
+  totalColumns?: number | null;
   id: number;
   floorNumber: number;
   floorName: string;

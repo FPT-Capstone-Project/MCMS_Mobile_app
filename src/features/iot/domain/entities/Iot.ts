@@ -306,7 +306,6 @@ export interface HarvestItem {
   total_weight_kg?: number | null;
   usable_weight_kg?: number | null;
   rejected_weight_kg?: number | null;
-  quality_grade?: string | null;
   notes?: string | null;
   harvested_by?: number | null;
   harvested_at?: string | null;
@@ -342,7 +341,6 @@ export interface RecordYieldRequest {
   totalWeightKg: number;
   usableWeightKg: number;
   rejectedWeightKg: number;
-  qualityGrade?: string;
   notes?: string;
 }
 
