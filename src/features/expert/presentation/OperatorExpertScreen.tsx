@@ -27,19 +27,8 @@ import { theme } from '../../../core/theme';
 import { expertConsultationRepository as expert } from '../data/repositories/expert-consultation-repository';
 import { operatorConsultationRepository as repository } from '../data/repositories/operator-consultation-repository';
 import type { ExpertConsultation, ExpertIssue } from '../domain/entities/expert-consultation';
+import { issueStatusFilters, issueStatusLabel, type IssueStatusFilter } from './issue-status-filters';
 
-const filters = [
-  ['ALL', 'Tất cả'],
-  ['OPEN', 'Chưa gửi'],
-  ['WAITING_EXPERT', 'Chờ tư vấn'],
-  ['IN_PROGRESS', 'Đang xử lý'],
-  ['WAITING_REVIEW', 'Chờ chuyên gia duyệt'],
-  ['MONITORING', 'Đang theo dõi'],
-  ['RESOLVED', 'Hoàn tất'],
-];
-function issueStatus(status: string) {
-  return filters.find(([key]) => key === status)?.[1] || 'Chưa xác định';
-}
 function consultationStatus(item: ExpertConsultation) {
   if (item.issue_status === 'WAITING_REVIEW') return 'Chờ chuyên gia duyệt kết quả';
   if (item.issue_status === 'MONITORING') return 'Đã duyệt · Trang trại tiếp tục theo dõi';
@@ -55,7 +44,7 @@ function consultationStatus(item: ExpertConsultation) {
 export function OperatorExpertScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ issueId?: string }>();
-  const [filter, setFilter] = useState('ALL');
+  const [filter, setFilter] = useState<IssueStatusFilter>('ALL');
   const [issues, setIssues] = useState<ExpertIssue[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -110,7 +99,7 @@ export function OperatorExpertScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.row}
         >
-          {filters.map(([value, label]) => (
+          {issueStatusFilters.map(([value, label]) => (
             <AppButton
               key={value}
               title={label}
@@ -134,7 +123,7 @@ export function OperatorExpertScreen() {
           cầu sẽ kèm đúng báo cáo và ảnh liên quan.
         </AppText>
         <AppButton
-          title="Mở đơn & phiên trồng"
+          title="Mở đơn hàng"
           variant="outline"
           onPress={() => router.push('/admin-orders')}
         />
@@ -157,14 +146,14 @@ export function OperatorExpertScreen() {
           >
             <AppCard style={styles.card}>
               <AppText variant="caption" color={theme.colors.primary[700]}>
-                {issueStatus(issue.status)} · #{issue.issue_id}
+                {issueStatusLabel(issue.status)} · #{issue.issue_id}
               </AppText>
               <AppText variant="title" weight="bold">
                 {issue.title}
               </AppText>
               <AppText variant="bodySmall">
-                {issue.mushroom_name || 'Nấm'} · Phiên #{issue.session_id}
-                {issue.tray_id ? ` · Khay #${issue.tray_id}` : ' · Phôi giống'}
+                {issue.mushroom_name || 'Nấm'} · {issue.order_id != null ? `Đơn hàng #${issue.order_id}` : 'Chưa xác định đơn hàng'}
+                {issue.tray_id ? ` · Mã khay #${issue.tray_id}` : ' · Phôi giống'}
               </AppText>
               <AppText variant="caption" color={theme.colors.text.secondary}>
                 Xem yêu cầu và phản hồi
@@ -289,7 +278,7 @@ function IssueDetail({ id, onClose }: { id: string; onClose: () => void }) {
                 {issue.title}
               </AppText>
               <AppText>
-                {issueStatus(consultation?.issue_status ?? issue.status)} · Phiên #{issue.session_id}
+                {issueStatusLabel(consultation?.issue_status ?? issue.status)} · {issue.order_id != null ? `Đơn hàng #${issue.order_id}` : 'Chưa xác định đơn hàng'}
               </AppText>
               <AppText variant="caption">Người báo: {issue.reported_by_name || 'Chưa ghi nhận tên'}</AppText>
               {!!issue.description && <AppText selectable><AppText weight="bold">Mô tả: </AppText>{issue.description}</AppText>}

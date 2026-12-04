@@ -34,6 +34,7 @@ export interface ConsultationTreatment {
 
 export interface TreatmentReview {
   review_id: number | string;
+  treatment_log_id?: number | string | null;
   review_result: 'APPROVED' | 'NEEDS_MORE_ACTION' | 'NEEDS_MORE_INFORMATION' | 'RESOLVED';
   review_comment?: string | null;
   reviewed_by?: number | string;
@@ -55,6 +56,7 @@ export interface ExpertConsultation {
   issue_status: CultivationIssueStatus;
   severity?: string | null;
   session_id?: number | string | null;
+  order_id?: number | string | null;
   reported_by_name?: string | null;
   created_at: string;
   responded_at?: string | null;
@@ -99,6 +101,7 @@ export interface ExpertIssue {
   status: CultivationIssueStatus;
   severity?: string | null;
   session_id?: number | string | null;
+  order_id?: number | string | null;
   session_tray_id?: number | string | null;
   tray_id?: number | string | null;
   mushroom_name?: string | null;
@@ -128,6 +131,7 @@ export interface ExpertResponseInput {
 
 export interface ExpertRequestContext {
   sessionId: number;
+  orderId?: number | null;
   sessionTrayId?: number;
   inspectionId?: number;
   spawnInspectionId?: number;

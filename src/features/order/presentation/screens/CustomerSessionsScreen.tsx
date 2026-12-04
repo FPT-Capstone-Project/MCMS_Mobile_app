@@ -43,6 +43,7 @@ import {
   customerCanChooseHarvestMethod,
   customerSessionMatchesFilter,
   customerSessionTrayLabel,
+  customerTrayDisplayName,
   customerSessionTrayDetail,
   customerTrayLocation,
 } from '../../domain/customerSessions';
@@ -496,6 +497,7 @@ function TrayCard({ tray, label, onOpen }: {
     >
       <AppCard variant="outlined" style={styles.card}>
         <AppText variant="bodyMedium" weight="bold">{label}</AppText>
+        <AppText variant="caption" color={theme.colors.text.secondary}>Mã khay #{tray.tray_id}</AppText>
         <View style={styles.location}>
           <Ionicons name="location-outline" size={17} color={theme.colors.primary[700]} />
           <AppText variant="bodySmall" color={theme.colors.text.secondary} style={styles.locationText}>
@@ -537,7 +539,7 @@ function SessionDetail({ session, mushroomImageUri, onClose }: {
               renderItem={({ item }) => (
                 <TrayCard
                   tray={item}
-                  label={customerSessionTrayLabel(session, item)}
+                  label={customerTrayDisplayName(session.mushroom_name, customerSessionTrayLabel(session, item))}
                   onOpen={() => setSelectedTray(customerSessionTrayDetail(session, item))}
                 />
               )}
@@ -583,6 +585,7 @@ function SessionDetail({ session, mushroomImageUri, onClose }: {
           <AppModal visible transparent animationType="slide" onRequestClose={() => setSelectedTray(null)}>
             <CustomerTrayDetail
               selectedTray={selectedTray}
+              displayName={customerTrayDisplayName(session.mushroom_name, selectedTray.code)}
               onClose={() => setSelectedTray(null)}
               deviceHistoryUnavailable={deviceHistoryUnavailable}
             />

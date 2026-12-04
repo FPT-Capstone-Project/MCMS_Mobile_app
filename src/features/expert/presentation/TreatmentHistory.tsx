@@ -23,10 +23,12 @@ function Review({ review }: { review: TreatmentReview }) {
   </View>;
 }
 
-export function TreatmentHistory({ consultation }: { consultation: ExpertConsultation }) {
-  if (!consultation.treatments?.length && !consultation.completion_review) return null;
+export function TreatmentHistory({ consultation, showEmpty = false }: { consultation: ExpertConsultation; showEmpty?: boolean }) {
+  const isEmpty = !consultation.treatments?.length && !consultation.completion_review;
+  if (isEmpty && !showEmpty) return null;
   return <AppCard style={styles.card}>
     <AppText variant="title" weight="bold">Lịch sử xử lý</AppText>
+    {isEmpty && <AppText variant="caption" color={theme.colors.text.secondary}>Chưa có lịch sử xử lý.</AppText>}
     {consultation.treatments?.map(item => <View key={item.treatment_log_id} style={styles.entry}>
       <AppText weight="semibold">Trang trại: {author(item.performed_by_name, item.performed_by)}</AppText>
       <AppText variant="caption">{new Date(item.performed_at).toLocaleString('vi-VN')}</AppText>

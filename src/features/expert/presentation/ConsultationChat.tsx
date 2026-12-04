@@ -16,9 +16,10 @@ interface ConsultationChatProps {
   onUpdate?: (data: ExpertConsultation) => void;
   onReplyAndClose?: (reply: string) => Promise<void>;
   actionBusy?: boolean;
+  readOnly?: boolean;
 }
 
-export function ConsultationChat({ id, expert = false, onUpdate, onReplyAndClose, actionBusy = false }: ConsultationChatProps) {
+export function ConsultationChat({ id, expert = false, onUpdate, onReplyAndClose, actionBusy = false, readOnly = false }: ConsultationChatProps) {
   const { user } = useAuth();
   const userId = String(user?.user_id ?? user?.id);
   const [active, setActive] = useState(AppState.currentState === 'active');
@@ -41,7 +42,7 @@ export function ConsultationChat({ id, expert = false, onUpdate, onReplyAndClose
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState('');
   const lock = useRef(false);
-  const closed = data?.status === 'CLOSED' || data?.issue_status === 'RESOLVED';
+  const closed = readOnly || data?.status === 'CLOSED' || data?.issue_status === 'RESOLVED';
   const canSend = data && !loadError && !closed && (!expert || String(data.expert_id) === userId);
   const submit = async (finish = false) => {
     if (lock.current || actionBusy || !canSend || (!message.trim() && !photo)) return;

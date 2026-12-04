@@ -213,7 +213,7 @@ const SpawnInspectionHistoryModalContent: React.FC<{
 
                     {session.order_status !== 'COMPLETED' && ['SPAWN_RESTING', 'MYCELIAL_DEVELOPMENT'].includes(session.status) && !!(item.inspection_id || item.id) && (
                       <AppButton title="Nhờ chuyên gia" variant="outline" size="sm" onPress={() => setExpertContext({
-                        sessionId: session.session_id, spawnInspectionId: item.inspection_id || item.id,
+                        sessionId: session.session_id, orderId: session.order_id, spawnInspectionId: item.inspection_id || item.id,
                         label: `Kiểm tra phôi #${item.inspection_id || item.id}`,
                       })} />
                     )}
