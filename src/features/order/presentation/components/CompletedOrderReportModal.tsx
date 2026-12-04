@@ -295,7 +295,6 @@ export function CompletedOrderReportModal({
                       <ReportRow label="Tổng khối lượng" value={kg(harvest?.total_weight_kg)} />
                       <ReportRow label="Dùng được" value={kg(harvest?.usable_weight_kg)} />
                       <ReportRow label="Loại bỏ" value={kg(harvest?.rejected_weight_kg)} />
-                      <ReportRow label="Xếp loại" value={harvest?.quality_grade || 'Chưa phân loại'} />
                     </ReportSection>
                     <ReportSection title="06 · Bàn giao" description="Kết quả cuối cùng, bàn giao" expanded={expandedSections[session.session_id] === 6} onPress={() => toggleSection(session, 6)}>
                       <HandoverDetails orderId={orderId} session={session} method={handoverMethod} />

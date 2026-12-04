@@ -1,3 +1,5 @@
+import { Ionicons } from '@expo/vector-icons';
+import { TicketConclusion, TicketPhotoPreview, TicketReport, TicketSummary, ticketStyles } from './TicketDetails';
 import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { TreatmentHistory } from './TreatmentHistory';
 import { ConsultationChat } from './ConsultationChat';
@@ -8,7 +10,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ActivityIndicator,
-  Image,
+
   Pressable,
   RefreshControl,
   ScrollView,
@@ -20,6 +22,7 @@ import {
   AppCard,
   AppHeader,
   AppInput,
+  AppIconButton,
   AppText,
   ScreenContainer,
 } from '../../../shared/components';
@@ -27,7 +30,7 @@ import { theme } from '../../../core/theme';
 import { expertConsultationRepository as expert } from '../data/repositories/expert-consultation-repository';
 import { operatorConsultationRepository as repository } from '../data/repositories/operator-consultation-repository';
 import type { ExpertConsultation, ExpertIssue } from '../domain/entities/expert-consultation';
-import { issueStatusFilters, issueStatusLabel, type IssueStatusFilter } from './issue-status-filters';
+import { issueStatusFilters, type IssueStatusFilter } from './issue-status-filters';
 
 function consultationStatus(item: ExpertConsultation) {
   if (item.issue_status === 'WAITING_REVIEW') return 'Chờ chuyên gia duyệt kết quả';
@@ -86,8 +89,8 @@ export function OperatorExpertScreen() {
     }, [load])
   );
   return (
-    <ScreenContainer scrollable={false} edges={['left', 'right', 'bottom']}>
-      <AppHeader
+    <ScreenContainer backgroundColor="#F5F7F9" scrollable={false} edges={['left', 'right', 'bottom']}>
+      <AppHeader prominent
         title="Làm việc với chuyên gia"
         subtitle="Theo dõi tư vấn và kết quả xử lý"
         showBack
@@ -105,6 +108,9 @@ export function OperatorExpertScreen() {
               title={label}
               size="sm"
               variant={filter === value ? 'primary' : 'ghost'}
+              accessibilityState={{ selected: filter === value, disabled: loading }}
+              style={{ minHeight: 48, borderRadius: 24, backgroundColor: filter === value ? '#287A3E' : '#F1F3F6' }}
+              textStyle={{ color: filter === value ? '#FFFFFF' : '#475569' }}
               disabled={loading}
               onPress={() => {
                 setIssues([]);
@@ -118,13 +124,16 @@ export function OperatorExpertScreen() {
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} />}
       >
-        <AppText variant="bodySmall" color={theme.colors.text.secondary}>
+        <View style={styles.guide}>
+          <Ionicons name="information-circle-outline" size={22} color="#287A3E" />
+          <AppText variant="bodySmall" style={{ flex: 1 }} color="#173D27">
           Để tạo yêu cầu, mở lịch sử báo cáo khay hoặc kiểm tra phôi và chọn “Nhờ chuyên gia”. Yêu
           cầu sẽ kèm đúng báo cáo và ảnh liên quan.
-        </AppText>
+          </AppText>
+        </View>
         <AppButton
           title="Mở đơn hàng"
-          variant="outline"
+          style={{ minHeight: 48, borderRadius: 12, backgroundColor: '#287A3E' }}
           onPress={() => router.push('/admin-orders')}
         />
         {!!error && (
@@ -144,20 +153,8 @@ export function OperatorExpertScreen() {
             accessibilityRole="button"
             onPress={() => router.setParams({ issueId: String(issue.issue_id) })}
           >
-            <AppCard style={styles.card}>
-              <AppText variant="caption" color={theme.colors.primary[700]}>
-                {issueStatusLabel(issue.status)} · #{issue.issue_id}
-              </AppText>
-              <AppText variant="title" weight="bold">
-                {issue.title}
-              </AppText>
-              <AppText variant="bodySmall">
-                {issue.mushroom_name || 'Nấm'} · {issue.order_id != null ? `Đơn hàng #${issue.order_id}` : 'Chưa xác định đơn hàng'}
-                {issue.tray_id ? ` · Mã khay #${issue.tray_id}` : ' · Phôi giống'}
-              </AppText>
-              <AppText variant="caption" color={theme.colors.text.secondary}>
-                Xem yêu cầu và phản hồi
-              </AppText>
+            <AppCard elevation="none" style={ticketStyles.card}>
+              <TicketSummary issue={issue} />
             </AppCard>
           </Pressable>
         ))}
@@ -184,6 +181,7 @@ export function OperatorExpertScreen() {
   );
 }
 function IssueDetail({ id, onClose }: { id: string; onClose: () => void }) {
+  const [preview, setPreview] = useState<string | null>(null);
   const [issue, setIssue] = useState<ExpertIssue | null>(null);
   const [consultation, setConsultation] = useState<ExpertConsultation | null>(null);
   const [loading, setLoading] = useState(true);
@@ -262,49 +260,22 @@ function IssueDetail({ id, onClose }: { id: string; onClose: () => void }) {
         if (!lock.current) onClose();
       }}
     >
-      <ScreenContainer edges={['left', 'right', 'bottom']}>
-        <AppHeader title={`Chi tiết yêu cầu #${id}`} showBack backDisabled={busy}
+      <ScreenContainer backgroundColor="#F5F7F9" edges={['left', 'right', 'bottom']}>
+        <AppHeader prominent title={`Chi tiết yêu cầu #${id}`} showBack backDisabled={busy}
           onBack={() => { if (!lock.current) onClose(); }}
-          rightAction={<AppButton title="Tải lại" size="sm" variant="ghost" disabled={busy || loading} onPress={refresh} />} />
+          rightAction={<AppIconButton accessibilityLabel="Tải lại chi tiết yêu cầu" size="lg" icon={<Ionicons name="refresh" size={22} color="#287A3E" />} disabled={busy || loading} onPress={refresh} />} />
         <ScrollView contentContainerStyle={styles.detail} keyboardShouldPersistTaps="handled">
         {loading && <ActivityIndicator />}
         {!!error && <AppText color={theme.colors.error.dark}>{error}</AppText>}
         {!!notice && <AppText color={theme.colors.success.dark}>{notice}</AppText>}
         {issue && (
           <>
-            <AppCard style={styles.card}>
-              <AppText variant="caption" weight="bold">Báo cáo sự cố</AppText>
-              <AppText weight="bold" variant="title">
-                {issue.title}
-              </AppText>
-              <AppText>
-                {issueStatusLabel(consultation?.issue_status ?? issue.status)} · {issue.order_id != null ? `Đơn hàng #${issue.order_id}` : 'Chưa xác định đơn hàng'}
-              </AppText>
-              <AppText variant="caption">Người báo: {issue.reported_by_name || 'Chưa ghi nhận tên'}</AppText>
-              {!!issue.description && <AppText selectable><AppText weight="bold">Mô tả: </AppText>{issue.description}</AppText>}
-              <ScrollView horizontal contentContainerStyle={styles.row}>
-                {issue.media?.map((media) => (
-                  <View key={media.media_id}>
-                    <Image
-                      source={{ uri: media.media_url }}
-                      style={styles.photo}
-                      accessibilityLabel={media.caption || 'Ảnh báo cáo'}
-                    />
-                    {!!media.caption && (
-                      <AppText variant="caption" style={{ maxWidth: 180 }}>
-                        {media.caption}
-                      </AppText>
-                    )}
-                  </View>
-                ))}
-              </ScrollView>
-            </AppCard>
+            <TicketReport issue={issue} media={issue.media ?? []} status={consultation?.issue_status ?? issue.status} onPreview={setPreview} />
+            <TicketPhotoPreview uri={preview} onClose={() => setPreview(null)} />
             {consultation && <ConsultationChat key={consultation.consultation_id} id={consultation.consultation_id} onUpdate={setConsultation} />}
             {consultation && (
-              <AppCard style={styles.card}>
-                <AppText variant="title" weight="bold">
-                  {consultationStatus(consultation)}
-                </AppText>
+              <AppCard elevation="none" style={consultation.status === 'CLOSED' ? ticketStyles.closedCard : ticketStyles.card}>
+                <TicketConclusion closed={consultation.status === 'CLOSED'} title={consultation.status === 'CLOSED' ? 'Đã kết thúc tư vấn' : consultationStatus(consultation)} />
                 <AppText variant="caption">
                   Chuyên gia: {consultation.expert_name || (consultation.expert_id
                     ? `#${consultation.expert_id}`
@@ -405,10 +376,10 @@ function IssueDetail({ id, onClose }: { id: string; onClose: () => void }) {
 }
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 16, paddingBottom: 40 },
-  detail: { padding: 20, paddingBottom: 48, gap: 16 },
+  detail: { padding: 16, paddingBottom: 48, gap: 16 },
   card: { padding: 16, gap: 10 },
   filters: { flexShrink: 0, paddingHorizontal: 12, paddingBottom: 8 },
   row: { flexDirection: 'row', gap: 8 },
   block: { gap: 6, borderTopWidth: 1, borderTopColor: theme.colors.border.light, paddingTop: 10 },
-  photo: { width: 180, height: 150, borderRadius: 8 },
+  guide: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 16, borderRadius: 14, backgroundColor: '#E6F2E8' },
 });

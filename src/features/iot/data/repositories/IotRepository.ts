@@ -1391,9 +1391,6 @@ export class IotRepository {
         usableWeightKg: Number(data.usableWeightKg),
         rejectedWeightKg: Number(data.rejectedWeightKg),
       };
-      if (data.qualityGrade?.trim()) {
-        payload.qualityGrade = data.qualityGrade.trim().toUpperCase();
-      }
       if (data.notes?.trim()) {
         payload.notes = data.notes.trim();
       }

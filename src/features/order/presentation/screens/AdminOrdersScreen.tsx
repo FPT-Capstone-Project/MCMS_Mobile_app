@@ -5,7 +5,7 @@ import type { CustomerOrder } from '../../domain/entities/Order';
 import { formatVND } from '../../../../core/utils/currency';
 import { ShipmentTrackingButton } from '../components/ShipmentTracking';
 import { canTrackSessionShipment } from '../../domain/shipment';
-import { SESSION_FILTERS, GROWTH_FILTERS, HARVEST_SESSION_GROUPS, isHarvestSession, sessionGroup, growthStage, compareSessions, statusLabel } from '../../../cultivation/domain/sessionWorkflow';
+import { SESSION_FILTERS, GROWTH_FILTERS, HARVEST_SESSION_GROUPS, isHarvestSession, sessionGroup, growthStage, compareSessions, statusLabel, orderMatchesGroup } from '../../../cultivation/domain/sessionWorkflow';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
@@ -27,7 +27,9 @@ import { trayQr, type GrowthOverview } from '../../../cultivation/data/trayQr';
 import { SpawnInspectionModal } from '../../../iot/presentation/components/SpawnInspectionModal';
 import { SpawnInspectionHistoryModal } from '../../../iot/presentation/components/SpawnInspectionHistoryModal';
 import { HarvestReadinessModal } from '../../../cultivation/presentation/components/HarvestReadinessModal';
+import { CultivationAction, cultivationActionStyles } from '../../../cultivation/presentation/components/CultivationAction';
 import { HarvestActionModal } from '../../../cultivation/presentation/components/HarvestActionModal';
+import { CompletedHarvestDetails, type CompletedHarvestSelection } from '../components/CompletedHarvestDetails';
 import { SessionDetailModal } from '../../../cultivation/presentation/components/SessionDetailModal';
 import {
   DailyTrayInspectionModal,
@@ -95,15 +97,18 @@ function TrayStages({ session }: { session: CultivationSessionAdmin }) {
   }, [needsOverview, session]);
 
   return (
-    <View style={{ gap: 4 }}>
-      <AppText variant="bodySmall" weight="bold">Giai đoạn từng khay</AppText>
+    <View style={styles.trayStages}>
+      <AppText variant="bodySmall" weight="600">Giai đoạn từng khay</AppText>
       {trays.map((tray) => {
         const stage = tray.growth_status !== undefined ? tray.growth_status
           : overview?.trays.find((item) => Number(item.tray_id) === tray.tray_id)?.growth_status;
         return (
-          <View key={tray.session_tray_id} style={styles.growthNoticeBox}>
-            <AppText variant="bodySmall" weight="bold">{tray.tray_code}</AppText>
-            <AppText variant="bodySmall" style={{ flex: 1 }}>
+          <View key={tray.session_tray_id} style={styles.trayStageRow}>
+            <View style={styles.trayIdentity}>
+              <View style={styles.stageDot} />
+              <AppText variant="bodySmall" weight="600" style={styles.trayCode}>{tray.tray_code}</AppText>
+            </View>
+            <AppText variant="bodySmall" weight="400" style={styles.trayStageName}>
               {stage !== undefined ? statusLabel(stage) : loading ? 'Đang tải…' : 'Chưa có dữ liệu'}
             </AppText>
           </View>
@@ -165,6 +170,7 @@ export const AdminOrdersScreen: React.FC<{
 
   const [harvestSession, setHarvestSession] = useState<CultivationSessionAdmin | null>(null);
   const [harvestModalVisible, setHarvestModalVisible] = useState(false);
+  const [completedHarvest, setCompletedHarvest] = useState<CompletedHarvestSelection | null>(null);
 
   // Daily Tray Inspection Modals State
   const [dailyTraySession, setDailyTraySession] = useState<CultivationSessionAdmin | null>(null);
@@ -289,8 +295,7 @@ export const AdminOrdersScreen: React.FC<{
     const query = searchQuery.trim().toLowerCase().replace(/^#/, '');
     const matches = orders.filter(order => {
       const growing = byOrder.get(order.order_id) ?? [];
-      if (rentalFilter !== 'ALL' && !growing.some(s => sessionGroup(s) === rentalFilter &&
-        (rentalFilter !== 'CULTIVATING' || growthFilter === 'ALL' || growthStage(s) === growthFilter))) return false;
+      if (!orderMatchesGroup(order.order_status, growing, rentalFilter, growthFilter)) return false;
       return !query || [order.order_id, order.customer_name, order.package_name, order.mushroom_name,
         ...growing.map(s => s.mushroom_name)].some(value => String(value ?? '').toLowerCase().includes(query));
     });
@@ -299,7 +304,7 @@ export const AdminOrdersScreen: React.FC<{
 
   const countForGroup = (group: string) => {
     if (isHarvestWorkflow) return group === 'ALL' ? sessions.length : sessions.filter(s => sessionGroup(s) === group).length;
-    return group === 'ALL' ? orders.length : orders.filter(o => byOrder.get(o.order_id)?.some(s => sessionGroup(s) === group)).length;
+    return orders.filter(o => orderMatchesGroup(o.order_status, byOrder.get(o.order_id) ?? [], group)).length;
   };
 
   const formatGrowthStatus = statusLabel;
@@ -344,14 +349,21 @@ export const AdminOrdersScreen: React.FC<{
         ? session.spawn_quantity
         : reqTrays * 2;
     const isActionLoading = actionLoadingSessionId === session.session_id;
+    const showHarvestResult = isHarvestWorkflow && session.status !== 'CANCELLED' &&
+      (session.status === 'COMPLETED' || session.order_status === 'COMPLETED');
+    const openDetails = () => {
+      if (showHarvestResult) {
+        setCompletedHarvest({ sessionId: session.session_id, orderId: session.order_id });
+      } else {
+        setDetailSession(session);
+        setDetailModalVisible(true);
+      }
+    };
 
     return (
       <AppCard key={session.session_id} elevation="xs" style={styles.card}>
         <Pressable
-          onPress={() => {
-            setDetailSession(session);
-            setDetailModalVisible(true);
-          }}
+          onPress={openDetails}
         >
           <View style={styles.cardHeader}>
             <View style={styles.idRow}>
@@ -520,42 +532,27 @@ export const AdminOrdersScreen: React.FC<{
 
           {/* 2. SPAWN_RESTING or MYCELIAL_DEVELOPMENT: Inspect spawn & transition */}
           {(session.status === 'SPAWN_RESTING' || session.status === 'MYCELIAL_DEVELOPMENT') && (
-            <View style={styles.spawnWorkflowRow}>
-              <View style={styles.spawnActionsSubrow}>
-                <AppButton style={styles.pairedAction} textStyle={{ flexShrink: 1 }}
-                  title="Kiểm tra phôi"
-                  variant="primary"
-                  size="sm"
-                  leftIcon={<Ionicons name="clipboard-outline" size={16} color="#FFFFFF" />}
-                  onPress={() => {
-                    setInspectionSession(session);
-                    setInspectionModalVisible(true);
-                  }}
-                />
-                <AppButton style={styles.pairedAction} textStyle={{ flexShrink: 1 }}
-                  title="Lịch sử kiểm tra"
-                  variant="outline"
-                  size="sm"
-                  leftIcon={<Ionicons name="time-outline" size={16} color={theme.colors.primary[600]} />}
+            <View style={cultivationActionStyles.group}>
+              <CultivationAction title="Kiểm tra phôi" icon="clipboard-check-outline"
+                onPress={() => {
+                  setInspectionSession(session);
+                  setInspectionModalVisible(true);
+                }}
+              />
+              <View style={cultivationActionStyles.row}>
+                <CultivationAction title="Lịch sử kiểm tra" icon="history" variant="secondary" layout="paired"
                   onPress={() => {
                     setHistorySession(session);
                     setHistoryModalVisible(true);
                   }}
                 />
+                <CultivationAction title={isActionLoading ? 'Đang xác nhận...' : 'Bắt đầu sốc nhiệt'} icon="thermometer" layout="paired"
+                  disabled={isActionLoading}
+                  onPress={() => handleTransitionStage(session, 'THERMAL_SHOCK')}
+                />
               </View>
-              <AppButton
-                title={isActionLoading ? 'Đang xác nhận...' : 'Bắt đầu sốc nhiệt'}
-                variant="secondary"
-                size="sm"
-                leftIcon={<Ionicons name="checkmark-done" size={16} color={theme.colors.success.dark} />}
-                disabled={isActionLoading}
-                onPress={() => handleTransitionStage(session, 'THERMAL_SHOCK')}
-              />
-              <AppButton
-                title="Xem chi tiết nuôi trồng"
-                variant="outline"
-                size="sm"
-                leftIcon={<Ionicons name="information-circle-outline" size={16} color={theme.colors.primary[600]} />}
+              <View style={cultivationActionStyles.divider} />
+              <CultivationAction title="Xem chi tiết nuôi trồng" icon="arrow-right" trailingIcon variant="text"
                 onPress={() => {
                   setDetailSession(session);
                   setDetailModalVisible(true);
@@ -606,14 +603,14 @@ export const AdminOrdersScreen: React.FC<{
 
           {/* 4. CULTIVATING: Daily Tray Report, Growth, Harvest Readiness, Harvest Actions */}
           {!isHarvestWorkflow && sessionGroup(session) === 'CULTIVATING' && (
-            <View style={styles.actionCol}>
-              {/* Daily Tray Report Buttons */}
-              <View style={styles.spawnActionsSubrow}>
-                <AppButton style={styles.pairedAction} textStyle={{ flexShrink: 1 }}
-                  title="Báo cáo sự cố"
-                  variant="primary"
-                  size="sm"
-                  leftIcon={<Ionicons name="camera" size={16} color="#FFFFFF" />}
+            <View style={cultivationActionStyles.group}>
+              <CultivationAction title="Cập nhật tiến độ" icon="trending-up"
+                onPress={() => {
+                  openGrowthUpdate(session);
+                }}
+              />
+              <View style={cultivationActionStyles.row}>
+                <CultivationAction title="Báo cáo sự cố" icon="alert-outline" variant="warning" layout="paired"
                   disabled={!session.trays || session.trays.length === 0}
                   onPress={() => {
                     setInitialQrAction('issue');
@@ -622,11 +619,7 @@ export const AdminOrdersScreen: React.FC<{
                     setDailyTrayModalVisible(true);
                   }}
                 />
-                <AppButton style={styles.pairedAction} textStyle={{ flexShrink: 1 }}
-                  title="Lịch sử khay"
-                  variant="outline"
-                  size="sm"
-                  leftIcon={<Ionicons name="images-outline" size={16} color={theme.colors.primary[600]} />}
+                <CultivationAction title="Lịch sử khay" icon="history" variant="secondary" layout="paired"
                   onPress={() => {
                     setDailyHistorySession(session);
                     setDailyHistorySessionTrayId(null);
@@ -634,26 +627,9 @@ export const AdminOrdersScreen: React.FC<{
                   }}
                 />
               </View>
-
-              <View style={styles.spawnActionsSubrow}>
-                <AppButton style={styles.pairedAction} textStyle={{ flexShrink: 1 }}
-                  title="Cập nhật tiến độ"
-                  variant="outline"
-                  size="sm"
-                  leftIcon={<Ionicons name="trending-up" size={16} color={theme.colors.primary[600]} />}
-                  onPress={() => {
-                    openGrowthUpdate(session);
-                  }}
-                />
-
-              </View>
-
-              <View style={styles.spawnActionsSubrow}>
-                <AppButton style={styles.pairedAction} textStyle={{ flexShrink: 1 }}
-                  title="Xem tầng & khay"
-                  variant="outline"
-                  size="sm"
-                  leftIcon={<Ionicons name="layers-outline" size={16} color={theme.colors.primary[600]} />}
+              <View style={cultivationActionStyles.divider} />
+              <View style={cultivationActionStyles.row}>
+                <CultivationAction title="Xem tầng & khay" icon="layers-outline" variant="text" layout="paired"
                   onPress={() =>
                     router.push({
                       pathname: '/(tabs)/tray',
@@ -663,18 +639,14 @@ export const AdminOrdersScreen: React.FC<{
                     } as any)
                   }
                 />
-                <AppButton style={styles.pairedAction} textStyle={{ flexShrink: 1 }}
-                  title="Xem chi tiết"
-                  variant="outline"
-                  size="sm"
-                  leftIcon={<Ionicons name="information-circle-outline" size={16} color={theme.colors.primary[600]} />}
+                <View style={cultivationActionStyles.verticalDivider} />
+                <CultivationAction title="Xem chi tiết" icon="chevron-right" trailingIcon variant="text" layout="paired"
                   onPress={() => {
                     setDetailSession(session);
                     setDetailModalVisible(true);
                   }}
                 />
               </View>
-
             </View>
           )}
 
@@ -715,14 +687,11 @@ export const AdminOrdersScreen: React.FC<{
           {/* 6. COMPLETED or CANCELLED */}
           {(session.order_status === 'COMPLETED' || session.status === 'COMPLETED' || session.status === 'CANCELLED') && (
             <AppButton
-              title="Xem chi tiết và lịch sử"
+              title={showHarvestResult ? 'Xem thu hoạch và bàn giao' : 'Xem chi tiết và lịch sử'}
               variant="outline"
               size="sm"
               leftIcon={<Ionicons name="information-circle-outline" size={16} color={theme.colors.primary[600]} />}
-              onPress={() => {
-                setDetailSession(session);
-                setDetailModalVisible(true);
-              }}
+              onPress={openDetails}
             />
           )}
         </View>
@@ -901,7 +870,7 @@ export const AdminOrdersScreen: React.FC<{
                     <AppText>{[order.package_name, order.mushroom_name].filter(Boolean).join(' · ') || 'Chưa có thông tin sản phẩm'}</AppText>
                     <View style={styles.orderStatusRow}>
                       <AppText variant="caption">{formatVND(order.total_amount)}</AppText>
-                      {stages.length ? stages.map(stage => (
+                      {order.order_status === 'CANCELLED' ? renderSessionBadge('CANCELLED') : stages.length ? stages.map(stage => (
                         <React.Fragment key={stage}>{renderSessionBadge(stage)}</React.Fragment>
                       )) : (
                         <AppText variant="caption">
@@ -1023,6 +992,7 @@ export const AdminOrdersScreen: React.FC<{
       />
 
       {/* Harvest Action Modal */}
+      {completedHarvest && <CompletedHarvestDetails selection={completedHarvest} onClose={() => setCompletedHarvest(null)} />}
       <HarvestActionModal
         visible={harvestModalVisible}
         session={harvestSession}
@@ -1129,13 +1099,13 @@ const styles = StyleSheet.create({
     color: theme.colors.text.primary,
     paddingVertical: 0,
   },
-  pairedAction: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: 48,
-    paddingHorizontal: 8,
-    borderRadius: theme.borderRadius.sm,
-  },
+  trayStages: { gap: 8 },
+  trayStageRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8,
+    backgroundColor: '#F4F8F5', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8 },
+  trayIdentity: { flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%' },
+  stageDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#287A3E' },
+  trayCode: { flexShrink: 1 },
+  trayStageName: { flexGrow: 1, flexShrink: 1, flexBasis: 110 },
   chipsScrollWrapper: {
     flexShrink: 0,
     marginVertical: theme.spacing.xs,
@@ -1271,13 +1241,6 @@ const styles = StyleSheet.create({
   },
   cardActions: {
     marginTop: 8,
-    gap: 8,
-  },
-  spawnWorkflowRow: {
-    gap: 6,
-  },
-  spawnActionsSubrow: {
-    flexDirection: 'row',
     gap: 8,
   },
 });

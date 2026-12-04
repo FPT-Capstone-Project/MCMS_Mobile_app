@@ -1,5 +1,6 @@
 import { baseApi } from '../../../core/api/baseApi';
 import { API_ENDPOINTS } from '../../../core/api/endpoints';
+import type { HarvestItem } from '../../iot/domain/entities/Iot';
 import type {
   CreateShipment,
   Shipment,
@@ -9,6 +10,11 @@ import type {
 
 export const shipmentApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    getAdminHarvestResults: builder.query<HarvestItem[], number | null>({
+      query: orderId => ({ url: API_ENDPOINTS.HARVESTS.ADMIN_LIST, params: { orderId: orderId ?? undefined } }),
+      transformResponse: (response: { data: HarvestItem[] } | HarvestItem[]) => Array.isArray(response) ? response : response.data,
+      keepUnusedDataFor: 0,
+    }),
     getAdminShipments: builder.query<Shipment[], void>({
       query: () => ({ url: API_ENDPOINTS.SHIPMENTS.ADMIN_LIST }),
       transformResponse: (response: { data: Shipment[] }) => response.data,
@@ -93,6 +99,7 @@ export const shipmentApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useGetAdminHarvestResultsQuery,
   useGetAdminShipmentsQuery,
   useGetOrderShipmentsQuery,
   useUpdateShipmentStatusMutation,

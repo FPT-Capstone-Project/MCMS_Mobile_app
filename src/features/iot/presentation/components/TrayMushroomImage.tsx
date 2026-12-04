@@ -20,8 +20,8 @@ function bundledMushroomImage(name?: string | null): ImageSourcePropType | undef
   }
 }
 
-export function TrayMushroomImage({ uri, name, compact = false }: {
-  uri?: string | null; name?: string | null; compact?: boolean;
+export function TrayMushroomImage({ uri, name, compact = false, rack = false }: {
+  uri?: string | null; name?: string | null; compact?: boolean; rack?: boolean;
 }) {
   const [failedUri, setFailedUri] = useState<string | null>(null);
   let url: string | undefined;
@@ -31,7 +31,7 @@ export function TrayMushroomImage({ uri, name, compact = false }: {
   } catch { /* Missing or invalid image: retain the species label and placeholder. */ }
   const source = url && failedUri !== url ? { uri: url } : bundledMushroomImage(name);
   return (
-    <View style={[styles.frame, compact && styles.compact]}>
+    <View style={[styles.frame, compact && styles.compact, rack && styles.rack]}>
       {source ? (
         <Image source={source} style={styles.image} resizeMode="cover"
           accessibilityLabel={`Ảnh ${name || 'nấm đang trồng'}`}
@@ -43,6 +43,7 @@ export function TrayMushroomImage({ uri, name, compact = false }: {
 const styles = StyleSheet.create({
   frame: { width: 92, maxWidth: '100%', height: 62, borderRadius: 10, overflow: 'hidden',
     backgroundColor: theme.colors.primary[50], alignItems: 'center', justifyContent: 'center' },
+  rack: { width: '100%', height: undefined, aspectRatio: 1.65, borderRadius: 8 },
   compact: { width: 52, height: 52 },
   image: { width: '100%', height: '100%' },
 });

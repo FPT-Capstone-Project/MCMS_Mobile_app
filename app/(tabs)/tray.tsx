@@ -1,7 +1,8 @@
+import { getCameraIdForFloor } from '../../src/features/monitoring/domain/floorCameras';
 import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { AppAlert as Alert, AppModal as Modal } from '../../src/shared/components/feedback/AppDialog';
 import { TrayMushroomImage } from '../../src/features/iot/presentation/components/TrayMushroomImage';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -16,6 +17,7 @@ import { AppError } from '../../src/core/errors/appError';
 import { theme } from '../../src/core/theme';
 import {
   AppButton,
+  AppBottomSheet,
   AppCard,
   AppHeader,
   AppIconButton,
@@ -48,10 +50,13 @@ function getErrorMessage(error: unknown, fallback = 'Không thể tải sơ đ�
 
 export default function TrayScreen() {
   const router = useRouter();
+  const { width, fontScale } = useWindowDimensions();
+  const [actionTrayId, setActionTrayId] = useState<number | null>(null);
   const params = useLocalSearchParams<{ sessionId?: string; floorId?: string }>();
   const { canControlIot } = useAuth();
   const [expectedTray, setExpectedTray] = useState<CustomerTrayCard | null>(null);
   const [racks, setRacks] = useState<CustomerFloorRack[]>([]);
+  const actionTray = actionTrayId === null ? undefined : racks.flatMap(rack => rack.trays).find(tray => tray.id === actionTrayId && isGrowing(tray));
   const [loadState, setLoadState] = useState<TrayLoadState>('loading');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -333,36 +338,40 @@ export default function TrayScreen() {
     ? assigningSession.required_trays || assigningSession.tray_quantity || 1
     : 0;
 
+  const compactHeader = canControlIot && !assigningSession && width / fontScale < 440;
+  const headerActions = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      {canControlIot && !assigningSession && (
+        <AppButton
+          title="Xếp khay"
+          size="sm"
+          variant="secondary" style={styles.tonal} textStyle={{ color: '#287A3E' }}
+          leftIcon={<Ionicons name="grid-outline" size={18} color="#287A3E" />}
+          onPress={() => handleStartAssignWorkflow()}
+        />
+      )}
+      <AppIconButton
+        size="lg" icon={<Ionicons name="refresh-outline" size={20} color={theme.colors.text.primary} />}
+        onPress={handleRetry}
+        accessibilityLabel="Tải lại sơ đồ khay"
+        disabled={loadState === 'loading'}
+      />
+    </View>
+  );
+
   return (
-    <ScreenContainer scrollable={false} edges={['left', 'right']}>
-      <AppHeader
+    <ScreenContainer backgroundColor="#F5F7F9" scrollable={false} edges={['left', 'right']}>
+      <AppHeader prominent
         title={canControlIot ? 'Phòng nuôi trồng' : 'Khay của tôi'}
         subtitle={
           canControlIot
             ? 'Sơ đồ phòng, tầng và khay tại SmartMush Farm'
             : 'Sơ đồ khay tại SmartMush Farm'
         }
-        rightAction={
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            {canControlIot && !assigningSession && (
-              <AppButton
-                title="Xếp khay"
-                size="sm"
-                variant="primary"
-                leftIcon={<Ionicons name="grid-outline" size={14} color="#FFFFFF" />}
-                onPress={() => handleStartAssignWorkflow()}
-              />
-            )}
-            <AppIconButton
-              icon={<Ionicons name="refresh-outline" size={20} color={theme.colors.text.primary} />}
-              onPress={handleRetry}
-              accessibilityLabel="Tải lại sơ đồ khay"
-              disabled={loadState === 'loading'}
-            />
-          </View>
-        }
+        rightAction={compactHeader ? undefined : headerActions}
       />
 
+      {compactHeader && <View style={styles.headerActions}>{headerActions}</View>}
       <ScrollView
         contentContainerStyle={[
           styles.content,
@@ -370,7 +379,7 @@ export default function TrayScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {canControlIot && !assigningSession && <AppButton title="Quét QR báo sự cố" leftIcon={<Ionicons name="qr-code-outline" size={22} color="white" />} onPress={() => openScanner(null, 'issue')} />}
+        {canControlIot && !assigningSession && <AppButton title="Quét QR báo sự cố" style={{ minHeight: 48, borderRadius: 12, backgroundColor: '#287A3E' }} leftIcon={<Ionicons name="scan-outline" size={22} color="white" />} onPress={() => openScanner(null, 'issue')} />}
         {/* Assign Mode Sticky Banner */}
         {assigningSession && (
           <AppCard elevation="sm" style={styles.assignBanner}>
@@ -466,22 +475,25 @@ export default function TrayScreen() {
               if (canControlIot) return true;
               return rack.trays.some((tray) => tray.usage === 'MY_CULTIVATION');
             })
-            .map((rack) => (
-            <View key={rack.id} style={styles.floorSection}>
+            .map((rack) => {
+              const rows = rackRows(rack);
+              const rackWidth = Math.max(width - 32, (rows[0]?.length ?? 1) * (84 * fontScale + 8) - 8);
+              return (
+                <View key={rack.id} style={styles.floorSection}>
               <View style={styles.floorHeading}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <AppText variant="title" weight="bold" style={styles.floorTitle}>
-                    Tầng {rack.floorNumber}
+                <View style={{ flex: 1, gap: 2 }}>
+                  <AppText variant="title" weight="600" style={styles.floorTitle}>
+                    {rack.floorName || `Tầng ${rack.floorNumber}`}
                   </AppText>
                   <AppText variant="caption" color={theme.colors.text.secondary}>
-                    ({rack.trays.length} khay)
+                    {rack.trays.filter(isGrowing).length}/{rack.trays.length} khay đang trồng
                   </AppText>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
                   {getCameraIdForFloor(rack.floorNumber) ? (
                     <AppButton
-                      title="Camera"
-                      variant="outline"
+                      title={`Camera tầng ${rack.floorNumber}`}
+                      style={styles.tonal} textStyle={{ color: '#287A3E' }} variant="secondary"
                       size="sm"
                       leftIcon={
                         <Ionicons
@@ -501,8 +513,10 @@ export default function TrayScreen() {
               </View>
 
               {rack.trays.length > 0 ? (
-                <View style={styles.trayGrid}>
-                  {rack.trays.map((tray) => {
+                <ScrollView horizontal showsHorizontalScrollIndicator={rackWidth > width - 32}>
+                  <View style={[styles.trayGrid, { width: rackWidth }]}>
+                  {rows.map((row, rowIndex) => <View key={rowIndex} style={styles.rackRow}>{row.map((tray, column) => {
+                    if (!tray) return <View key={`slot-${column}`} style={styles.emptySlot} />;
                     const isAssignMode = Boolean(assigningSession);
                     const isSelectedForAssign = selectedTrayIdsForAssign.includes(tray.id);
 
@@ -528,21 +542,21 @@ export default function TrayScreen() {
                         isDisabledForAssign={isDisabledForAssign}
                         onSelectForAssign={() => handleToggleSelectTrayForAssign(tray, rack.id)}
                         onViewDetails={handleViewDetails}
-                        onReportIssue={handleReportIssue}
-                        onOpenHistory={handleOpenDailyHistory}
+                        onActions={tray => setActionTrayId(tray.id)}
                         onCompleteSanitation={(tray) => openScanner(tray, 'sanitation')}
                         onStartAssignOnFloor={() => handleStartAssignWorkflow(rack.id)}
                       />
                     );
-                  })}
-                </View>
+                  })}</View>)}
+                  </View>
+                </ScrollView>
               ) : (
                 <AppText variant="caption" color={theme.colors.text.secondary}>
                   Tầng này chưa có khay.
                 </AppText>
               )}
             </View>
-          ))
+          ); })
           : null}
       </ScrollView>
 
@@ -622,6 +636,25 @@ export default function TrayScreen() {
         />
       )}
 
+      {actionTray && !assigningSession && (
+        <AppBottomSheet visible title={actionTray.code} subtitle={actionTray.mushroomName || 'Nấm đang trồng'} onClose={() => setActionTrayId(null)}>
+          <View style={{ gap: 8 }}>
+            <AppText weight="600" color="#287A3E">Đang trồng</AppText>
+            {([
+              ['Báo cáo sự cố', 'warning-outline', handleReportIssue],
+              ['Lịch sử khay', 'time-outline', handleOpenDailyHistory],
+              ['Xem chi tiết khay', 'information-circle-outline', handleViewDetails],
+            ] as const).filter(([, , callback]) => canControlIot || callback === handleViewDetails).map(([label, icon, callback]) => (
+              <Pressable key={label} accessibilityRole="button" style={[styles.sheetRow, callback === handleReportIssue && { backgroundColor: '#FFF3E8' }]}
+                onPress={() => { setActionTrayId(null); callback(actionTray); }}>
+                <Ionicons name={icon} size={20} color={callback === handleReportIssue ? '#A65D17' : '#287A3E'} />
+                <AppText style={{ flex: 1 }} weight="600" color={callback === handleReportIssue ? '#A65D17' : '#172033'}>{label}</AppText>
+                {callback !== handleReportIssue && <Ionicons name="chevron-forward" size={18} color="#287A3E" />}
+              </Pressable>
+            ))}
+          </View>
+        </AppBottomSheet>
+      )}
       {selectedTray ? (
         <Modal visible transparent animationType="slide" onRequestClose={() => setSelectedTray(null)}>
           <CustomerTrayDetail
@@ -635,15 +668,27 @@ export default function TrayScreen() {
   );
 }
 
-function getCameraIdForFloor(floorNumber: number): string | null {
-  switch (floorNumber) {
-    case 1:
-      return '3';
-    case 2:
-      return '2';
-    default:
-      return null;
+function isGrowing(tray: CustomerTrayCard) {
+  return tray.usage === 'MY_CULTIVATION' || tray.usage === 'OTHER_CULTIVATION';
+}
+
+function rackRows(rack: CustomerFloorRack) {
+  const columns = Math.max(rack.totalColumns ?? 0, ...rack.trays.map(tray => tray.columnNumber ?? 0)) || 3;
+  const rowCount = Math.max(rack.totalRows ?? 0, ...rack.trays.map(tray => tray.rowNumber ?? 0));
+  const emptyRow = () => Array<CustomerTrayCard | null>(columns).fill(null);
+  const rows = Array.from({ length: rowCount }, emptyRow);
+  const unpositioned: CustomerTrayCard[] = [];
+  for (const tray of rack.trays) {
+    const row = tray.rowNumber, col = tray.columnNumber;
+    if (row && row > 0 && col && col > 0 && !rows[row - 1][col - 1]) rows[row - 1][col - 1] = tray;
+    else unpositioned.push(tray);
   }
+  for (let index = 0; index < unpositioned.length; index += columns) {
+    const row = emptyRow();
+    unpositioned.slice(index, index + columns).forEach((tray, col) => { row[col] = tray; });
+    rows.push(row);
+  }
+  return rows;
 }
 
 interface TrayTileProps {
@@ -655,8 +700,7 @@ interface TrayTileProps {
   isDisabledForAssign: boolean;
   onSelectForAssign: () => void;
   onViewDetails: (tray: CustomerTrayCard) => void;
-  onReportIssue: (tray: CustomerTrayCard) => void;
-  onOpenHistory: (tray: CustomerTrayCard) => void;
+  onActions: (tray: CustomerTrayCard) => void;
   onStartAssignOnFloor: () => void;
 }
 
@@ -669,71 +713,22 @@ const TrayTile: React.FC<TrayTileProps> = ({
   isDisabledForAssign,
   onSelectForAssign,
   onViewDetails,
-  onReportIssue,
-  onOpenHistory,
+  onActions,
   onStartAssignOnFloor,
 }) => {
-  const { fontScale } = useWindowDimensions();
   const isMine = tray.usage === 'MY_CULTIVATION';
-  const isInUse = isMine || tray.usage === 'OTHER_CULTIVATION';
+  const isInUse = isGrowing(tray);
   const isBlocked = tray.usage === 'MAINTENANCE' || tray.usage === 'INACTIVE';
-
-  // Palette based on mode and status
-  let palette = {
-    background: '#F8FAFC',
-    border: '#CBD5E1',
-    text: '#64748B',
-    accent: '#94A3B8',
-  };
-
-  if (isAssignMode) {
-    if (isSelectedForAssign) {
-      palette = {
-        background: '#ECFDF5',
-        border: '#059669',
-        text: '#047857',
-        accent: '#10B981',
-      };
-    } else if (isInUse) {
-      palette = {
-        background: '#F1F5F9',
-        border: '#E2E8F0',
-        text: '#94A3B8',
-        accent: '#CBD5E1',
-      };
-    } else {
-      palette = {
-        background: '#FFFFFF',
-        border: '#0284C7',
-        text: '#0369A1',
-        accent: '#38BDF8',
-      };
-    }
-  } else if (isMine) {
-    palette = {
-      background: '#E8F5EC',
-      border: '#168A4A',
-      text: '#08743A',
-      accent: '#16A34A',
-    };
-  } else if (tray.usage === 'OTHER_CULTIVATION') {
-    palette = {
-      background: '#EAF2FB',
-      border: '#2F70B7',
-      text: '#275E99',
-      accent: '#3478C5',
-    };
-  }
-
-  if (isBlocked) palette = { background: '#FFF7ED', border: '#FDBA74', text: '#9A3412', accent: '#EA580C' };
-
+  const accent = isSelectedForAssign ? '#0D9488' : isBlocked ? '#D97706' : isInUse ? '#287A3E' : '#94A3B8';
   // Handle tile click
   const handleTilePress = () => {
     if (isAssignMode) {
       if (!isDisabledForAssign) {
         onSelectForAssign();
       }
-    } else if (isInUse || isBlocked) {
+    } else if (isInUse) {
+      onActions(tray);
+    } else if (isBlocked) {
       onViewDetails(tray);
     } else if (isStaff) {
       onStartAssignOnFloor();
@@ -744,17 +739,16 @@ const TrayTile: React.FC<TrayTileProps> = ({
 
   return (
     <Pressable
+      accessibilityRole="button" accessibilityState={{ selected: isSelectedForAssign, disabled: isAssignMode && isDisabledForAssign }}
       onPress={handleTilePress}
       disabled={isAssignMode && isDisabledForAssign}
       style={({ pressed }) => [
         styles.trayTile,
         {
-          height: 220 * Math.max(1, fontScale),
-          backgroundColor: palette.background,
-          borderColor: palette.border,
+          backgroundColor: isSelectedForAssign ? '#E6F2E8' : isBlocked ? '#FFF3E8' : isInUse ? '#FFFFFF' : '#F0F3F6',
+          borderColor: isSelectedForAssign ? accent : '#DFE5EB',
           borderWidth: isSelectedForAssign ? 2 : 1,
         },
-        !isInUse && !isBlocked && !isAssignMode && styles.unusedTile,
         isDisabledForAssign && { opacity: 0.4 },
         pressed && !isDisabledForAssign && { opacity: 0.8 },
       ]}
@@ -765,168 +759,46 @@ const TrayTile: React.FC<TrayTileProps> = ({
             : isBlocked ? 'bảo trì hoặc ngừng sử dụng' : 'chưa sử dụng'
         }`}
     >
-      {/* Top Header Row */}
       <View style={styles.tileHeading}>
-        <AppText
-          variant="captionMedium"
-          weight="bold"
-          color={palette.text}
-          numberOfLines={1}
-          style={styles.tileCode}
-        >
-          {tray.code}
-        </AppText>
-        {isAssignMode ? (
-          isSelectedForAssign ? (
-            <Ionicons name="checkmark-circle" size={18} color="#059669" />
-          ) : !isDisabledForAssign ? (
-            <Ionicons name="add-circle-outline" size={17} color="#0284C7" />
-          ) : null
-        ) : isInUse ? (
-          <Ionicons name="leaf-outline" size={16} color={palette.text} />
-        ) : null}
+        <AppText variant="caption" weight="600" style={styles.tileCode}>{tray.code}</AppText>
+        {isSelectedForAssign ? <Ionicons name="checkmark-circle" size={18} color={accent} /> :
+          <View style={[styles.legendDot, { backgroundColor: accent }]} />}
       </View>
-
-      {isInUse && <View style={{ alignItems: 'center', paddingVertical: 4 }}>
-        <TrayMushroomImage uri={tray.mushroomImageUrl} name={tray.mushroomName} />
-      </View>}
-      {/* Middle Body */}
-      {isAssignMode ? (
-        <View style={styles.tileCenterContent}>
-          {isSelectedForAssign ? (
-            <View style={styles.selectedAssignBadge}>
-              <AppText variant="caption" weight="bold" color="#047857" style={{ fontSize: 11 }}>
-                ĐÃ CHỌN
-              </AppText>
-            </View>
-          ) : !isDisabledForAssign ? (
-            <AppText variant="caption" color="#0369A1" align="center" style={{ fontSize: 11 }}>
-              Chạm để chọn
-            </AppText>
-          ) : (
-            <AppText variant="caption" color="#94A3B8" align="center" style={{ fontSize: 11 }}>
-              {isInUse ? (tray.mushroomName ?? 'Đang trồng') : 'Không khả dụng'}
-            </AppText>
-          )}
-        </View>
-      ) : isInUse ? (
-        <View style={styles.tileCenterContent}>
-          <AppText variant="caption" weight="medium" color={palette.text} numberOfLines={2}>
-            {tray.mushroomName ?? 'Đang trồng nấm'}
-          </AppText>
-
-        </View>
-      ) : (
-        <View style={styles.tileCenterContent}>
-          {isBlocked && <Ionicons name="construct-outline" size={22} color={palette.accent} />}
-          <AppText variant="caption" color={palette.text} align="center" style={{ fontSize: 11 }}>
-            {tray.usage === 'MAINTENANCE' ? 'Bảo trì / vệ sinh' : tray.usage === 'INACTIVE' ? 'Ngừng sử dụng' : 'Chưa sử dụng'}
-          </AppText>
-
-        </View>
-      )}
-
+      {isInUse && <TrayMushroomImage rack uri={tray.mushroomImageUrl} name={tray.mushroomName} />}
+      <View style={styles.tileCenterContent}>
+        {!isInUse && <MaterialCommunityIcons name={isBlocked ? 'tools' : 'package-variant'} size={24} color={accent} />}
+        <AppText variant="caption" align="center" color="#475569">
+          {isInUse ? tray.mushroomName || 'Đang trồng nấm' : tray.usage === 'MAINTENANCE' ? 'Bảo trì / vệ sinh' : tray.usage === 'INACTIVE' ? 'Ngừng sử dụng' : 'Khay trống'}
+        </AppText>
+        {!isStaff && isMine && <AppText variant="caption" color="#287A3E">Khay của tôi</AppText>}
+        {isAssignMode && <AppText variant="caption" align="center">{isSelectedForAssign ? 'Đã chọn' : isDisabledForAssign ? 'Không khả dụng' : 'Chạm để chọn'}</AppText>}
+      </View>
       {/* Bottom Action Area */}
       {!isAssignMode && isStaff && tray.usage === 'MAINTENANCE' && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Xác nhận đã vệ sinh xong khay ${tray.code}`}
           onPress={e => { e.stopPropagation(); onCompleteSanitation(tray); }}
-          style={[styles.reportNowButton, { minHeight: 40 }]}
+          style={[styles.reportNowButton, { minHeight: 48 }]}
         >
           <AppText variant="caption" color="#FFFFFF" weight="bold" align="center">Quét QR vệ sinh</AppText>
         </Pressable>
       )}
-      {!isAssignMode && isInUse ? (
-        isStaff ? (
-          <View style={styles.tileActionCol}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Báo sự cố khay ${tray.code}`}
-                onPress={(e) => {
-                  e.stopPropagation?.();
-                  onReportIssue(tray);
-                }}
-                style={({ pressed }) => [
-                  styles.reportNowButton,
-                  pressed && { opacity: 0.8 },
-                ]}
-              >
-                <Ionicons name="create-outline" size={13} color="#FFFFFF" />
-                <AppText variant="caption" weight="bold" color="#FFFFFF" align="center" style={styles.reportNowLabel}>
-                  Báo sự cố
-                </AppText>
-              </Pressable>
-              <View style={styles.reportedActionRow}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Lịch sử báo cáo khay ${tray.code}`}
-                  onPress={(e) => {
-                    e.stopPropagation?.();
-                    onOpenHistory(tray);
-                  }}
-                  style={({ pressed }) => [
-                    styles.historyMiniButton,
-                    pressed && { opacity: 0.8 },
-                  ]}
-                >
-                  <Ionicons name="time-outline" size={11} color="#047857" />
-                  <AppText variant="caption" weight="medium" color="#047857" style={{ fontSize: 10 }}>
-                    Lịch sử
-                  </AppText>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Xem chi tiết khay ${tray.code}`}
-                  onPress={(e) => {
-                    e.stopPropagation?.();
-                    onViewDetails(tray);
-                  }}
-                  style={({ pressed }) => [
-                    styles.detailsMiniButton,
-                    pressed && { opacity: 0.8 },
-                  ]}
-                >
-                  <Ionicons name="document-text-outline" size={11} color="#475569" />
-                  <AppText variant="caption" weight="medium" color="#475569" style={{ fontSize: 10 }}>
-                    Chi tiết
-                  </AppText>
-                </Pressable>
-              </View>
-          </View>
-        ) : (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Xem chi tiết khay ${tray.code}`}
-            onPress={(e) => {
-              e.stopPropagation?.();
-              onViewDetails(tray);
-            }}
-            style={({ pressed }) => [
-              styles.detailsButton,
-              pressed && { opacity: 0.75 },
-            ]}
-          >
-            <Ionicons name="document-text-outline" size={13} color="#08743A" />
-            <AppText variant="caption" weight="bold" color="#08743A" numberOfLines={1}>
-              Chi tiết
-            </AppText>
-          </Pressable>
-        )
-      ) : null}
-
-      <View style={[styles.tileStatusLine, { backgroundColor: palette.accent }]} />
+      {!isAssignMode && isInUse && <View style={styles.tileHeading}>
+        <AppText variant="caption" style={{ flexShrink: 1 }} color="#287A3E">{isStaff ? 'Thao tác' : 'Chi tiết'}</AppText>
+        <Ionicons name="chevron-forward" size={16} color="#287A3E" />
+      </View>}
     </Pressable>
   );
 };
 
 const TrayLegend: React.FC<{ isStaff?: boolean }> = ({ isStaff }) => (
   <View style={styles.legend}>
-    {!isStaff && <LegendItem color="#168A4A" label="Khay của tôi" />}
-    <LegendItem color={isStaff ? '#168A4A' : '#3478C5'} label="Đang trồng" />
+    {!isStaff && <LegendItem color="#287A3E" label="Khay của tôi" />}
+    <LegendItem color="#287A3E" label="Đang trồng" />
     <LegendItem color="#94A3B8" label="Chưa sử dụng" />
-    <LegendItem color="#EA580C" label="Bảo trì / vệ sinh" />
-    {isStaff && <LegendItem color="#059669" label="Đang chọn xếp" />}
+    <LegendItem color="#D97706" label="Bảo trì / vệ sinh" />
+    {isStaff && <LegendItem color="#0D9488" label="Đang chọn xếp" />}
   </View>
 );
 
@@ -941,7 +813,7 @@ const LegendItem: React.FC<{ color: string; label: string }> = ({ color, label }
 
 const styles = StyleSheet.create({
   content: {
-    paddingHorizontal: theme.spacing.screenHorizontal,
+    paddingHorizontal: 16,
     paddingTop: theme.spacing.md,
     paddingBottom: theme.spacing['2xl'],
     gap: theme.spacing.md,
@@ -1017,23 +889,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: theme.spacing.sm,
   },
-  trayGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    rowGap: theme.spacing.sm,
-  },
-  trayTile: {
-    width: '31.5%',
-    minHeight: 220,
-    borderRadius: 12,
-    padding: theme.spacing.xs,
-    justifyContent: 'space-between',
-    gap: 4,
-  },
-  unusedTile: {
-    borderStyle: 'dashed',
-  },
+  headerActions: { paddingHorizontal: 16, alignItems: 'flex-end', backgroundColor: '#FFFFFF' },
+  trayGrid: { gap: 8 },
+  rackRow: { flexDirection: 'row', gap: 8, minHeight: 48 },
+  emptySlot: { flex: 1, padding: 8, borderWidth: 1, borderColor: 'transparent' },
+  trayTile: { flex: 1, minWidth: 0, minHeight: 104, borderRadius: 12, padding: 8, gap: 6 },
+  sheetRow: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 12, borderRadius: 12, gap: 10 },
+  tonal: { minHeight: 48, backgroundColor: '#E6F2E8', borderRadius: 12 },
   tileHeading: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1049,19 +911,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flex: 1,
   },
-  selectedAssignBadge: {
-    backgroundColor: 'rgba(5, 150, 105, 0.15)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  tileActionCol: {
-    gap: 3,
-  },
-  reportNowLabel: {
-    flexShrink: 1,
-    fontSize: 11,
-  },
   reportNowButton: {
     minHeight: 28,
     flexDirection: 'row',
@@ -1070,53 +919,7 @@ const styles = StyleSheet.create({
     gap: 3,
     paddingHorizontal: 4,
     borderRadius: 6,
-    backgroundColor: '#059669',
-  },
-  reportedActionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-  },
-  historyMiniButton: {
-    flex: 1,
-    minHeight: 26,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-    borderRadius: 5,
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-    backgroundColor: '#ECFDF5',
-  },
-  detailsMiniButton: {
-    flex: 1,
-    minHeight: 26,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-    borderRadius: 5,
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    backgroundColor: '#FFFFFF',
-  },
-  detailsButton: {
-    minHeight: 32,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-    paddingHorizontal: 2,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#A8D4B5',
-    backgroundColor: '#FFFFFF',
-  },
-  tileStatusLine: {
-    height: 3,
-    width: '100%',
-    borderRadius: 3,
+    backgroundColor: '#0D9488',
   },
   floatingBottomBar: {
     flexDirection: 'row',

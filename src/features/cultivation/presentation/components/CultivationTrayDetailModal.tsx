@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../../../../core/theme';
-import { ENV } from '../../../../core/config';
+import { getCameraIdForFloor } from '../../../monitoring/domain/floorCameras';
 import {
   AppButton,
   AppCard,
@@ -244,9 +244,14 @@ export const CultivationTrayDetailModal: React.FC<CultivationTrayDetailModalProp
       ? `${data.condition.humidity_min}% - ${data.condition.humidity_max}%`
       : 'Theo chuẩn giống nấm';
 
+  const mappedFloor = data?.floorMapping;
+  const cameraFloor = floor?.floor_number ?? (tray.floor_id != null &&
+    (mappedFloor?.floor_id ?? mappedFloor?.id) === tray.floor_id ? mappedFloor?.floor_number : undefined);
+  const cameraId = getCameraIdForFloor(cameraFloor);
   const handleGoToCamera = () => {
     onClose();
-    router.push(`/camera/${ENV.cameraId || '0'}` as any);
+    if (cameraId) router.push({ pathname: '/camera/[cameraId]', params: { cameraId } });
+    else router.push('/camera');
   };
 
   const handleGoToSensors = () => {
@@ -694,7 +699,7 @@ export const CultivationTrayDetailModal: React.FC<CultivationTrayDetailModalProp
               <View style={styles.actionButtonsCol}>
                 {hasActiveSession && (
                   <AppButton
-                    title="Xem camera buồng trồng trực tiếp"
+                    title={cameraId ? `Xem camera tầng ${cameraFloor}` : 'Chọn camera phòng nuôi'}
                     variant="primary"
                     size="md"
                     leftIcon={<Ionicons name="videocam" size={18} color="#FFFFFF" />}

@@ -26,7 +26,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="tray"
         options={{
-          title: canControlIot ? 'Phòng nuôi trồng' : 'Khay của tôi',
+          title: canControlIot ? 'Phòng nuôi' : 'Khay của tôi',
         }}
       />
       <Tabs.Screen

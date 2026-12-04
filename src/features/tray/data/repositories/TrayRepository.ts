@@ -388,6 +388,8 @@ export class TrayRepository implements ITrayRepository {
           return {
             id: tray.tray_id,
             code: positionCode,
+            rowNumber: tray.row_number ?? undefined,
+            columnNumber: tray.column_number ?? undefined,
             usage: rawPhysicalStatus === 'MAINTENANCE' || rawPhysicalStatus === 'INACTIVE'
               ? rawPhysicalStatus
               : isCurrentlyActive
@@ -412,6 +414,8 @@ export class TrayRepository implements ITrayRepository {
           id: floorId,
           floorNumber: floor.floor_number,
           floorName: floor.floor_name,
+          totalRows: floor.total_rows,
+          totalColumns: floor.total_columns,
           trays: rackTrays,
         };
       })

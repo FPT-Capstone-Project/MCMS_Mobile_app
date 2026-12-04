@@ -207,7 +207,6 @@ export interface OrderHarvestHistory {
       total_weight_kg: number | string | null;
       usable_weight_kg: number | string | null;
       rejected_weight_kg: number | string | null;
-      quality_grade: string | null;
       harvest_method: 'PICKUP' | 'DELIVERY' | null;
     };
   }[];
