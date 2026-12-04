@@ -2,6 +2,8 @@ import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { TreatmentHistory } from './TreatmentHistory';
 import { ConsultationChat } from './ConsultationChat';
 import { ExpertSessionContext } from './ExpertSessionContext';
+import { ConsultationFilterSelect } from './ConsultationFilterSelect';
+import { issueStatusLabel, matchesIssueStatus, type IssueStatusFilter } from './issue-status-filters';
 import { AppAlert as Alert, AppModal as Modal } from '../../../shared/components/feedback/AppDialog';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
@@ -21,7 +23,6 @@ import { useAuth } from '../../auth';
 import { expertConsultationRepository } from '../data/repositories/expert-consultation-repository';
 import {
   ExpertConsultation,
-  ExpertConsultationStatus,
   ExpertIssue,
 } from '../domain/entities/expert-consultation';
 import {
@@ -33,16 +34,6 @@ import {
   AppText,
   ScreenContainer,
 } from '../../../shared/components';
-
-type ConsultationFilter = 'ALL' | ExpertConsultationStatus;
-
-const consultationFilters: { value: ConsultationFilter; label: string }[] = [
-  { value: 'ALL', label: 'Tất cả' },
-  { value: 'PENDING', label: 'Đang chờ' },
-  { value: 'IN_PROGRESS', label: 'Đang xử lý' },
-  { value: 'ANSWERED', label: 'Đang xử lý sau tư vấn' },
-  { value: 'CLOSED', label: 'Đã đóng' },
-];
 
 function getErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -124,7 +115,7 @@ export function ExpertConsultationsScreen() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const pageRef = useRef(1);
-  const [filter, setFilter] = useState<ConsultationFilter>('ALL');
+  const [filter, setFilter] = useState<IssueStatusFilter>('ALL');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -178,9 +169,11 @@ export function ExpertConsultationsScreen() {
       consultations
         .filter(
           (consultation) =>
-            consultation.expert_id == null || isAssignedTo(consultation, userId)
+            consultation.issue_status === 'RESOLVED' ||
+            consultation.expert_id == null ||
+            isAssignedTo(consultation, userId)
         )
-        .filter((consultation) => filter === 'ALL' || consultation.status === filter),
+        .filter((consultation) => matchesIssueStatus(consultation, filter)),
     [consultations, filter, userId]
   );
 
@@ -348,8 +341,10 @@ export function ExpertConsultationsScreen() {
   const assignedToCurrentUser = selectedConsultation
     ? isAssignedTo(selectedConsultation, userId)
     : false;
+  const readOnly = selectedIssue?.status === 'RESOLVED' ||
+    selectedConsultation?.issue_status === 'RESOLVED';
   const canRespond =
-    selectedConsultation?.status === 'IN_PROGRESS' && assignedToCurrentUser;
+    !readOnly && selectedConsultation?.status === 'IN_PROGRESS' && assignedToCurrentUser;
   const canCloseDirectly = canRespond && selectedIssue != null &&
     !selectedConsultation?.treatments?.length &&
     !['WAITING_REVIEW', 'MONITORING', 'RESOLVED'].includes(selectedIssue.status);
@@ -358,7 +353,7 @@ export function ExpertConsultationsScreen() {
       (selectedConsultation?.treatments?.length ?? 0) - 1
     ];
   const canReviewTreatment =
-    selectedIssue?.status === 'WAITING_REVIEW' &&
+    !readOnly && selectedIssue?.status === 'WAITING_REVIEW' &&
     selectedConsultation?.status === 'ANSWERED' &&
     assignedToCurrentUser &&
     latestTreatment != null &&
@@ -408,39 +403,7 @@ export function ExpertConsultationsScreen() {
             </View>
           </AppCard>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filters}
-          >
-            {consultationFilters.map((option) => {
-              const selected = filter === option.value;
-              return (
-                <Pressable
-                  key={option.value}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  onPress={() => setFilter(option.value)}
-                  style={[
-                    styles.filterChip,
-                    selected && styles.filterChipSelected,
-                  ]}
-                >
-                  <AppText
-                    variant="captionMedium"
-                    weight="bold"
-                    color={
-                      selected
-                        ? theme.colors.primary[700]
-                        : theme.colors.text.secondary
-                    }
-                  >
-                    {option.label}
-                  </AppText>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+          <ConsultationFilterSelect value={filter} onChange={setFilter} />
 
           {loading ? (
             <AppText variant="bodySmall" color={theme.colors.text.secondary}>
@@ -492,7 +455,7 @@ export function ExpertConsultationsScreen() {
                 </AppText>
               ) : null}
               {visibleConsultations.map((consultation) => {
-              const statusColors = getStatusColors(consultation.status);
+              const statusColors = getStatusColors(consultation.issue_status);
               return (
                 <Pressable
                   key={consultation.consultation_id}
@@ -508,9 +471,9 @@ export function ExpertConsultationsScreen() {
                         </AppText>
                         <AppText variant="caption" color={theme.colors.text.secondary}>
                           Yêu cầu #{consultation.consultation_id}
-                          {consultation.session_id
-                            ? ` · Phiên #${consultation.session_id}`
-                            : ''}
+                          {consultation.order_id != null
+                            ? ` · Đơn hàng #${consultation.order_id}`
+                            : ' · Chưa xác định đơn hàng'}
                         </AppText>
                       </View>
                       <View
@@ -524,7 +487,7 @@ export function ExpertConsultationsScreen() {
                           weight="bold"
                           color={statusColors.color}
                         >
-                          {formatStatus(consultation.status, consultation.expert_id)}
+                          {issueStatusLabel(consultation.issue_status)}
                         </AppText>
                       </View>
                     </View>
@@ -626,10 +589,10 @@ export function ExpertConsultationsScreen() {
                   </View>
                   <AppText variant="caption" color={theme.colors.text.secondary}>
                     {selectedIssue.mushroom_name || 'Loại nấm chưa xác định'}
-                    {selectedIssue.session_id
-                      ? ` · Phiên #${selectedIssue.session_id}`
-                      : ''}
-                    {selectedIssue.tray_id ? ` · Khay #${selectedIssue.tray_id}` : ''}
+                    {selectedIssue.order_id != null
+                      ? ` · Đơn hàng #${selectedIssue.order_id}`
+                      : ' · Chưa xác định đơn hàng'}
+                    {selectedIssue.tray_id ? ` · Mã khay #${selectedIssue.tray_id}` : ''}
                   </AppText>
                   <AppText variant="caption">Người báo · {selectedIssue.reported_by_name || 'Chưa ghi nhận tên'}</AppText>
                   <ExpertSessionContext key={selectedIssue.issue_id} issueId={selectedIssue.issue_id} />
@@ -703,7 +666,13 @@ export function ExpertConsultationsScreen() {
 
                 <TreatmentHistory consultation={selectedConsultation} />
 
-                {selectedConsultation.status === 'PENDING' &&
+                {readOnly && (
+                  <AppText variant="caption" color={theme.colors.text.secondary}>
+                    Yêu cầu đã hoàn tất · Chỉ xem
+                  </AppText>
+                )}
+
+                {!readOnly && selectedConsultation.status === 'PENDING' &&
                 selectedConsultation.expert_id == null ? (
                   <AppButton
                     title="Nhận tư vấn này"
@@ -715,7 +684,7 @@ export function ExpertConsultationsScreen() {
 
                 <ConsultationChat key={selectedConsultation.consultation_id}
                   id={selectedConsultation.consultation_id} expert onUpdate={updateConversation}
-                  actionBusy={actionLoading} onReplyAndClose={canCloseDirectly ? closeConsultation : undefined} />
+                  readOnly={readOnly} actionBusy={actionLoading} onReplyAndClose={canCloseDirectly ? closeConsultation : undefined} />
 
                 {canRespond ? (
                   <AppCard elevation="xs" style={styles.detailCard}>
@@ -789,7 +758,7 @@ export function ExpertConsultationsScreen() {
                   </AppCard>
                 ) : null}
 
-                {shouldShowResolution(selectedIssue, selectedConsultation, userId) ? (
+                {!readOnly && shouldShowResolution(selectedIssue, selectedConsultation, userId) ? (
                   <AppButton
                     title="Đã ổn — Hoàn tất yêu cầu"
                     fullWidth
@@ -853,23 +822,6 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: theme.spacing.xxs,
   },
-  filters: {
-    gap: theme.spacing.xs,
-    paddingHorizontal: theme.spacing.lg,
-  },
-  filterChip: {
-    minHeight: 36,
-    justifyContent: 'center',
-    paddingHorizontal: theme.spacing.md,
-    borderRadius: theme.borderRadius.full,
-    borderWidth: 1,
-    borderColor: theme.colors.border.light,
-    backgroundColor: '#FFFFFF',
-  },
-  filterChipSelected: {
-    backgroundColor: theme.colors.primary[50],
-    borderColor: theme.colors.primary[200],
-  },
   errorState: {
     alignItems: 'center',
     gap: theme.spacing.sm,
@@ -889,6 +841,7 @@ const styles = StyleSheet.create({
     gap: theme.spacing.xxs,
   },
   statusBadge: {
+    flexShrink: 1,
     paddingHorizontal: theme.spacing.sm,
     paddingVertical: theme.spacing.xxs,
     borderRadius: theme.borderRadius.full,

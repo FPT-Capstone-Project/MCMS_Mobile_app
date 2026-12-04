@@ -116,11 +116,13 @@ function getAverageSensorReadings(readings: CustomerTrayDetails['sensor_readings
 
 export function CustomerTrayDetail({
   selectedTray,
+  displayName,
   onClose,
   onAssign,
   deviceHistoryUnavailable = false,
 }: {
   selectedTray: CustomerTrayCard;
+  displayName?: string;
   onClose: () => void;
   onAssign?: (floorId?: number) => void;
   deviceHistoryUnavailable?: boolean;
@@ -285,10 +287,15 @@ export function CustomerTrayDetail({
         <View style={styles.detailHeader}>
           <View style={styles.detailTitle}>
             <AppText variant="title" weight="bold">
-              Chi tiết {selectedTray?.code}
+              Chi tiết {displayName ?? selectedTray.code}
             </AppText>
+            {!displayName && (
+              <AppText variant="caption" color={theme.colors.text.secondary}>
+                {selectedTray.mushroomName ?? 'Vụ trồng nấm'}
+              </AppText>
+            )}
             <AppText variant="caption" color={theme.colors.text.secondary}>
-              {selectedTray?.mushroomName ?? 'Vụ trồng nấm'}
+              Mã khay #{selectedTray.id}
             </AppText>
           </View>
           <Pressable

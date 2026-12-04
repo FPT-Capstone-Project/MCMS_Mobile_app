@@ -1,6 +1,6 @@
 import { baseApi } from '../../../core/api/baseApi';
 import { API_ENDPOINTS } from '../../../core/api/endpoints';
-import type { ExpertConsultation } from '../domain/entities/expert-consultation';
+import type { ExpertConsultation, ExpertIssue, ExpertIssueMedia, TreatmentReview } from '../domain/entities/expert-consultation';
 
 interface CustomerIssue {
   issue_id: number | string;
@@ -11,7 +11,9 @@ interface CustomerIssue {
 }
 
 export interface CustomerIssueConversation {
-  issue: CustomerIssue;
+  issue: ExpertIssue;
+  media: ExpertIssueMedia[];
+  reviews: TreatmentReview[];
   consultations: ExpertConsultation[];
 }
 
@@ -59,10 +61,22 @@ export const customerConsultationApi = baseApi.injectEndpoints({
         for (const result of results) {
           if (result.error) return { error: result.error };
           const timeline = (result.data as { data?: CustomerIssueConversation })?.data;
-          if (!timeline?.issue || !Array.isArray(timeline.consultations)) {
+          if (!timeline?.issue || !Array.isArray(timeline.media) || !Array.isArray(timeline.reviews)
+            || !Array.isArray(timeline.consultations)) {
             return { error: { code: 'INVALID_RESPONSE', message: 'Lịch sử trao đổi từ máy chủ không hợp lệ.' } };
           }
-          if (timeline.consultations.length) conversations.push(timeline);
+          if (timeline.consultations.length) {
+            const lastIndex = timeline.consultations.length - 1;
+            const completion = timeline.reviews.find((review) =>
+              review.review_result === 'RESOLVED' && review.treatment_log_id == null);
+            conversations.push({
+              ...timeline,
+              consultations: timeline.consultations.map((consultation, index) =>
+                index === lastIndex && consultation.status === 'CLOSED' && completion
+                  ? { ...consultation, completion_review: completion }
+                  : consultation),
+            });
+          }
         }
         return { data: conversations };
       },

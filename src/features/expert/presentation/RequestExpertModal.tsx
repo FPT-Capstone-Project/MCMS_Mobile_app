@@ -127,7 +127,7 @@ export function RequestExpertModal({
           Nhờ chuyên gia hỗ trợ
         </AppText>
         <AppText variant="bodySmall">
-          {context.label} · Phiên #{context.sessionId}
+          {context.label} · {context.orderId != null ? `Đơn hàng #${context.orderId}` : 'Chưa xác định đơn hàng'}
         </AppText>
         <AppText variant="caption" color={theme.colors.text.secondary}>
           Tình trạng và ảnh của báo cáo này được liên kết với yêu cầu. Mô tả rõ dấu hiệu và điều bạn

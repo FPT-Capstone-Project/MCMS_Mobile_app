@@ -59,6 +59,10 @@ export function customerSessionTrayLabel(session: CustomerSession, tray: Custome
   return `Khay ${index >= 0 ? index + 1 : tray.tray_id}`;
 }
 
+export function customerTrayDisplayName(mushroomName: string, trayLabel: string): string {
+  return `${mushroomName.trim() || 'Nấm'} · ${trayLabel}`;
+}
+
 export function customerSessionTrayDetail(session: CustomerSession, tray: CustomerSessionTray): CustomerTrayCard {
   const active = tray.assignment_status.toUpperCase() === 'ACTIVE';
   return {

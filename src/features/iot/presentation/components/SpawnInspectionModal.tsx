@@ -364,7 +364,7 @@ const SpawnInspectionModalContent: React.FC<{
         ? 'Đợt kiểm tra đạt chuẩn và đủ số lượng bịch phôi. Phôi đã đủ điều kiện để chuyển sang Sẵn sàng trồng.'
         : 'Kết quả kiểm tra phôi cùng hình ảnh minh chứng đã được lưu thành công vào lịch sử.',
       [
-        { text: 'Nhờ chuyên gia', onPress: () => setExpertContext({ sessionId: session.session_id,
+        { text: 'Nhờ chuyên gia', onPress: () => setExpertContext({ sessionId: session.session_id, orderId: session.order_id,
           spawnInspectionId: inspectionId, label: `Kiểm tra phôi #${inspectionId}` }) },
         {
           text: 'Đóng',

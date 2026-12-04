@@ -34,10 +34,10 @@ export function ExpertSessionContext({ issueId }: { issueId: number | string }) 
     skip: !visible, refetchOnMountOrArgChange: true,
   });
   return <>
-    <AppButton title="Xem thông tin phiên trồng" variant="outline" fullWidth onPress={() => setVisible(true)} />
+    <AppButton title="Xem thông tin nuôi trồng" variant="outline" fullWidth onPress={() => setVisible(true)} />
     <AppModal visible={visible} animationType="slide" onRequestClose={() => setVisible(false)}>
       <View style={styles.root}>
-        <AppHeader title="Thông tin phiên trồng" subtitle={issue?.session_id ? `Phiên #${issue.session_id} · Sự cố #${issueId}` : `Sự cố #${issueId}`} showBack onBack={() => setVisible(false)} />
+        <AppHeader title="Thông tin nuôi trồng" subtitle={issue?.order_id != null ? `Đơn hàng #${issue.order_id} · Sự cố #${issueId}` : `Sự cố #${issueId} · Chưa xác định đơn hàng`} showBack onBack={() => setVisible(false)} />
         <ScrollView contentContainerStyle={styles.content}>
           <AppText variant="caption" color={theme.colors.text.secondary}>Thông tin tham khảo để tư vấn. Các dữ liệu chưa được ghi nhận sẽ hiển thị rõ bên dưới.</AppText>
           <AppButton title="Cập nhật thông tin" variant="ghost" disabled={isFetching} onPress={() => void refetch()} />
@@ -45,12 +45,12 @@ export function ExpertSessionContext({ issueId }: { issueId: number | string }) 
           {!!error && <AppText color={theme.colors.error.dark}>Không tải được thông tin mới nhất. Vui lòng bấm cập nhật để thử lại.</AppText>}
           {issue && !error && <>
             <AppCard style={styles.card}>
-              <AppText variant="title" weight="bold">Phiên và loại nấm</AppText>
+              <AppText variant="title" weight="bold">Đơn hàng và loại nấm</AppText>
               <Info title="Loại nấm" value={issue.mushroom_name} />
-              <Info title="Trạng thái phiên" value={label(issue.session_status)} />
-              <Info title="Khay liên quan" value={issue.tray_code || (issue.tray_id ? `Khay #${issue.tray_id}` : issue.spawn_inspection_id ? 'Báo cáo phôi, chưa liên kết khay' : undefined)} />
+              <Info title="Trạng thái nuôi trồng" value={label(issue.session_status)} />
+              <Info title="Khay liên quan" value={issue.tray_id ? `Mã khay #${issue.tray_id}${issue.tray_code ? ` · ${issue.tray_code}` : ''}` : issue.spawn_inspection_id ? 'Báo cáo phôi, chưa liên kết khay' : undefined} />
               {issue.floor_id != null && <Info title="Vị trí" value={`Tầng #${issue.floor_id}`} />}
-              <Info title="Bắt đầu phiên" value={date(issue.session_start_at)} />
+              <Info title="Bắt đầu nuôi trồng" value={date(issue.session_start_at)} />
               <Info title="Dự kiến thu hoạch" value={issue.expected_harvest_date ? new Date(issue.expected_harvest_date).toLocaleDateString('vi-VN') : undefined} />
             </AppCard>
             <AppCard style={styles.card}>
