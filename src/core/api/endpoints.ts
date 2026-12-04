@@ -84,6 +84,8 @@ export const API_ENDPOINTS = {
   },
   CUSTOMER: {
     SESSIONS: '/api/customer/sessions',
+    SESSION_ISSUES: (sessionId: string | number) => `/api/customer/sessions/${sessionId}/issues`,
+    ISSUE_TIMELINE: (issueId: string | number) => `/api/customer/issues/${issueId}/timeline`,
     HARVEST_HISTORY: (orderId: string | number) =>
       `/api/customer/orders/${orderId}/harvest-history`,
     CULTIVATION_STATUS: (orderId: string | number) =>

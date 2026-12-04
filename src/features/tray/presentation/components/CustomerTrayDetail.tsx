@@ -24,6 +24,7 @@ import {
   EnvironmentHistoryRange,
 } from './CustomerEnvironmentHistoryChart';
 import { CustomerDailyReport } from './CustomerDailyReport';
+import { CustomerConsultations } from '../../../expert/presentation/CustomerConsultations';
 
 type DetailLoadState = 'loading' | 'ready' | 'error';
 type DetailTab = 'growth' | 'devices';
@@ -408,12 +409,20 @@ export function CustomerTrayDetail({
                   trayCode={selectedTray.code}
                 />
                 {selectedTray?.sessionId ? (
-                  <CustomerDailyReport
-                    key={`${selectedTray.sessionId}-${selectedTray.id}`}
-                    sessionId={selectedTray.sessionId}
-                    trayId={selectedTray.id}
-                    sessionTrayId={selectedTray.sessionTrayId}
-                  />
+                  <>
+                    <CustomerDailyReport
+                      key={`${selectedTray.sessionId}-${selectedTray.id}`}
+                      sessionId={selectedTray.sessionId}
+                      trayId={selectedTray.id}
+                      sessionTrayId={selectedTray.sessionTrayId}
+                    />
+                    <CustomerConsultations
+                      type="tray"
+                      sessionId={selectedTray.sessionId}
+                      trayId={selectedTray.id}
+                      sessionTrayId={selectedTray.sessionTrayId}
+                    />
+                  </>
                 ) : null}
 
                 {/* Requirement 4: Show past session history if any */}

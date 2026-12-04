@@ -10,6 +10,7 @@ import {
 } from '../../../cultivation/domain/sessionWorkflow';
 import type { SpawnProgressEntry, CustomerSession } from '../../domain/entities/Order';
 import { CustomerSpawnReports } from './CustomerSpawnReports';
+import { CustomerConsultations } from '../../../expert/presentation/CustomerConsultations';
 
 interface SpawnProgressDetailProps {
   session: CustomerSession;
@@ -122,6 +123,7 @@ export const SpawnProgressDetail: React.FC<SpawnProgressDetailProps> = ({
         mushroomName={session.mushroom_name}
         mushroomImageUri={mushroomImageUri}
       />
+      <CustomerConsultations type="spawn" sessionId={session.session_id} />
     </View>
   );
 };
