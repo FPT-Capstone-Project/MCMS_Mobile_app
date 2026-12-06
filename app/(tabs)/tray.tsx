@@ -1,3 +1,4 @@
+import { trayUsageLabel } from '../../src/features/tray/domain/entities/Tray';
 import { getCameraIdForFloor } from '../../src/features/monitoring/domain/floorCameras';
 import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { AppAlert as Alert, AppModal as Modal } from '../../src/shared/components/feedback/AppDialog';
@@ -726,6 +727,8 @@ const TrayTile: React.FC<TrayTileProps> = ({
       if (!isDisabledForAssign) {
         onSelectForAssign();
       }
+    } else if (isInUse && !tray.sessionId) {
+      onViewDetails(tray);
     } else if (isInUse) {
       onActions(tray);
     } else if (isBlocked) {
@@ -756,7 +759,7 @@ const TrayTile: React.FC<TrayTileProps> = ({
           ? `khay của tôi, đang trồng ${tray.mushroomName ?? 'nấm'}`
           : isInUse
             ? `đang trồng ${tray.mushroomName ?? 'nấm'}`
-            : isBlocked ? 'bảo trì hoặc ngừng sử dụng' : 'chưa sử dụng'
+            : trayUsageLabel(tray.usage)
         }`}
     >
       <View style={styles.tileHeading}>
@@ -768,7 +771,7 @@ const TrayTile: React.FC<TrayTileProps> = ({
       <View style={styles.tileCenterContent}>
         {!isInUse && <MaterialCommunityIcons name={isBlocked ? 'tools' : 'package-variant'} size={24} color={accent} />}
         <AppText variant="caption" align="center" color="#475569">
-          {isInUse ? tray.mushroomName || 'Đang trồng nấm' : tray.usage === 'MAINTENANCE' ? 'Bảo trì / vệ sinh' : tray.usage === 'INACTIVE' ? 'Ngừng sử dụng' : 'Khay trống'}
+          {trayUsageLabel(tray.usage)}{isInUse && tray.mushroomName ? ` · ${tray.mushroomName}` : ''}
         </AppText>
         {!isStaff && isMine && <AppText variant="caption" color="#287A3E">Khay của tôi</AppText>}
         {isAssignMode && <AppText variant="caption" align="center">{isSelectedForAssign ? 'Đã chọn' : isDisabledForAssign ? 'Không khả dụng' : 'Chạm để chọn'}</AppText>}
@@ -785,7 +788,7 @@ const TrayTile: React.FC<TrayTileProps> = ({
         </Pressable>
       )}
       {!isAssignMode && isInUse && <View style={styles.tileHeading}>
-        <AppText variant="caption" style={{ flexShrink: 1 }} color="#287A3E">{isStaff ? 'Thao tác' : 'Chi tiết'}</AppText>
+        <AppText variant="caption" style={{ flexShrink: 1 }} color="#287A3E">{isStaff && tray.sessionId ? 'Thao tác' : 'Chi tiết'}</AppText>
         <Ionicons name="chevron-forward" size={16} color="#287A3E" />
       </View>}
     </Pressable>
@@ -797,7 +800,7 @@ const TrayLegend: React.FC<{ isStaff?: boolean }> = ({ isStaff }) => (
     {!isStaff && <LegendItem color="#287A3E" label="Khay của tôi" />}
     <LegendItem color="#287A3E" label="Đang trồng" />
     <LegendItem color="#94A3B8" label="Chưa sử dụng" />
-    <LegendItem color="#D97706" label="Bảo trì / vệ sinh" />
+    <LegendItem color="#D97706" label="Đang vệ sinh" />
     {isStaff && <LegendItem color="#0D9488" label="Đang chọn xếp" />}
   </View>
 );

@@ -83,7 +83,7 @@ export const FloorTraysGrid: React.FC<FloorTraysGridProps> = ({
 
   const handlePressTray = (tray: CultivationTrayInfo) => {
     if (isAssignMode) {
-      if (onToggleSelectTray && availableTrayIds?.includes(tray.tray_id)) {
+      if (tray.tray_status === 'AVAILABLE' && onToggleSelectTray && availableTrayIds?.includes(tray.tray_id)) {
         onToggleSelectTray(tray.tray_id);
       }
     } else {
@@ -92,58 +92,15 @@ export const FloorTraysGrid: React.FC<FloorTraysGridProps> = ({
   };
 
   const renderTrayStatusVisual = (tray: CultivationTrayInfo, isSelected: boolean) => {
-    const rawStatus = String((tray as any).status || (tray as any).assignment_status || '').trim().toUpperCase();
-    const rawTrayStatus = String(tray.tray_status || '').trim().toUpperCase();
-    const isReleased =
-      rawStatus === 'RELEASE' ||
-      rawStatus === 'RELEASED' ||
-      rawTrayStatus === 'RELEASE' ||
-      rawTrayStatus === 'RELEASED' ||
-      rawTrayStatus === 'AVAILABLE';
-
-    const hasSession = Boolean(
-      tray.session_id &&
-      tray.mushroom_name &&
-      !isReleased &&
-      (!rawStatus || rawStatus === 'ACTIVE')
-    );
-    const isMaintenance =
-      tray.tray_status === 'MAINTENANCE' || tray.position_status === 'MAINTENANCE';
-    const isEligibleForAssign = availableTrayIds?.includes(tray.tray_id);
-    const isUnavailable =
-      availableTrayIds !== undefined && !hasSession && !isMaintenance && !isEligibleForAssign && (rawTrayStatus === 'AVAILABLE' || isReleased || !tray.session_id);
-
+    const available = tray.tray_status === 'AVAILABLE';
     return {
-      hasSession,
-      isMaintenance,
-      isEligibleForAssign,
-      isUnavailable,
+      isGrowing: tray.tray_status === 'OCCUPIED',
+      isMaintenance: tray.tray_status === 'MAINTENANCE',
+      isEligibleForAssign: available && availableTrayIds?.includes(tray.tray_id),
+      isUnavailable: isAssignMode && availableTrayIds !== undefined && available && !availableTrayIds.includes(tray.tray_id),
       isSelected,
     };
   };
-
-  // Count blocked trays for legend
-  const unavailableTraysCount = useMemo(() => {
-    if (!availableTrayIds) return 0;
-    return trays.filter((t) => {
-      const rawStatus = String((t as any).status || (t as any).assignment_status || '').trim().toUpperCase();
-      const rawTrayStatus = String(t.tray_status || '').trim().toUpperCase();
-      const isReleased =
-        rawStatus === 'RELEASE' ||
-        rawStatus === 'RELEASED' ||
-        rawTrayStatus === 'RELEASE' ||
-        rawTrayStatus === 'RELEASED' ||
-        rawTrayStatus === 'AVAILABLE';
-      const hasSession = Boolean(
-        t.session_id &&
-        t.mushroom_name &&
-        !isReleased &&
-        (!rawStatus || rawStatus === 'ACTIVE')
-      );
-      const isMaint = t.tray_status === 'MAINTENANCE' || t.position_status === 'MAINTENANCE';
-      return !hasSession && !isMaint && !availableTrayIds?.includes(t.tray_id);
-    }).length;
-  }, [trays, availableTrayIds]);
 
   return (
     <View style={styles.container} onLayout={({ nativeEvent }) => setGridWidth(nativeEvent.layout.width)}>
@@ -250,14 +207,14 @@ export const FloorTraysGrid: React.FC<FloorTraysGridProps> = ({
                     <Pressable
                       key={tray.tray_id}
                       accessibilityRole="button"
-                      accessibilityLabel={`${`Khay ${rowNum}.${colNum}`}, hàng ${rowNum}, cột ${colNum}${status.hasSession ? `, ${tray.mushroom_name}` : ''}`}
+                      accessibilityLabel={`${`Khay ${rowNum}.${colNum}`}, hàng ${rowNum}, cột ${colNum}, ${formatMistingCode('trayStatus', tray.tray_status)}`}
                       onPress={() => handlePressTray(tray)}
                       disabled={isAssignMode && !isSelectable}
                       style={[
                         styles.gridCell,
                         { width: cellWidth },
-                        status.hasSession && styles.cellCultivating,
-                        status.isEligibleForAssign && !status.hasSession && styles.cellEligible,
+                        status.isGrowing && styles.cellCultivating,
+                        tray.tray_status === 'AVAILABLE' && styles.cellEligible,
                         status.isUnavailable && styles.cellLegacyBlocked,
                         status.isMaintenance && styles.cellMaintenance,
                         status.isSelected && styles.cellSelected,
@@ -271,14 +228,14 @@ export const FloorTraysGrid: React.FC<FloorTraysGridProps> = ({
                         </View>
                       )}
 
-                      {status.hasSession ? (
+                      {status.isGrowing ? (
                         <TrayMushroomImage uri={tray.mushroom_image_url} name={tray.mushroom_name} />
                       ) : (
 
                       <View style={styles.cellIconBox}>
                         <Ionicons
                           name={
-                            status.hasSession
+                            status.isGrowing
                               ? 'leaf'
                               : status.isUnavailable
                               ? 'lock-closed'
@@ -290,7 +247,7 @@ export const FloorTraysGrid: React.FC<FloorTraysGridProps> = ({
                           color={
                             status.isSelected
                               ? theme.colors.primary[700]
-                              : status.hasSession
+                              : status.isGrowing
                               ? theme.colors.success.dark
                               : status.isUnavailable
                               ? theme.colors.warning.dark
@@ -311,44 +268,10 @@ export const FloorTraysGrid: React.FC<FloorTraysGridProps> = ({
                         {tray.tray_code}
                       </AppText>
 
-                      {status.hasSession ? (
-                        <AppText
-                          variant="caption"
-                          weight="semibold"
-                          color={theme.colors.success.dark}
-                          numberOfLines={2}
-                          style={{ fontSize: 12, textAlign: 'center' }}
-                        >
-                          {tray.mushroom_name}
-                        </AppText>
-                      ) : status.isUnavailable ? (
-                        <AppText
-                          variant="caption"
-                          weight="bold"
-                          color={theme.colors.warning.dark}
-                          numberOfLines={1}
-                          style={{ fontSize: 11, textAlign: 'center' }}
-                        >
-                          Chưa thể gán
-                        </AppText>
-                      ) : status.isEligibleForAssign ? (
-                        <AppText
-                          variant="caption"
-                          color={theme.colors.primary[700]}
-                          weight="semibold"
-                          style={{ fontSize: 11 }}
-                        >
-                          Có thể gắn
-                        </AppText>
-                      ) : (
-                        <AppText
-                          variant="caption"
-                          color={theme.colors.text.muted}
-                          style={{ fontSize: 11 }}
-                        >
-                          {formatMistingCode('trayStatus', tray.tray_status)}
-                        </AppText>
-                      )}
+                      <AppText variant="caption" align="center" numberOfLines={2}>
+                        {formatMistingCode('trayStatus', tray.tray_status)}
+                        {status.isGrowing && tray.mushroom_name ? ` · ${tray.mushroom_name}` : ''}
+                      </AppText>
                     </Pressable>
                   );
                 })}
@@ -378,20 +301,20 @@ export const FloorTraysGrid: React.FC<FloorTraysGridProps> = ({
                 ]}
               >
                 <View style={styles.listLeftRow}>
-                  {status.hasSession ? (
+                  {status.isGrowing ? (
                     <TrayMushroomImage uri={tray.mushroom_image_url} name={tray.mushroom_name} compact />
                   ) : (
                   <View
                     style={[
                       styles.listIconBox,
-                      status.hasSession && styles.listIconBoxCultivating,
+                      status.isGrowing && styles.listIconBoxCultivating,
                       status.isUnavailable && styles.listIconBoxBlocked,
                       status.isMaintenance && styles.listIconBoxMaintenance,
                     ]}
                   >
                     <Ionicons
                       name={
-                        status.hasSession
+                        status.isGrowing
                           ? 'leaf'
                           : status.isUnavailable
                           ? 'lock-closed'
@@ -401,7 +324,7 @@ export const FloorTraysGrid: React.FC<FloorTraysGridProps> = ({
                       }
                       size={18}
                       color={
-                        status.hasSession
+                        status.isGrowing
                           ? theme.colors.success.dark
                           : status.isUnavailable
                           ? theme.colors.warning.dark
@@ -425,23 +348,11 @@ export const FloorTraysGrid: React.FC<FloorTraysGridProps> = ({
                       </AppText>
                     </View>
 
-                    {status.hasSession ? (
-                      <AppText variant="caption" color={theme.colors.success.dark} weight="semibold">
-                        Nấm: {tray.mushroom_name} • Phiên #{tray.session_id}
-                      </AppText>
-                    ) : status.isUnavailable ? (
-                      <AppText variant="caption" color={theme.colors.warning.dark} weight="bold">
-                        ⚠️ Chưa đủ điều kiện gán phiên mới
-                      </AppText>
-                    ) : status.isEligibleForAssign ? (
-                      <AppText variant="caption" color={theme.colors.primary[700]} weight="semibold">
-                        ✓ Khay trống đủ điều kiện gán phiên
-                      </AppText>
-                    ) : (
-                      <AppText variant="caption" color={theme.colors.text.secondary}>
-                        Trạng thái: {formatMistingCode('trayStatus', tray.tray_status)}
-                      </AppText>
-                    )}
+                    <AppText variant="caption" color={theme.colors.text.secondary}>
+                      {formatMistingCode('trayStatus', tray.tray_status)}
+                      {status.isGrowing && tray.mushroom_name ? ` · ${tray.mushroom_name}` : ''}
+                      {status.isGrowing && tray.session_id ? ` · Phiên #${tray.session_id}` : ''}
+                    </AppText>
                   </View>
                 </View>
 
@@ -484,7 +395,7 @@ export const FloorTraysGrid: React.FC<FloorTraysGridProps> = ({
                 style={styles.unpositionedPill}
               >
                 <AppText variant="caption" weight="bold">
-                  {t.tray_code}
+                  {t.tray_code} · {formatMistingCode('trayStatus', t.tray_status)}
                 </AppText>
               </Pressable>
             ))}
@@ -497,7 +408,7 @@ export const FloorTraysGrid: React.FC<FloorTraysGridProps> = ({
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { borderColor: theme.colors.primary[600], backgroundColor: 'rgba(14, 165, 233, 0.15)' }]} />
           <AppText variant="caption" color={theme.colors.text.secondary} style={{ fontSize: 10 }}>
-            Có thể gắn ({(availableTrayIds?.length ?? '?')})
+            Chưa sử dụng ({trays.filter(tray => tray.tray_status === 'AVAILABLE').length})
           </AppText>
         </View>
         <View style={styles.legendItem}>
@@ -506,18 +417,10 @@ export const FloorTraysGrid: React.FC<FloorTraysGridProps> = ({
             Đang trồng
           </AppText>
         </View>
-        {unavailableTraysCount > 0 && (
-          <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { borderColor: theme.colors.warning.main, backgroundColor: 'rgba(245, 158, 11, 0.15)' }]} />
-            <AppText variant="caption" color={theme.colors.warning.dark} style={{ fontSize: 10 }}>
-              Chưa thể gán ({unavailableTraysCount})
-            </AppText>
-          </View>
-        )}
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { borderColor: theme.colors.error.main, backgroundColor: 'rgba(239, 68, 68, 0.15)' }]} />
           <AppText variant="caption" color={theme.colors.text.secondary} style={{ fontSize: 10 }}>
-            Bảo trì
+            Đang vệ sinh
           </AppText>
         </View>
         {isAssignMode && (
@@ -581,10 +484,8 @@ export const FloorTraysGrid: React.FC<FloorTraysGridProps> = ({
             </View>
 
             {/* Inconsistency / Legacy Block Warning Notice */}
-            {availableTrayIds !== undefined && !activeTrayDetail.session_id &&
-              !availableTrayIds?.includes(activeTrayDetail.tray_id) &&
-              activeTrayDetail.tray_status !== 'MAINTENANCE' &&
-              activeTrayDetail.position_status !== 'MAINTENANCE' && (
+            {availableTrayIds !== undefined && activeTrayDetail.tray_status === 'AVAILABLE' &&
+              !availableTrayIds.includes(activeTrayDetail.tray_id) && (
                 <AppCard elevation="xs" style={styles.detailBlockedCard}>
                   <View style={styles.blockedCardHeader}>
                     <Ionicons name="lock-closed" size={18} color={theme.colors.warning.dark} />
@@ -598,7 +499,7 @@ export const FloorTraysGrid: React.FC<FloorTraysGridProps> = ({
                 </AppCard>
               )}
 
-            {activeTrayDetail.session_id ? (
+            {activeTrayDetail.tray_status === 'OCCUPIED' && activeTrayDetail.session_id ? (
               <AppCard elevation="xs" style={styles.detailSessionCard}>
                 <View style={styles.detailSessionHeader}>
                   <Ionicons name="leaf" size={18} color={theme.colors.success.dark} />
@@ -618,7 +519,7 @@ export const FloorTraysGrid: React.FC<FloorTraysGridProps> = ({
                   </AppText>
                 )}
               </AppCard>
-            ) : availableTrayIds?.includes(activeTrayDetail.tray_id) ? (
+            ) : activeTrayDetail.tray_status === 'AVAILABLE' && availableTrayIds?.includes(activeTrayDetail.tray_id) ? (
               <AppCard elevation="xs" style={styles.detailAvailableSessionCard}>
                 <Ionicons name="checkmark-circle-outline" size={24} color={theme.colors.primary[600]} />
                 <AppText variant="bodySmall" weight="semibold" color={theme.colors.primary[800]}>

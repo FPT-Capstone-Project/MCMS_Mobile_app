@@ -257,12 +257,10 @@ export class TrayRepository implements ITrayRepository {
       number,
       { sessionId: number; sessionTrayId?: number; mushroomName?: string }[]
     >();
-    let hasAdminSessionData = false;
 
     try {
       const allSessions = await iotRepository.getAdminCultivationSessions();
       if (Array.isArray(allSessions)) {
-        hasAdminSessionData = true;
         for (const sess of allSessions) {
           const sessStatus = String(sess.status || '').trim().toUpperCase();
           const isSessionActive = ['CULTIVATING', 'HARVEST_READY', 'HARVESTING'].includes(sessStatus);
@@ -306,23 +304,6 @@ export class TrayRepository implements ITrayRepository {
 
     const activeFloors = floors.filter((floor) => floor.status === 'ACTIVE' && floor.floor_id);
 
-    // Fetch available trays directly from backend API for each floor
-    const availableTrayIdsSet = new Set<number>();
-    try {
-      const availableResults = await Promise.all(
-        activeFloors.map((f) =>
-          f.floor_id ? iotRepository.getAvailableTraysForFloor(f.floor_id).catch(() => []) : []
-        )
-      );
-      availableResults.flat().forEach((t) => {
-        if (t && t.tray_id) {
-          availableTrayIdsSet.add(Number(t.tray_id));
-        }
-      });
-    } catch {
-      // Ignore
-    }
-
     return activeFloors
       .map((floor): CustomerFloorRack => {
         const floorId = floor.floor_id;
@@ -335,50 +316,10 @@ export class TrayRepository implements ITrayRepository {
           });
 
         const rackTrays = floorTrays.map((tray): CustomerTrayCard => {
-          const rawPhysicalStatus = String(
-            tray.status || (tray as any).tray_status || ''
-          )
-            .trim()
-            .toUpperCase();
-
-          // A tray is AVAILABLE if:
-          // 1. Backend explicitly returns it in available-trays API
-          // 2. Physical tray status is AVAILABLE, RELEASE, or RELEASED
-          const isExplicitlyAvailable = availableTrayIdsSet.has(tray.tray_id);
-          const isPhysicalAvailable =
-            rawPhysicalStatus === 'AVAILABLE' ||
-            rawPhysicalStatus === 'RELEASE' ||
-            rawPhysicalStatus === 'RELEASED';
-
-          let activeSessionId: number | undefined;
-          let activeSessionTrayId: number | undefined;
-          let activeMushroomName: string | undefined;
-
-          // Customer-owned active assignments take precedence over availability snapshots.
-          // The available-trays endpoint can be stale or use different occupancy rules;
-          // it must not hide a tray confirmed by the customer's own cultivation endpoint.
-          const ownedSession = ownedTraySessions.get(tray.tray_id);
-          if (ownedSession) {
-            activeSessionId = ownedSession.sessionId;
-            activeSessionTrayId = ownedSession.sessionTrayId;
-            activeMushroomName = ownedSession.mushroomName;
-          } else if (isExplicitlyAvailable || isPhysicalAvailable) {
-            activeSessionId = undefined;
-            activeSessionTrayId = undefined;
-            activeMushroomName = undefined;
-          } else if (hasAdminSessionData) {
-            // For staff: only an assignment with assignment_status === 'ACTIVE' can occupy
-            const adminSessionTray = activeAdminTraySessions.get(tray.tray_id);
-            if (adminSessionTray) {
-              activeSessionId = adminSessionTray.sessionId;
-              activeSessionTrayId = adminSessionTray.sessionTrayId;
-              activeMushroomName = adminSessionTray.mushroomName;
-            }
-          }
-
-          const isCurrentlyActive = activeSessionId != null;
-          const hasOwnActiveCultivation =
-            isCurrentlyActive && ownedSession?.sessionId === activeSessionId;
+          const isOccupied = tray.status === 'OCCUPIED';
+          const ownedSession = isOccupied ? ownedTraySessions.get(tray.tray_id) : undefined;
+          const adminSession = isOccupied ? activeAdminTraySessions.get(tray.tray_id) : undefined;
+          const session = ownedSession ?? adminSession;
 
           const positionCode =
             tray.row_number != null && tray.column_number != null
@@ -390,20 +331,16 @@ export class TrayRepository implements ITrayRepository {
             code: positionCode,
             rowNumber: tray.row_number ?? undefined,
             columnNumber: tray.column_number ?? undefined,
-            usage: rawPhysicalStatus === 'MAINTENANCE' || rawPhysicalStatus === 'INACTIVE'
-              ? rawPhysicalStatus
-              : isCurrentlyActive
-              ? hasOwnActiveCultivation
-                ? 'MY_CULTIVATION'
-                : 'OTHER_CULTIVATION'
-              : 'AVAILABLE',
-            mushroomName: isCurrentlyActive ? activeMushroomName : undefined,
-            mushroomImageUrl: isCurrentlyActive
-              ? findMushroomImage(mushroomImages, activeAdminTraySessions.get(tray.tray_id)?.mushroomTypeId, activeMushroomName)
+            usage: tray.status === 'OCCUPIED'
+              ? ownedSession ? 'MY_CULTIVATION' : 'OTHER_CULTIVATION'
+              : tray.status,
+            mushroomName: session?.mushroomName,
+            mushroomImageUrl: isOccupied
+              ? findMushroomImage(mushroomImages, adminSession?.mushroomTypeId, session?.mushroomName)
               : undefined,
-            sessionId: isCurrentlyActive ? activeSessionId : undefined,
-            sessionTrayId: isCurrentlyActive ? activeSessionTrayId : undefined,
-            orderId: isCurrentlyActive ? ownedSession?.orderId : undefined,
+            sessionId: session?.sessionId,
+            sessionTrayId: session?.sessionTrayId,
+            orderId: ownedSession?.orderId,
             floorId,
             floorNumber: floor.floor_number,
             pastSessions: pastTraySessions.get(tray.tray_id) || [],

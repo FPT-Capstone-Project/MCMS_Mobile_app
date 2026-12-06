@@ -164,6 +164,7 @@ function trayDetailHarness(sensorRequest, deviceRequest, detail = {}) {
   });
   const loaded = new Module('tray-detail-test');
   loaded.require = (name) => {
+    if (name.endsWith('/entities/Tray')) return { trayUsageLabel: usage => usage };
     if (name.endsWith('/RealtimeProvider')) return { useRealtimeRefresh: () => {} };
     if (name.endsWith('/environmentHistoryApi')) return { useGetTrayEnvironmentQuery: () => ({ currentData: [] }) };
     if (name.endsWith('/auth')) return { useAuth: () => ({ user: { id: '1' } }) };
@@ -183,6 +184,7 @@ function trayDetailHarness(sensorRequest, deviceRequest, detail = {}) {
     if (name.endsWith('/shared/components')) return { AppButton: placeholder, AppText: placeholder };
     if (name.endsWith('/TrayRepository')) return { trayRepository: repositoryMock };
     if (name.endsWith('/CustomerEnvironmentHistoryChart')) return { CustomerEnvironmentHistoryChart: placeholder };
+    if (name.endsWith('/CustomerConsultations')) return { CustomerConsultations: placeholder };
     if (name.endsWith('/CustomerDailyReport')) return { CustomerDailyReport: placeholder };
     throw new Error(`Unexpected dependency: ${name}`);
   };

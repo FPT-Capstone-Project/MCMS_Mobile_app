@@ -1,3 +1,4 @@
+import { physicalTrayLabels } from '../../tray/domain/entities/Tray';
 /**
  * Misting & IoT Automation Translation and Status Mapping
  * Strictly matching SmartMush specifications and Clean Architecture.
@@ -137,12 +138,9 @@ export const POSITION_STATUS_MAP: Record<string, string> = {
  * 12. tray.status / tray_status (Trạng thái khay vật lý)
  */
 export const TRAY_STATUS_MAP: Record<string, string> = {
-  AVAILABLE: 'Khay trống',
-  RELEASE: 'Khay trống',
-  RELEASED: 'Khay trống',
-  OCCUPIED: 'Đã xếp khay',
-  MAINTENANCE: 'Bảo trì',
-  INACTIVE: 'Ngừng sử dụng',
+  ...physicalTrayLabels,
+  RELEASE: physicalTrayLabels.AVAILABLE,
+  RELEASED: physicalTrayLabels.AVAILABLE,
 };
 
 /**

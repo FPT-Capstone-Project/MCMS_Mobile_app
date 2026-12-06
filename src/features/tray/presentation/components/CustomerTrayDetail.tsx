@@ -1,3 +1,4 @@
+import { trayUsageLabel } from '../../domain/entities/Tray';
 import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { useGetTrayEnvironmentQuery } from '../../../analytics/data/environmentHistoryApi';
 import { useAuth } from '../../../auth';
@@ -161,7 +162,7 @@ export function CustomerTrayDetail({
       setDetailLoadState('loading');
       try {
         if (!tray.sessionId) {
-          setDetailError('Khay này hiện đang trống, chưa có phiên nuôi trồng.');
+          setDetailError(`${trayUsageLabel(tray.usage)}. Chưa có thông tin phiên nuôi trồng.`);
           setDetailLoadState('error');
           return;
         }
@@ -349,7 +350,7 @@ export function CustomerTrayDetail({
                 onPress={() => setRetryCount((count) => count + 1)}
               />
             ) : null}
-            {onAssign && !selectedTray?.sessionId ? (
+            {onAssign && selectedTray.usage === 'AVAILABLE' ? (
               <AppButton
                 title="Xếp khay cho phiên trồng"
                 variant="primary"

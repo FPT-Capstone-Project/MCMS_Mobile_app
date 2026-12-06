@@ -41,11 +41,6 @@ type Device = {
   configure?: () => void;
 };
 
-function confirmedState(master?: IotMaster, channel?: IotSsrChannel) {
-  if (master?.reportedStatus !== 'online' || !channel?.lastReportedAt || channel.reportedRetained !== false) return null;
-  return channel.reportedState;
-}
-
 export const ControlCenterScreen: React.FC = () => {
   const router = useRouter();
   const { canControlIot } = useAuth();
@@ -386,7 +381,8 @@ export const ControlCenterScreen: React.FC = () => {
     kind: 'light', name: roomMasters.length > 1 ? `Đèn phòng (${master.masterId})` : 'Đèn phòng',
     master, channel: master.light_ssr_channel, configure: () => handleOpenConfigModal(master),
   }));
-  const deviceState = (device: Device) => confirmedState(device.master, getChannelInfo(device.master?.masterId, device.channel ?? undefined));
+  const deviceState = (device: Device) =>
+    getChannelInfo(device.master?.masterId, device.channel ?? undefined)?.reportedState ?? null;
   const states = [...valves, ...fans, ...lights].map(deviceState);
 
   const renderDevice = (device: Device, index: number) => {
@@ -396,7 +392,7 @@ export const ControlCenterScreen: React.FC = () => {
     const key = `${master?.masterId}_${channel}`;
     const busy = !!channelLoading[key];
     const disabled = busy || !canControlIot || !master || !channel;
-    const label = !channel || !master ? 'Chưa cấu hình' : offline ? 'Mất kết nối' :
+    const label = !channel || !master ? 'Chưa cấu hình' :
       state === 'ON' ? 'Đang bật' : state === 'OFF' ? 'Đang tắt' : 'Chưa xác định';
     const send = (action: 'ON' | 'OFF') => {
       if (!disabled && master && channel) void handleSendCommand(kind === 'light' ? 'Đèn phòng' : name, master.masterId, channel, action);
@@ -414,7 +410,7 @@ export const ControlCenterScreen: React.FC = () => {
           </View>
           <View style={{ flex: 1 }}>
             <AppText variant="bodyMedium" weight="600">{name}</AppText>
-            <AppText variant="caption" color="#64748B">{selectedRoom?.room_name || 'Chưa chọn phòng'} · {master?.masterId || 'Chưa gán Master'}</AppText>
+            <AppText variant="caption" color="#64748B">{selectedRoom?.room_name || 'Chưa chọn phòng'} · {master?.masterId || 'Chưa gán Master'}{offline ? ' · Mất kết nối' : ''}</AppText>
           </View>
         </View>
         <View style={styles.switchColumn}>
@@ -433,7 +429,7 @@ export const ControlCenterScreen: React.FC = () => {
       <View style={styles.mappingInfoBox}>
         <View style={{ flex: 1 }}><AppText variant="caption" color="#64748B">Kênh SSR điều khiển</AppText>
           <AppText variant="bodySmall">{channel ? `Kênh SSR ${channel}` : 'Chưa cấu hình kênh'}</AppText></View>
-        {canControlIot && device.configure && <AppButton title={channel ? 'Đổi kênh' : kind === 'fan' ? 'Cấu hình quạt' : 'Cấu hình'}
+        {canControlIot && device.configure && <AppButton title={kind === 'fan' && !channel ? 'Cấu hình quạt' : 'Đổi kênh'}
           size="sm" variant="ghost" style={{ minHeight: 48 }} leftIcon={<Ionicons name="options-outline" size={18} color="#287A3E" />} onPress={device.configure} />}
       </View>
       {!!channelStatusMsg[key] && <AppText accessibilityLiveRegion="polite" variant="caption">{channelStatusMsg[key]}</AppText>}
@@ -586,15 +582,6 @@ export const ControlCenterScreen: React.FC = () => {
           <AppText variant="bodyMedium" weight="600">
             Đèn chiếu sáng phòng
           </AppText>
-          {canControlIot && roomMasters.length > 0 && (
-            <AppButton
-              title="Cấu hình đèn"
-              variant="secondary" style={{ backgroundColor: '#E6F2E8', minHeight: 48, borderRadius: 12 }}
-              size="sm"
-              leftIcon={<Ionicons name="settings-outline" size={14} color={theme.colors.primary[600]} />}
-              onPress={() => handleOpenConfigModal()}
-            />
-          )}
         </View>
 
         {roomMasters.length === 0 ? (
@@ -626,7 +613,7 @@ export const ControlCenterScreen: React.FC = () => {
             <View style={styles.warningNoticeBox}>
               <Ionicons name="information-circle-outline" size={18} color={theme.colors.warning.dark} />
               <AppText variant="caption" color={theme.colors.warning.dark} style={styles.warningNoticeText}>
-                Phòng nuôi trồng này hiện chưa có thiết bị Master nào. Vui lòng gán Master cho phòng trước khi cấu hình đèn.
+                Phòng nuôi trồng này hiện chưa có thiết bị Master nào. Vui lòng gán Master cho phòng để điều khiển đèn.
               </AppText>
             </View>
           </AppCard>

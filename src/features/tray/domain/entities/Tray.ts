@@ -39,6 +39,17 @@ export interface TrayRackTier {
   trays: Tray[];
 }
 
+export const physicalTrayLabels = {
+  AVAILABLE: 'Chưa sử dụng',
+  OCCUPIED: 'Đang trồng',
+  MAINTENANCE: 'Đang vệ sinh',
+  INACTIVE: 'Ngừng sử dụng',
+};
+
+export function trayUsageLabel(usage: CustomerTrayUsage): string {
+  return physicalTrayLabels[usage === 'MY_CULTIVATION' || usage === 'OTHER_CULTIVATION' ? 'OCCUPIED' : usage];
+}
+
 export type CustomerTrayUsage = 'MY_CULTIVATION' | 'OTHER_CULTIVATION' | 'AVAILABLE' | 'MAINTENANCE' | 'INACTIVE';
 
 export interface CustomerTrayCard {
