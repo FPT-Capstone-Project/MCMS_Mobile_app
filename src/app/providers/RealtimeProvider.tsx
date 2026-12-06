@@ -1,5 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { AppAlert } from '../../shared/components/feedback/appAlertStore';
 import { AppState } from 'react-native';
 import { baseApi } from '../../core/api/baseApi';
 import { axiosClient } from '../../core/api/axiosClient';
@@ -20,7 +21,15 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     const { socket } = client;
     const refreshBadge = () => dispatch(baseApi.util.invalidateTags(['Notification']));
     socket.on('notification:new', refreshBadge);
-    socket.on('connect', refreshBadge);
+    const refreshComplaints = () => dispatch(baseApi.util.invalidateTags(['Complaint', 'Notification']));
+    const showAutoFault = (event: RefreshSignal) => {
+      if (event.status === 'FAULT') {
+        AppAlert.alert(`Auto đã dừng (ID tầng ${event.floorId})`, event.reason || 'Kiểm tra nhật ký tự động của tầng.');
+      }
+    };
+    socket.on('complaint:updated', refreshComplaints);
+    socket.on('iot:auto.updated', showAutoFault);
+    socket.on('connect', refreshComplaints);
     let retry: ReturnType<typeof setTimeout> | undefined;
     function onConnectError(error: Error) {
       if (socket.active) return; // Transport failures use Socket.IO backoff.
@@ -40,7 +49,9 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     return () => {
       subscription.remove();
       clearTimeout(retry);
-      socket.off('connect', refreshBadge);
+      socket.off('connect', refreshComplaints);
+      socket.off('complaint:updated', refreshComplaints);
+      socket.off('iot:auto.updated', showAutoFault);
       socket.off('notification:new', refreshBadge);
       socket.off('connect_error', onConnectError);
       socket.disconnect();

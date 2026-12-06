@@ -1,3 +1,4 @@
+import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
@@ -85,6 +86,7 @@ function DeliveryOrdersScreen({ headerAccessory }: { headerAccessory: React.Reac
     }
   }, []);
 
+  useRealtimeRefresh('order:updated', () => Promise.all([loadRequests(), refetchShipments()]));
   useFocusEffect(useCallback(() => {
     void loadRequests();
   }, [loadRequests]));

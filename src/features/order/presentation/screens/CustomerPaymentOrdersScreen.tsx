@@ -136,6 +136,7 @@ export function CustomerPaymentOrdersScreen() {
     }
   }, []);
 
+  useRealtimeRefresh('order:updated', loadOrders);
   useRealtimeRefresh('payment:status.updated', loadOrders);
 
   useFocusEffect(

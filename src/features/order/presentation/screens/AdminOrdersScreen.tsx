@@ -1,3 +1,4 @@
+import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { AppAlert as Alert } from '../../../../shared/components/feedback/AppDialog';
 import { orderRepository } from '../../data/repositories/OrderRepository';
 import { completedOrdersLast } from '../../domain/orderList';
@@ -217,6 +218,8 @@ export const AdminOrdersScreen: React.FC<{
       setRefreshing(false);
     }
   }, [isHarvestWorkflow]);
+
+  useRealtimeRefresh('order:updated', fetchData);
 
   // Automatically refresh data when screen comes back into focus (e.g. after assigning trays or updating session)
   useFocusEffect(

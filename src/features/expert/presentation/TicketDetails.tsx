@@ -20,12 +20,23 @@ export function TicketStatus({ status, label }: { status: string; label?: string
   </View>;
 }
 
+export function TicketHeading({ id, title, status, label }: {
+  id: ExpertIssue['issue_id']; title: string; status: string; label?: string;
+}) {
+  return <>
+    <View style={ticketStyles.header}>
+      <AppText variant="caption" weight="600">Yêu cầu #{id}</AppText>
+      <TicketStatus status={status} label={label} />
+    </View>
+    <AppText style={{ fontSize: 16 }} weight="600">{title}</AppText>
+  </>;
+}
+
 export function TicketSummary({ issue, label, expanded, children }: {
   issue: ExpertIssue; label?: string; expanded?: boolean; children?: ReactNode;
 }) {
   return <>
-              <View style={ticketStyles.header}><AppText variant="caption" weight="600">Yêu cầu #{issue.issue_id}</AppText><TicketStatus status={issue.status} label={label} /></View>
-              <AppText style={{ fontSize: 16 }} weight="600">{issue.title}</AppText>
+    <TicketHeading id={issue.issue_id} title={issue.title} status={issue.status} label={label} />
               <View style={ticketStyles.sender}><Ionicons name="leaf-outline" size={18} color="#287A3E" /><AppText style={{ flex: 1 }}>{issue.mushroom_name || 'Nấm'}</AppText></View>
               <View style={ticketStyles.sender}><Ionicons name="cube-outline" size={18} color="#64748B" /><AppText variant="bodySmall" style={{ flex: 1 }}>
                 {issue.order_id != null ? `Đơn hàng #${issue.order_id}` : 'Chưa xác định đơn hàng'}{issue.tray_id ? ` · Mã khay #${issue.tray_id}` : ' · Phôi giống'}

@@ -1,3 +1,4 @@
+import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { AppAlert as Alert } from '../../../../shared/components/feedback/AppDialog';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -191,6 +192,15 @@ export const FloorListScreen: React.FC<FloorListScreenProps> = ({
   const hydrateAllFloors = useCallback((targetFloors: FloorMapping[]) => {
     targetFloors.forEach((floor) => void hydrateFloor(floor));
   }, [hydrateFloor]);
+
+  useRealtimeRefresh('iot:auto.updated', async () => {
+    await Promise.all(activeRoomFloors.map(async floor => {
+      const id = floor.floor_id ?? floor.id;
+      if (!id) return;
+      const status = await iotRepository.getAutoControlStatus(id);
+      setFloorStatuses(previous => ({ ...previous, [id]: status }));
+    }));
+  }, { accepts: event => activeRoomFloors.some(floor => (floor.floor_id ?? floor.id) === event.floorId) });
 
   // Re-fetch data and re-hydrate whenever screen comes into focus
   useFocusEffect(

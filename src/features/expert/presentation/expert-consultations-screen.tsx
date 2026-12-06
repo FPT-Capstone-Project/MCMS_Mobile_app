@@ -3,10 +3,10 @@ import { TreatmentHistory } from './TreatmentHistory';
 import { ConsultationChat } from './ConsultationChat';
 import { ExpertSessionContext } from './ExpertSessionContext';
 import { ConsultationFilterSelect } from './ConsultationFilterSelect';
-import { issueStatusLabel, matchesIssueStatus, type IssueStatusFilter } from './issue-status-filters';
+import { matchesIssueStatus, type IssueStatusFilter } from './issue-status-filters';
 import { AppAlert as Alert, AppModal as Modal } from '../../../shared/components/feedback/AppDialog';
 import { Ionicons } from '@expo/vector-icons';
-import { Image } from 'expo-image';
+import { TicketConclusion, TicketHeading, TicketPhotoPreview, TicketReport, ticketStyles } from './TicketDetails';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
@@ -39,52 +39,6 @@ function getErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
-function formatStatus(status: string, expertId?: number | string | null): string {
-  const labels: Record<string, string> = {
-    IN_PROGRESS: 'Đang xử lý',
-    ANSWERED: 'Đang xử lý sau tư vấn',
-    CLOSED: 'Đã đóng',
-    OPEN: 'Mới báo cáo',
-    WAITING_EXPERT: 'Chờ chuyên gia',
-    WAITING_REVIEW: 'Chờ chuyên gia duyệt',
-    MONITORING: 'Đang theo dõi',
-    RESOLVED: 'Đã giải quyết',
-  };
-  if (status === 'PENDING') {
-    return expertId == null ? 'Chờ chuyên gia nhận' : 'Chờ trang trại phản hồi';
-  }
-  return labels[status] ?? status.replace(/_/g, ' ');
-}
-
-function getStatusColors(status: string) {
-  if (status === 'ANSWERED' || status === 'RESOLVED') {
-    return {
-      backgroundColor: theme.colors.success.light,
-      color: theme.colors.success.dark,
-    };
-  }
-  if (
-    status === 'IN_PROGRESS' ||
-    status === 'WAITING_REVIEW' ||
-    status === 'MONITORING'
-  ) {
-    return {
-      backgroundColor: theme.colors.warning.light,
-      color: theme.colors.warning.dark,
-    };
-  }
-  if (status === 'CLOSED') {
-    return {
-      backgroundColor: theme.colors.neutral[100],
-      color: theme.colors.neutral[600],
-    };
-  }
-  return {
-    backgroundColor: theme.colors.primary[50],
-    color: theme.colors.primary[700],
-  };
-}
-
 function formatDate(value?: string | null): string {
   if (!value) return 'Chưa có';
   const date = new Date(value);
@@ -115,6 +69,7 @@ export function ExpertConsultationsScreen() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const pageRef = useRef(1);
+  const [preview, setPreview] = useState<string | null>(null);
   const [filter, setFilter] = useState<IssueStatusFilter>('ALL');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -373,8 +328,8 @@ export function ExpertConsultationsScreen() {
         }
       >
         <AppHeader
-          title="Chuyên gia nấm"
-          subtitle="Tư vấn và chẩn đoán sự cố"
+          prominent
+          title="Yêu cầu tư vấn"
           rightAction={
             <AppButton
               title="Đăng xuất"
@@ -385,24 +340,6 @@ export function ExpertConsultationsScreen() {
           }
         />
         <View style={styles.content}>
-          <AppCard elevation="xs" style={styles.introCard}>
-            <View style={styles.introIcon}>
-              <Ionicons
-                name="flask-outline"
-                size={24}
-                color={theme.colors.primary[700]}
-              />
-            </View>
-            <View style={styles.introCopy}>
-              <AppText variant="label" weight="bold">
-                Hộp thư tư vấn chuyên gia
-              </AppText>
-              <AppText variant="caption" color={theme.colors.text.secondary}>
-                Nhận yêu cầu, đánh giá thông tin và gửi hướng xử lý cho trang trại.
-              </AppText>
-            </View>
-          </AppCard>
-
           <ConsultationFilterSelect value={filter} onChange={setFilter} />
 
           {loading ? (
@@ -454,62 +391,34 @@ export function ExpertConsultationsScreen() {
                   {errorMessage}
                 </AppText>
               ) : null}
-              {visibleConsultations.map((consultation) => {
-              const statusColors = getStatusColors(consultation.issue_status);
-              return (
+              {visibleConsultations.map(consultation => (
                 <Pressable
                   key={consultation.consultation_id}
                   accessibilityRole="button"
                   accessibilityLabel={`Mở yêu cầu ${consultation.issue_title}`}
                   onPress={() => void loadDetails(consultation)}
                 >
-                  <AppCard elevation="xs" style={styles.consultationCard}>
-                    <View style={styles.cardHeading}>
-                      <View style={styles.cardTitle}>
-                        <AppText variant="label" weight="bold" numberOfLines={2}>
-                          {consultation.issue_title}
-                        </AppText>
-                        <AppText variant="caption" color={theme.colors.text.secondary}>
-                          Yêu cầu #{consultation.consultation_id}
-                          {consultation.order_id != null
-                            ? ` · Đơn hàng #${consultation.order_id}`
-                            : ' · Chưa xác định đơn hàng'}
-                        </AppText>
-                      </View>
-                      <View
-                        style={[
-                          styles.statusBadge,
-                          { backgroundColor: statusColors.backgroundColor },
-                        ]}
-                      >
-                        <AppText
-                          variant="caption"
-                          weight="bold"
-                          color={statusColors.color}
-                        >
-                          {issueStatusLabel(consultation.issue_status)}
-                        </AppText>
-                      </View>
-                    </View>
-                    <AppText
-                      variant="bodySmall"
-                      color={theme.colors.text.secondary}
-                      numberOfLines={2}
-                    >
-                      {consultation.question}
+                  <AppCard elevation="none" style={ticketStyles.card}>
+                    <TicketHeading id={consultation.issue_id} title={consultation.issue_title} status={consultation.issue_status} />
+                    <AppText variant="bodySmall" color={theme.colors.text.secondary}>
+                      Tư vấn #{consultation.consultation_id} · {consultation.order_id != null
+                        ? `Đơn hàng #${consultation.order_id}` : 'Chưa xác định đơn hàng'}
                     </AppText>
-                    <View style={styles.cardFooter}>
-                      <AppText variant="caption" color={theme.colors.text.muted}>
+                    <AppText numberOfLines={2}>{consultation.question}</AppText>
+                    <View style={ticketStyles.header}>
+                      <AppText variant="caption" color={theme.colors.text.secondary}>
                         {consultation.reported_by_name || 'Nhân viên nông trại'}
                       </AppText>
-                      <AppText variant="caption" color={theme.colors.text.muted}>
-                        {formatDate(consultation.created_at)}
-                      </AppText>
+                      <AppText variant="caption" color={theme.colors.text.secondary}>{formatDate(consultation.created_at)}</AppText>
+                    </View>
+                    <View style={ticketStyles.divider} />
+                    <View style={ticketStyles.header}>
+                      <AppText weight="600" color={theme.colors.primary[700]}>Xem yêu cầu và phản hồi</AppText>
+                      <Ionicons name="chevron-forward" size={18} color={theme.colors.primary[700]} />
                     </View>
                   </AppCard>
                 </Pressable>
-              );
-              })}
+              ))}
               {page < totalPages ? (
                 <AppButton
                   title="Tải thêm yêu cầu"
@@ -537,10 +446,11 @@ export function ExpertConsultationsScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <AppHeader
+            prominent
             title="Chi tiết tư vấn"
             subtitle={
               selectedConsultation
-                ? `Yêu cầu #${selectedConsultation.consultation_id}`
+                ? `Yêu cầu #${selectedConsultation.issue_id} · Tư vấn #${selectedConsultation.consultation_id}`
                 : undefined
             }
             showBack
@@ -561,92 +471,28 @@ export function ExpertConsultationsScreen() {
               </AppText>
             ) : selectedConsultation && selectedIssue ? (
               <>
-                <AppCard elevation="xs" style={styles.detailCard}>
-                  <View style={styles.cardHeading}>
-                    <AppText variant="h3" style={styles.detailTitle}>
-                      {selectedIssue.title}
-                    </AppText>
-                    <View
-                      style={[
-                        styles.statusBadge,
-                        {
-                          backgroundColor: getStatusColors(selectedIssue.status)
-                            .backgroundColor,
-                        },
-                      ]}
-                    >
-                      <AppText
-                        variant="caption"
-                        weight="bold"
-                        color={getStatusColors(selectedIssue.status).color}
-                      >
-                        {selectedIssue.status === 'WAITING_EXPERT' &&
-                        selectedConsultation.expert_id != null
-                          ? (selectedConsultation.diagnosis ? 'Chờ trang trại bổ sung' : 'Chuyên gia đang xem xét')
-                          : formatStatus(selectedIssue.status)}
-                      </AppText>
-                    </View>
-                  </View>
-                  <AppText variant="caption" color={theme.colors.text.secondary}>
-                    {selectedIssue.mushroom_name || 'Loại nấm chưa xác định'}
-                    {selectedIssue.order_id != null
-                      ? ` · Đơn hàng #${selectedIssue.order_id}`
-                      : ' · Chưa xác định đơn hàng'}
-                    {selectedIssue.tray_id ? ` · Mã khay #${selectedIssue.tray_id}` : ''}
+                <TicketReport issue={selectedIssue} media={selectedIssue.media ?? []} onPreview={setPreview} />
+                <AppCard elevation="none" style={ticketStyles.card}>
+                  <AppText weight="600">{selectedIssue.mushroom_name || 'Loại nấm chưa xác định'}</AppText>
+                  {selectedIssue.tray_id != null && <AppText variant="bodySmall">Mã khay #{selectedIssue.tray_id}</AppText>}
+                  <AppText variant="bodySmall">
+                    Loại sự cố: {selectedIssue.issue_type}{selectedIssue.severity ? ` · Mức độ: ${selectedIssue.severity}` : ''}
                   </AppText>
-                  <AppText variant="caption">Người báo · {selectedIssue.reported_by_name || 'Chưa ghi nhận tên'}</AppText>
-                  <ExpertSessionContext key={selectedIssue.issue_id} issueId={selectedIssue.issue_id} />
-                  <AppText variant="bodySmall" selectable>
-                    {selectedIssue.description || 'Không có mô tả chi tiết.'}
-                  </AppText>
-                  <AppText variant="caption" color={theme.colors.text.muted}>
-                    Loại sự cố: {selectedIssue.issue_type}
-                    {selectedIssue.severity
-                      ? ` · Mức độ: ${selectedIssue.severity}`
-                      : ''}
-                  </AppText>
-                  {(selectedIssue.reported_stage ||
-                    selectedIssue.growth_stage ||
-                    selectedIssue.spawn_stage) && (
-                    <AppText variant="caption" color={theme.colors.text.muted}>
-                      Giai đoạn: {selectedIssue.reported_stage ||
-                        selectedIssue.growth_stage ||
-                        selectedIssue.spawn_stage}
-                    </AppText>
+                  {!!(selectedIssue.reported_stage || selectedIssue.growth_stage || selectedIssue.spawn_stage) && (
+                    <AppText variant="bodySmall">Giai đoạn: {selectedIssue.reported_stage || selectedIssue.growth_stage || selectedIssue.spawn_stage}</AppText>
                   )}
-                  {selectedIssue.media?.length ? (
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={styles.evidenceList}
-                    >
-                      {selectedIssue.media.map((media) => (
-                        <View key={media.media_id} style={styles.evidenceItem}>
-                          <Image
-                            source={{ uri: media.media_url }}
-                            contentFit="cover"
-                            accessibilityLabel={media.caption || 'Ảnh bằng chứng sự cố'}
-                            style={styles.evidenceImage}
-                          />
-                          {media.caption ? (
-                            <AppText variant="caption" numberOfLines={1}>
-                              {media.caption}
-                            </AppText>
-                          ) : null}
-                        </View>
-                      ))}
-                    </ScrollView>
-                  ) : null}
+                  {selectedIssue.status === 'WAITING_EXPERT' && selectedConsultation.expert_id != null && (
+                    <AppText variant="bodySmall">{selectedConsultation.diagnosis ? 'Chờ trang trại bổ sung' : 'Chuyên gia đang xem xét'}</AppText>
+                  )}
+                  <ExpertSessionContext key={selectedIssue.issue_id} issueId={selectedIssue.issue_id} />
                 </AppCard>
 
-
                 {selectedConsultation.diagnosis ? (
-                  <AppCard elevation="xs" style={styles.detailCard}>
-                    <AppText variant="label" weight="bold">
-                      {selectedConsultation.status === 'IN_PROGRESS'
-                        ? 'Thông tin đã yêu cầu bổ sung'
-                        : 'Chẩn đoán đã gửi'}
-                    </AppText>
+                  <AppCard elevation="none" style={selectedConsultation.status === 'CLOSED' ? ticketStyles.closedCard : ticketStyles.card}>
+                    <TicketConclusion closed={selectedConsultation.status === 'CLOSED'} title={
+                      selectedConsultation.status === 'CLOSED' ? 'Đã kết thúc tư vấn' :
+                        selectedConsultation.status === 'IN_PROGRESS' ? 'Thông tin đã yêu cầu bổ sung' : 'Chẩn đoán đã gửi'
+                    } />
                     <AppText variant="caption">Chuyên gia · {selectedConsultation.expert_name || `#${selectedConsultation.expert_id}`}</AppText>
                     <AppText variant="bodySmall" selectable>
                       {selectedConsultation.diagnosis}
@@ -687,7 +533,7 @@ export function ExpertConsultationsScreen() {
                   readOnly={readOnly} actionBusy={actionLoading} onReplyAndClose={canCloseDirectly ? closeConsultation : undefined} />
 
                 {canRespond ? (
-                  <AppCard elevation="xs" style={styles.detailCard}>
+                  <AppCard elevation="none" style={ticketStyles.card}>
                     <AppText variant="label" weight="bold">
                       Gửi phản hồi chuyên môn
                     </AppText>
@@ -727,7 +573,7 @@ export function ExpertConsultationsScreen() {
                 ) : null}
 
                 {canReviewTreatment ? (
-                  <AppCard elevation="xs" style={styles.detailCard}>
+                  <AppCard elevation="none" style={ticketStyles.card}>
                     <AppText variant="label" weight="bold">
                       Duyệt kết quả xử lý
                     </AppText>
@@ -791,6 +637,7 @@ export function ExpertConsultationsScreen() {
               />
             ) : null}
           </ScrollView>
+          <TicketPhotoPreview uri={preview} onClose={() => setPreview(null)} />
         </KeyboardAvoidingView>
       </Modal>
     </>
@@ -804,51 +651,8 @@ const styles = StyleSheet.create({
     paddingBottom: theme.spacing['2xl'],
     gap: theme.spacing.md,
   },
-  introCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.md,
-    backgroundColor: '#FFFFFF',
-  },
-  introIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: theme.borderRadius.md,
-    backgroundColor: theme.colors.primary[50],
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  introCopy: {
-    flex: 1,
-    gap: theme.spacing.xxs,
-  },
   errorState: {
     alignItems: 'center',
-    gap: theme.spacing.sm,
-  },
-  consultationCard: {
-    gap: theme.spacing.sm,
-    backgroundColor: '#FFFFFF',
-  },
-  cardHeading: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: theme.spacing.sm,
-  },
-  cardTitle: {
-    flex: 1,
-    gap: theme.spacing.xxs,
-  },
-  statusBadge: {
-    flexShrink: 1,
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: theme.spacing.xxs,
-    borderRadius: theme.borderRadius.full,
-  },
-  cardFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
     gap: theme.spacing.sm,
   },
   modalRoot: {
@@ -859,39 +663,6 @@ const styles = StyleSheet.create({
     padding: theme.spacing.lg,
     paddingBottom: theme.spacing['2xl'],
     gap: theme.spacing.md,
-  },
-  detailCard: {
-    gap: theme.spacing.sm,
-    backgroundColor: '#FFFFFF',
-  },
-  detailTitle: {
-    flex: 1,
-    color: theme.colors.text.primary,
-  },
-  evidenceList: {
-    gap: theme.spacing.sm,
-  },
-  reviewCard: {
-    gap: 4,
-    padding: theme.spacing.sm,
-    borderRadius: theme.borderRadius.md,
-    backgroundColor: theme.colors.neutral[50],
-  },
-  evidenceItem: {
-    width: 144,
-    gap: theme.spacing.xxs,
-  },
-  evidenceImage: {
-    width: 144,
-    height: 144,
-    borderRadius: theme.borderRadius.md,
-    backgroundColor: theme.colors.neutral[100],
-  },
-  messageCard: {
-    gap: theme.spacing.xs,
-    padding: theme.spacing.sm,
-    borderRadius: theme.borderRadius.md,
-    backgroundColor: theme.colors.neutral[50],
   },
   multilineInput: {
     minHeight: 96,
