@@ -1,3 +1,4 @@
+import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { Href, useFocusEffect, useRouter } from 'expo-router';
@@ -232,6 +233,7 @@ export default function HomeScreen() {
     }
   }, [isStaff]);
 
+  useRealtimeRefresh('order:updated', loadDashboardData, { enabled: isCustomer });
   const refetchLive = liveEnvironment.refetch;
   useFocusEffect(useCallback(() => { void loadDashboardData(); }, [loadDashboardData]));
 

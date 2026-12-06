@@ -720,6 +720,7 @@ export function CustomerSessionsScreen() {
     }
   }, [accountId]);
 
+  useRealtimeRefresh('order:updated', loadTimeline);
   useRealtimeRefresh('payment:status.updated', loadTimeline);
   useRealtimeRefresh('cultivation:session.updated', () => Promise.all([loadTimeline(), refetchSessions()]), {
     roomType: 'session', ids: sessionDetails.map(session => session.session_id),

@@ -165,6 +165,9 @@ export const FloorDetailScreen: React.FC<FloorDetailScreenProps> = ({
     }
   }, [floorId]);
 
+  useRealtimeRefresh('iot:auto.updated', loadFloorData, {
+    accepts: event => event.floorId === floorId,
+  });
   useRealtimeRefresh('cultivation:session.updated', loadFloorData, {
     roomType: 'session', ids: cultivationTrays.map(tray => tray.session_id),
   });

@@ -20,15 +20,6 @@ const statusLabels: Record<string, string> = {
   ANSWERED: 'Đã phản hồi',
   CLOSED: 'Đã kết thúc tư vấn',
 };
-const issueStatusLabels: Record<string, string> = {
-  OPEN: 'Mới báo cáo',
-  WAITING_EXPERT: 'Chờ chuyên gia',
-  IN_PROGRESS: 'Đang xử lý',
-  WAITING_REVIEW: 'Chờ chuyên gia duyệt',
-  MONITORING: 'Đang theo dõi',
-  RESOLVED: 'Hoàn tất',
-};
-
 export function CustomerConsultations(props: Props) {
   const { user } = useAuth();
   const accountId = user?.id ? String(user.id) : '';
@@ -43,6 +34,9 @@ export function CustomerConsultations(props: Props) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const consultationIds = currentData?.flatMap(({ consultations }) =>
     consultations.map(({ consultation_id }) => Number(consultation_id))) ?? [];
+  useRealtimeRefresh('consultation:created', refetch, {
+    enabled: !!accountId, accepts: event => event.sessionId === props.sessionId,
+  });
   useRealtimeRefresh('consultation:updated', refetch, {
     enabled: !!accountId,
     roomType: 'consultation',
@@ -116,7 +110,7 @@ export function CustomerConsultationEntry({ issue, media, consultation, expanded
           onPress={onToggle}
           style={styles.entryHeading}
         >
-          <TicketSummary issue={issue} expanded={expanded} label={issueStatusLabels[issue.status]}>
+          <TicketSummary issue={issue} expanded={expanded}>
             <AppText variant="caption" color={theme.colors.text.secondary}>
               {Number.isNaN(createdAt.getTime()) ? 'Chưa ghi nhận ngày gửi' : `Ngày gửi: ${createdAt.toLocaleDateString('vi-VN')}`}
             </AppText>
@@ -127,7 +121,7 @@ export function CustomerConsultationEntry({ issue, media, consultation, expanded
         </Pressable>
       </AppCard>
       {expanded && <>
-          <TicketReport issue={issue} media={media} statusLabel={issueStatusLabels[issue.status]} onPreview={onPreview} />
+          <TicketReport issue={issue} media={media} onPreview={onPreview} />
           {!!consultation.messages?.length && <AppCard elevation="none" style={ticketStyles.card}>
             <AppText variant="title" weight="600">Trao đổi trong yêu cầu</AppText>
             <TicketMessages consultation={consultation} userId={String(user?.user_id ?? user?.id)} onPreview={onPreview} />

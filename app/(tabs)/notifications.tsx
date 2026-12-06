@@ -494,6 +494,7 @@ export default function NotificationsScreen() {
     [filter, loadSessionMushroomAssets]
   );
 
+  useRealtimeRefresh('complaint:updated', () => loadNotifications());
   useRealtimeRefresh('notification:new', () => loadNotifications());
 
   useFocusEffect(
