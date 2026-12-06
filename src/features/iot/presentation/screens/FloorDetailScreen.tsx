@@ -266,7 +266,7 @@ export const FloorDetailScreen: React.FC<FloorDetailScreenProps> = ({
   const activeCultivatingMushroomIds = useMemo(() => {
     const ids: number[] = [];
     cultivationTrays.forEach((tray) => {
-      const hasActiveSession = Boolean(tray.session_id && tray.mushroom_name);
+      const hasActiveSession = Boolean(tray.tray_status === 'OCCUPIED' && tray.session_id && tray.mushroom_name);
       if (hasActiveSession && tray.mushroom_type_id) {
         if (!ids.includes(tray.mushroom_type_id)) {
           ids.push(tray.mushroom_type_id);
@@ -799,8 +799,9 @@ export const FloorDetailScreen: React.FC<FloorDetailScreenProps> = ({
               <View style={styles.chipsRow}>
                 {/* Cultivating Chips */}
                 {cultivationTrays
-                  .filter((t, index, trays) => t.session_id && t.mushroom_name &&
-                    trays.findIndex(other => other.session_id && other.mushroom_type_id === t.mushroom_type_id && other.mushroom_name === t.mushroom_name) === index)
+                  .filter(t => t.tray_status === 'OCCUPIED' && t.mushroom_name)
+                  .filter((t, index, trays) =>
+                    trays.findIndex(other => other.mushroom_type_id === t.mushroom_type_id && other.mushroom_name === t.mushroom_name) === index)
                   .map((t) => (
                     <View key={`cult_${t.tray_id}`} style={styles.chipCultivating}>
 
