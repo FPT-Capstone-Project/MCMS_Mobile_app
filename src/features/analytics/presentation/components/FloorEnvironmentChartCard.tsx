@@ -147,73 +147,6 @@ function buildMonotoneSegments(points: SplinePoint[]): string {
   return path;
 }
 
-interface ThresholdEval {
-  referenceText: string;
-  warningText: string | null;
-  isWarning: boolean;
-}
-
-function evaluateThreshold(
-  val: number | null,
-  min: number | null | undefined,
-  max: number | null | undefined,
-  unit: string
-): ThresholdEval {
-  const hasMin = min !== null && min !== undefined;
-  const hasMax = max !== null && max !== undefined;
-
-  if (!hasMin && !hasMax) {
-    return {
-      referenceText: 'Chưa có ngưỡng',
-      warningText: null,
-      isWarning: false,
-    };
-  }
-
-  let referenceText = '';
-  if (hasMin && hasMax) {
-    referenceText = `≥ ${min}${unit} – ≤ ${max}${unit}`;
-  } else if (hasMin) {
-    referenceText = `≥ ${min}${unit}`;
-  } else if (hasMax) {
-    referenceText = `≤ ${max}${unit}`;
-  }
-
-  if (val === null) {
-    return {
-      referenceText,
-      warningText: null,
-      isWarning: false,
-    };
-  }
-
-  if (hasMax && val > (max as number)) {
-    const diff = val - (max as number);
-    const diffStr = diff % 1 === 0 ? diff.toString() : diff.toFixed(1);
-    return {
-      referenceText,
-      warningText: `▲ vượt ngưỡng (+${diffStr}${unit})`,
-      isWarning: true,
-    };
-  }
-
-  if (hasMin && val < (min as number)) {
-    const diff = val - (min as number);
-    const diffStr = diff % 1 === 0 ? diff.toString() : diff.toFixed(1);
-    return {
-      referenceText,
-      warningText: `▼ dưới ngưỡng (${diffStr}${unit})`,
-      isWarning: true,
-    };
-  }
-
-  return {
-    referenceText,
-    warningText: null,
-    isWarning: false,
-  };
-}
-
 export const FloorEnvironmentChartCard: React.FC<FloorEnvironmentChartCardProps> = ({
   floor,
   from,
@@ -409,25 +342,6 @@ export const FloorEnvironmentChartCard: React.FC<FloorEnvironmentChartCardProps>
     return result;
   }, [startX, timeSpan, innerWidth, getX, points.length, live]);
 
-  // Threshold evaluations for selected point
-  const tempEval = useMemo(() => {
-    return evaluateThreshold(
-      selectedPoint?.temperature ?? null,
-      floor.thresholds?.temperature_min,
-      floor.thresholds?.temperature_max,
-      '°C'
-    );
-  }, [selectedPoint?.temperature, floor.thresholds]);
-
-  const humEval = useMemo(() => {
-    return evaluateThreshold(
-      selectedPoint?.humidity ?? null,
-      floor.thresholds?.humidity_min,
-      floor.thresholds?.humidity_max,
-      '%RH'
-    );
-  }, [selectedPoint?.humidity, floor.thresholds]);
-
   // Requirement: Omit floors with empty points from the card list
   if (points.length === 0) {
     return null;
@@ -468,69 +382,41 @@ export const FloorEnvironmentChartCard: React.FC<FloorEnvironmentChartCardProps>
           {/* Metric Rows */}
           <View style={styles.tooltipMetricsContainer}>
             {/* Temperature Tooltip Row */}
-            <View style={styles.tooltipMetricRow}>
-              <View style={styles.metricLabelValueRow}>
-                <View style={[styles.bullet, { backgroundColor: '#c2413b' }]} />
-                <AppText style={styles.tooltipLabel}>Nhiệt độ: </AppText>
-                <AppText
-                  style={[
-                    styles.tooltipValue,
-                    {
-                      color:
-                        selectedPoint.temperature !== null ? '#c2413b' : '#5b6b80',
-                    },
-                  ]}
-                >
-                  {selectedPoint.temperature !== null
-                    ? `${selectedPoint.temperature.toFixed(1)}°C`
-                    : '—'}
-                </AppText>
-              </View>
-
-              {/* Threshold info & warning */}
-              <View style={styles.thresholdInfoCol}>
-                <AppText style={styles.thresholdRefText}>
-                  Ngưỡng: {tempEval.referenceText}
-                </AppText>
-                {tempEval.warningText && (
-                  <AppText style={styles.thresholdWarningText}>
-                    {tempEval.warningText}
-                  </AppText>
-                )}
-              </View>
+            <View style={styles.metricLabelValueRow}>
+              <View style={[styles.bullet, { backgroundColor: '#c2413b' }]} />
+              <AppText style={styles.tooltipLabel}>Nhiệt độ: </AppText>
+              <AppText
+                style={[
+                  styles.tooltipValue,
+                  {
+                    color:
+                      selectedPoint.temperature !== null ? '#c2413b' : '#5b6b80',
+                  },
+                ]}
+              >
+                {selectedPoint.temperature !== null
+                  ? `${selectedPoint.temperature.toFixed(1)}°C`
+                  : '—'}
+              </AppText>
             </View>
 
             {/* Humidity Tooltip Row */}
-            <View style={styles.tooltipMetricRow}>
-              <View style={styles.metricLabelValueRow}>
-                <View style={[styles.bullet, { backgroundColor: '#2563eb' }]} />
-                <AppText style={styles.tooltipLabel}>Độ ẩm: </AppText>
-                <AppText
-                  style={[
-                    styles.tooltipValue,
-                    {
-                      color:
-                        selectedPoint.humidity !== null ? '#2563eb' : '#5b6b80',
-                    },
-                  ]}
-                >
-                  {selectedPoint.humidity !== null
-                    ? `${selectedPoint.humidity.toFixed(1)}%RH`
-                    : '—'}
-                </AppText>
-              </View>
-
-              {/* Threshold info & warning */}
-              <View style={styles.thresholdInfoCol}>
-                <AppText style={styles.thresholdRefText}>
-                  Ngưỡng: {humEval.referenceText}
-                </AppText>
-                {humEval.warningText && (
-                  <AppText style={styles.thresholdWarningText}>
-                    {humEval.warningText}
-                  </AppText>
-                )}
-              </View>
+            <View style={styles.metricLabelValueRow}>
+              <View style={[styles.bullet, { backgroundColor: '#2563eb' }]} />
+              <AppText style={styles.tooltipLabel}>Độ ẩm: </AppText>
+              <AppText
+                style={[
+                  styles.tooltipValue,
+                  {
+                    color:
+                      selectedPoint.humidity !== null ? '#2563eb' : '#5b6b80',
+                  },
+                ]}
+              >
+                {selectedPoint.humidity !== null
+                  ? `${selectedPoint.humidity.toFixed(1)}%RH`
+                  : '—'}
+              </AppText>
             </View>
           </View>
         </View>
@@ -808,9 +694,6 @@ const styles = StyleSheet.create({
   tooltipMetricsContainer: {
     gap: 8,
   },
-  tooltipMetricRow: {
-    gap: 2,
-  },
   metricLabelValueRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -829,21 +712,6 @@ const styles = StyleSheet.create({
   tooltipValue: {
     fontSize: 12,
     fontWeight: '700',
-  },
-  thresholdInfoCol: {
-    paddingLeft: 12,
-    gap: 1,
-  },
-  thresholdRefText: {
-    fontSize: 11,
-    color: '#5b6b80',
-    lineHeight: 15,
-  },
-  thresholdWarningText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#c2413b',
-    lineHeight: 15,
   },
   emptyChartContainer: {
     height: 180,
