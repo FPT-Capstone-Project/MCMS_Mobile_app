@@ -201,7 +201,7 @@ export default function MushroomsScreen() {
                   Thời gian nuôi trồng: {selectedMushroom.growing_days} ngày
                 </AppText>
                 <AppText variant="label" weight="bold" color={theme.colors.primary[600]}>
-                  {formatVND(selectedMushroom.price)} / phôi
+                  Giá phôi nấm: {formatVND(selectedMushroom.price)} / khay
                 </AppText>
               </View>
             </View>

@@ -80,12 +80,13 @@ export function CompletedOrderReportModal({
   const [loading, setLoading] = useState(false);
   const [loadingSections, setLoadingSections] = useState<Record<string, boolean>>({});
   const [expandedSections, setExpandedSections] = useState<Record<number, number | null>>({});
+  const [environmentErrors, setEnvironmentErrors] = useState<Record<number, boolean>>({});
   const requestedSections = useRef(new Set<string>());
 
   useEffect(() => {
     if (!visible || orderId === null) return;
     let mounted = true;
-    requestedSections.current.clear();
+    requestedSections.current = new Set();
     void Promise.resolve().then(async () => {
       if (mounted) {
         setLoading(true);
@@ -98,7 +99,7 @@ export function CompletedOrderReportModal({
     })
       .finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
-  }, [cultivation, orderId, visible]);
+  }, [orderId, visible]);
 
   const completedSessions = useMemo(
     () => (cultivation?.sessions ?? []).filter((session) => session.status === 'COMPLETED'),
@@ -120,21 +121,26 @@ export function CompletedOrderReportModal({
     if (section !== 2 && section !== 3 && section !== 4) return;
     const key = section === 2 ? `progress:${orderId}` : `${section}:${session.session_id}`;
     if (requestedSections.current.has(key) || orderId === null) return;
-    requestedSections.current.add(key);
+    const requests = requestedSections.current;
+    requests.add(key);
     setLoadingSections((current) => ({ ...current, [key]: true }));
-    const finish = () => setLoadingSections((current) => ({ ...current, [key]: false }));
+    const finish = () => {
+      if (requests === requestedSections.current) setLoadingSections((current) => ({ ...current, [key]: false }));
+    };
     if (section === 2) {
       void orderRepository.getCustomerCultivationProgress(orderId)
         .then(setProgressHistory)
         .catch(() => setProgressHistory([]))
         .finally(finish);
     } else if (section === 3) {
+      setEnvironmentErrors((current) => ({ ...current, [session.session_id]: false }));
       void orderRepository.getSessionEnvironmentReport(
         session.session_id,
         session.mushroom_type_id,
         session.start_at,
         session.end_at
       ).then((environmentReport) => {
+        if (requests !== requestedSections.current) return;
         setSessionData((current) => ({
           ...current,
           [session.session_id]: {
@@ -142,6 +148,10 @@ export function CompletedOrderReportModal({
             environmentReport,
           },
         }));
+      }).catch(() => {
+        if (requests !== requestedSections.current) return;
+        requests.delete(key);
+        setEnvironmentErrors((current) => ({ ...current, [session.session_id]: true }));
       }).finally(finish);
     } else if (section === 4) {
       void orderRepository.getSessionInspectionCount(session.session_id)
@@ -168,7 +178,8 @@ export function CompletedOrderReportModal({
     setLoadingSections({});
     setSessionData({});
     setProgressHistory([]);
-    requestedSections.current.clear();
+    requestedSections.current = new Set();
+    setEnvironmentErrors({});
     onClose();
   };
 
@@ -257,7 +268,12 @@ export function CompletedOrderReportModal({
                       </View>
                     </ReportSection>
                     <ReportSection title="03 · Môi trường IoT" description="Nhiệt độ, độ ẩm và cảnh báo" expanded={expandedSections[session.session_id] === 3} onPress={() => toggleSection(session, 3)}>
-                      {loadingSections[`3:${session.session_id}`] ? <ActivityIndicator color={theme.colors.primary[600]} /> : environment ? (
+                      {loadingSections[`3:${session.session_id}`] ? <ActivityIndicator color={theme.colors.primary[600]} /> : environmentErrors[session.session_id] ? (
+                        <View>
+                          <AppText variant="caption" color={theme.colors.error.main}>Không tải được báo cáo môi trường của đợt nuôi trồng này.</AppText>
+                          <AppButton title="Thử lại" variant="outline" size="sm" onPress={() => loadSection(session, 3)} />
+                        </View>
+                      ) : environment?.points.some((point) => point.temperature_avg != null || point.humidity_avg != null) ? (
                         <>
                           <View style={styles.environmentMetrics}>
                             <Metric label="Nhiệt độ trung bình" value={environment.summary.averageTemperature == null ? '—' : `${environment.summary.averageTemperature.toFixed(1)} °C`} />
@@ -280,7 +296,7 @@ export function CompletedOrderReportModal({
                           />
                         </>
                       ) : (
-                        <AppText variant="caption" color={theme.colors.text.secondary}>Chưa có lịch sử môi trường cho đợt nuôi trồng này.</AppText>
+                        <AppText variant="caption" color={theme.colors.text.secondary}>Chưa ghi nhận nhiệt độ hoặc độ ẩm trong thời gian khay được gán cho đợt nuôi trồng này.</AppText>
                       )}
                     </ReportSection>
                     <ReportSection title="04 · Hoạt động chăm sóc" description="Nhật ký chăm sóc" expanded={expandedSections[session.session_id] === 4} onPress={() => toggleSection(session, 4)}>

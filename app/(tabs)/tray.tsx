@@ -57,6 +57,9 @@ export default function TrayScreen() {
   const { canControlIot } = useAuth();
   const [expectedTray, setExpectedTray] = useState<CustomerTrayCard | null>(null);
   const [racks, setRacks] = useState<CustomerFloorRack[]>([]);
+  const visibleRacks = canControlIot
+    ? racks
+    : racks.filter((rack) => rack.trays.some((tray) => tray.usage === 'MY_CULTIVATION'));
   const actionTray = actionTrayId === null ? undefined : racks.flatMap(rack => rack.trays).find(tray => tray.id === actionTrayId && isGrowing(tray));
   const [loadState, setLoadState] = useState<TrayLoadState>('loading');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -461,22 +464,17 @@ export default function TrayScreen() {
           </AppCard>
         ) : null}
 
-        {loadState === 'ready' && racks.length === 0 ? (
+        {loadState === 'ready' && visibleRacks.length === 0 ? (
           <AppCard elevation="xs" style={styles.emptyCard}>
             <Ionicons name="layers-outline" size={30} color={theme.colors.text.muted} />
             <AppText variant="bodySmall" color={theme.colors.text.secondary} align="center">
-              Hiện chưa có tầng khay đang hoạt động.
+              {canControlIot ? 'Hiện chưa có tầng khay đang hoạt động.' : 'Chưa có khay nào'}
             </AppText>
           </AppCard>
         ) : null}
 
         {loadState === 'ready'
-          ? racks
-            .filter((rack) => {
-              if (canControlIot) return true;
-              return rack.trays.some((tray) => tray.usage === 'MY_CULTIVATION');
-            })
-            .map((rack) => {
+          ? visibleRacks.map((rack) => {
               const rows = rackRows(rack);
               const rackWidth = Math.max(width - 32, (rows[0]?.length ?? 1) * (84 * fontScale + 8) - 8);
               return (
