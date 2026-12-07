@@ -39,9 +39,11 @@ export function OrderDeliveryActions({
   alreadySubmitted,
   complaintsReady,
   pickupCompletedAt,
+  onReceiptConfirmed,
 }: {
   orderId: number;
   deliverySelected: boolean;
+  onReceiptConfirmed: () => void;
   alreadySubmitted: boolean;
   complaintsReady: boolean;
   pickupCompletedAt: (string | null | undefined)[];
@@ -79,7 +81,7 @@ export function OrderDeliveryActions({
 
   return (
     <>
-      {deliverySelected && latest?.status !== 'DELIVERED' ? <ShipmentTrackingButton orderId={orderId} /> : null}
+      {deliverySelected && latest?.status !== 'DELIVERED' ? <ShipmentTrackingButton orderId={orderId} onReceiptConfirmed={onReceiptConfirmed} /> : null}
       {!submitted && !alreadySubmitted && complaintAt && complaintsReady ? (
         <ComplaintButton orderId={orderId} completedAt={complaintAt} onSubmitted={() => setSubmitted(true)} />
       ) : null}

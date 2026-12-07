@@ -115,6 +115,8 @@ export interface CustomerCultivationStatus {
     harvest_request_status?: string | null;
     scheduled_at?: string | null;
     delivery_address?: string | null;
+    shipment_id?: number | null;
+    shipment_status?: string | null;
     handover_completed_at?: string | null;
     harvest_date?: string | null;
     condition?: string | null;

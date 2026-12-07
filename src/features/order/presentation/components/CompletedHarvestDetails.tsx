@@ -1,3 +1,4 @@
+import { ConfirmPickupButton } from './ConfirmPickupButton';
 import React from 'react';
 import { ActivityIndicator, ScrollView } from 'react-native';
 import { AppBottomSheet, AppButton, AppText } from '../../../../shared/components';
@@ -11,9 +12,10 @@ export interface CompletedHarvestSelection {
   requestId?: number;
 }
 
-export function CompletedHarvestDetails({ selection, onClose }: {
+export function CompletedHarvestDetails({ selection, onClose, onConfirmed }: {
   selection: CompletedHarvestSelection;
   onClose: () => void;
+  onConfirmed?: () => void;
 }) {
   const { sessionId, orderId, requestId } = selection;
   const { currentData, isFetching, isError, refetch } = useGetAdminHarvestResultsQuery(orderId ?? null);
@@ -40,7 +42,10 @@ export function CompletedHarvestDetails({ selection, onClose }: {
           <AppText weight="bold">Bàn giao</AppText>
           <AppText>{harvest.harvest_method === 'PICKUP' ? 'Nhận tại trại' : harvest.harvest_method === 'DELIVERY' ? 'Giao hàng tận nơi' : 'Chưa ghi nhận phương thức nhận'}</AppText>
           {harvest.harvest_method === 'PICKUP' && harvest.scheduled_at && <AppText>Lịch hẹn: {time(harvest.scheduled_at)}</AppText>}
-          <AppText>{harvest.completed_at ? `Đã bàn giao lúc ${time(harvest.completed_at)}` : harvest.harvest_request_status === 'COMPLETED' ? 'Đã xác nhận bàn giao' : 'Chưa ghi nhận bàn giao'}</AppText>
+          {harvest.harvest_method === 'PICKUP' && <AppText>{harvest.confirmed_at ? `Khách đã nhận tại trại lúc ${time(harvest.confirmed_at)}` : 'Chờ xác nhận khách đã nhận nấm tại trại'}</AppText>}
+          {harvest.harvest_method === 'PICKUP' && harvest.status === 'COMPLETED' && !harvest.confirmed_at && !!harvest.harvest_request_id && (
+            <ConfirmPickupButton requestId={harvest.harvest_request_id} onConfirmed={() => { void refetch(); onConfirmed?.(); }} />
+          )}
           {harvest.harvest_method === 'DELIVERY' && !!shipmentOrder && (
             <ShipmentTracking orderId={shipmentOrder} cultivationOrder readOnly requestId={harvest.harvest_request_id ?? requestId} />
           )}

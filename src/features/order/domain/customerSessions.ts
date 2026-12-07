@@ -42,14 +42,17 @@ export function customerSessionNeedsReceivingFollowup(session: CustomerCultivati
 
 export function customerSessionMatchesFilter(
   session: CustomerCultivationSession,
-  filter: CustomerSessionFilter | 'RECEIVING_METHOD',
+  filter: CustomerSessionFilter | 'RECEIVING_METHOD' | 'SHIPMENTS',
 ): boolean {
   if (filter === 'ALL') return true;
-  if (filter === 'RECEIVING_METHOD') return customerSessionNeedsReceivingFollowup(session);
+  if (filter === 'RECEIVING_METHOD') return customerCanChooseHarvestMethod(session);
+  const awaitingDelivery = session.harvest_method === 'DELIVERY' &&
+    (session.shipment_id != null || session.status === 'COMPLETED') && session.shipment_status !== 'DELIVERED';
+  if (filter === 'SHIPMENTS') return awaitingDelivery;
   const status = session.status.toUpperCase();
   return filter === 'COMPLETED'
-    ? status === 'COMPLETED'
-    : !['COMPLETED', 'CANCELLED'].includes(status) && !customerSessionIsHarvestReady(session);
+    ? status === 'COMPLETED' && !awaitingDelivery
+    : !['COMPLETED', 'CANCELLED'].includes(status);
 }
 
 export function customerSessionTrayLabel(session: CustomerSession, tray: CustomerSessionTray): string {

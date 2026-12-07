@@ -7,6 +7,7 @@ import { theme } from '../../../../core/theme';
 import type { AdminHarvestRequest } from '../../../iot/domain/entities/Iot';
 import { iotRepository } from '../../../iot/data/repositories/IotRepository';
 import { AppButton, AppCard, AppEmptyState, AppHeader, AppText, ScreenContainer } from '../../../../shared/components';
+import { shipmentLabel } from '../../domain/shipment';
 import { ShipmentTrackingButton } from '../components/ShipmentTracking';
 import { useGetAdminShipmentsQuery } from '../../data/shipmentApi';
 import { AdminOrdersScreen } from './AdminOrdersScreen';
@@ -17,13 +18,13 @@ type TrackedOrder = { orderId: number; customerName: string; requests: AdminHarv
 
 const filters: { value: OrderFilter; label: string }[] = [
   { value: 'ALL', label: 'Tất cả' },
-  { value: 'DELIVERY_IN_PROGRESS', label: 'Đang vận chuyển' },
-  { value: 'PICKUP', label: 'Thu hoạch tại trại' },
   { value: 'WAITING_DELIVERY', label: 'Chờ giao hàng' },
-  { value: 'COMPLETED', label: 'Hoàn thành' },
+  { value: 'DELIVERY_IN_PROGRESS', label: 'Đã bàn giao vận chuyển' },
+  { value: 'PICKUP', label: 'Thu hoạch tại trại' },
+  { value: 'COMPLETED', label: 'Khách đã nhận' },
 ];
 
-function isCompleted(request: AdminHarvestRequest): boolean {
+function isHarvestCompleted(request: AdminHarvestRequest): boolean {
   return request.harvest_request_status.toUpperCase() === 'COMPLETED' ||
     request.session_status?.toUpperCase() === 'COMPLETED';
 }
@@ -36,6 +37,11 @@ function formatDate(value: string | null | undefined): string | null {
 
 export function OperatorOrdersScreen() {
   const [section, setSection] = useState<'harvest' | 'delivery'>('harvest');
+  const [deliveryFilter, setDeliveryFilter] = useState<OrderFilter>('ALL');
+  const openHandover = useCallback((method: 'DELIVERY' | 'PICKUP') => {
+    setDeliveryFilter(method === 'DELIVERY' ? 'WAITING_DELIVERY' : 'PICKUP');
+    setSection('delivery');
+  }, []);
   const tabs = (
     <View style={styles.sectionTabs}>
       {(['harvest', 'delivery'] as const).map((value) => (
@@ -52,14 +58,14 @@ export function OperatorOrdersScreen() {
   );
 
   return section === 'harvest'
-    ? <AdminOrdersScreen workflow="harvest" headerAccessory={tabs} />
-    : <DeliveryOrdersScreen headerAccessory={tabs} />;
+    ? <AdminOrdersScreen workflow="harvest" headerAccessory={tabs} onHandover={openHandover} />
+    : <DeliveryOrdersScreen initialFilter={deliveryFilter} headerAccessory={tabs} />;
 }
 
-function DeliveryOrdersScreen({ headerAccessory }: { headerAccessory: React.ReactNode }) {
+function DeliveryOrdersScreen({ headerAccessory, initialFilter }: { headerAccessory: React.ReactNode; initialFilter: OrderFilter }) {
   const router = useRouter();
   const [requests, setRequests] = useState<AdminHarvestRequest[]>([]);
-  const [filter, setFilter] = useState<OrderFilter>('ALL');
+  const [filter, setFilter] = useState<OrderFilter>(initialFilter);
   const [completedHarvest, setCompletedHarvest] = useState<CompletedHarvestSelection | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -91,16 +97,18 @@ function DeliveryOrdersScreen({ headerAccessory }: { headerAccessory: React.Reac
     void loadRequests();
   }, [loadRequests]));
 
+  const shipmentByRequest = useMemo(() => {
+    const latest = new Map<number, (typeof shipments)[number]>();
+    for (const shipment of shipments) {
+      if (shipment.harvest_request_id == null) continue;
+      const id = Number(shipment.harvest_request_id);
+      if ((latest.get(id)?.shipment_id ?? 0) < shipment.shipment_id) latest.set(id, shipment);
+    }
+    return latest;
+  }, [shipments]);
+
   const orders = useMemo(() => {
     const grouped = new Map<number, TrackedOrder>();
-    const latestShipmentByOrder = new Map<number, { shipment_id: number; status: string }>();
-    for (const shipment of shipments) {
-      const current = latestShipmentByOrder.get(shipment.order_id);
-      if (!current || shipment.shipment_id > current.shipment_id) {
-        latestShipmentByOrder.set(shipment.order_id, shipment);
-      }
-    }
-
     for (const request of requests) {
       const current = grouped.get(request.order_id);
       if (current) {
@@ -117,19 +125,23 @@ function DeliveryOrdersScreen({ headerAccessory }: { headerAccessory: React.Reac
     return [...grouped.values()]
       .filter((order) => {
         if (filter === 'ALL') return true;
-        if (filter === 'DELIVERY_IN_PROGRESS') {
-          const status = latestShipmentByOrder.get(order.orderId)?.status.toUpperCase();
-          return status === 'SHIPPED';
+        const active = order.requests.filter(request => request.harvest_request_status !== 'CANCELLED');
+        if (filter === 'PICKUP') return active.some(request => request.harvest_method === 'PICKUP' && !request.confirmed_at);
+        if (filter === 'COMPLETED') {
+          return active.length > 0 && active.every(request => request.harvest_method === 'PICKUP'
+            ? Boolean(request.confirmed_at)
+            : request.harvest_method === 'DELIVERY' && shipmentByRequest.get(Number(request.harvest_request_id))?.status === 'DELIVERED');
         }
-        if (filter === 'PICKUP') return !order.requests.every(isCompleted) && order.requests.some((request) => request.harvest_method === 'PICKUP');
-        if (filter === 'WAITING_DELIVERY') {
-          return latestShipmentByOrder.get(order.orderId)?.status.toUpperCase() === 'PENDING';
-        }
-        return order.requests.every(isCompleted);
+        return active.some(request => {
+          if (request.harvest_method !== 'DELIVERY') return false;
+          const status = shipmentByRequest.get(Number(request.harvest_request_id))?.status;
+          return filter === 'WAITING_DELIVERY' ? status === 'PENDING' : status === 'SHIPPED' || status === 'IN_TRANSIT';
+        });
       })
       .sort((left, right) => right.orderId - left.orderId);
-  }, [requests, shipments, filter]);
+  }, [requests, shipmentByRequest, filter]);
 
+  const needsShipments = ['WAITING_DELIVERY', 'DELIVERY_IN_PROGRESS', 'COMPLETED'].includes(filter);
   const refresh = async () => {
     setRefreshing(true);
     await Promise.all([loadRequests(), refetchShipments()]);
@@ -162,19 +174,26 @@ function DeliveryOrdersScreen({ headerAccessory }: { headerAccessory: React.Reac
                 <Ionicons name="receipt-outline" size={22} color={theme.colors.primary[600]} />
               </View>
               <AppText variant="captionMedium" weight="bold">Yêu cầu nhận nấm ({item.requests.length})</AppText>
-              {item.requests.map((request) => (
+              {item.requests.map((request) => {
+                const shipment = shipmentByRequest.get(Number(request.harvest_request_id));
+                const status = request.harvest_request_status === 'CANCELLED' ? 'Đã hủy yêu cầu'
+                  : request.harvest_method === 'DELIVERY'
+                    ? shipment ? (shipment.status === 'IN_TRANSIT' ? 'Đang vận chuyển' : shipmentLabel(shipment.status)) : 'Chờ tạo vận đơn'
+                    : request.confirmed_at ? 'Khách đã nhận tại trại' : 'Chờ khách đến nhận';
+                return (
                 <View key={request.harvest_request_id} style={styles.requestRow}>
                   <AppText variant="bodySmall">
                     Phiên #{request.session_id} · {request.harvest_method === 'DELIVERY' ? 'Giao hàng' : request.harvest_method === 'PICKUP' ? 'Thu hoạch tại trại' : 'Chưa chọn cách nhận'}
                   </AppText>
                   <AppText variant="caption" color={theme.colors.text.secondary}>
-                    {isCompleted(request) ? 'Đã hoàn thành' : `Trạng thái: ${request.harvest_request_status}`}
+                    {status}
                     {formatDate(request.scheduled_at) ? ` · ${formatDate(request.scheduled_at)}` : ''}
                   </AppText>
-                  {isCompleted(request) && <AppButton title="Xem thu hoạch và bàn giao" variant="outline" size="sm"
+                  {isHarvestCompleted(request) && <AppButton title="Xem thu hoạch và bàn giao" variant="outline" size="sm"
                     onPress={() => setCompletedHarvest({ sessionId: request.session_id, orderId: item.orderId, requestId: request.harvest_request_id })} />}
                 </View>
-              ))}
+                );
+              })}
               {item.requests.some((request) => request.harvest_method === 'DELIVERY') ? (
                 <ShipmentTrackingButton cultivationOrder orderId={item.orderId} />
               ) : null}
@@ -203,21 +222,21 @@ function DeliveryOrdersScreen({ headerAccessory }: { headerAccessory: React.Reac
                   <AppButton title="Thử lại" variant="outline" size="sm" onPress={() => void loadRequests()} />
                 </AppCard>
               ) : null}
-              {filter === 'WAITING_DELIVERY' && shipmentsError ? (
+              {needsShipments && shipmentsError ? (
                 <AppCard variant="outlined" style={styles.errorCard}>
                   <AppText variant="bodySmall" color={theme.colors.error.main}>Không tải được trạng thái vận đơn.</AppText>
                   <AppButton title="Thử lại" variant="outline" size="sm" onPress={() => void refetchShipments()} />
                 </AppCard>
               ) : null}
-              {!loading && !error && !(filter === 'WAITING_DELIVERY' && shipmentsError) ? (
+              {!loading && !error && !(needsShipments && shipmentsError) ? (
                 <AppText variant="caption">{orders.length} đơn hàng</AppText>
               ) : null}
             </View>
           }
           ListEmptyComponent={
-            loading || (filter === 'WAITING_DELIVERY' && shipmentsFetching)
+            loading || (needsShipments && shipmentsFetching)
               ? <ActivityIndicator color={theme.colors.primary[600]} />
-              : !error && !(filter === 'WAITING_DELIVERY' && shipmentsError)
+              : !error && !(needsShipments && shipmentsError)
                 ? <AppEmptyState
                     title="Không có đơn phù hợp"
                     description={filter === 'WAITING_DELIVERY'
@@ -228,7 +247,7 @@ function DeliveryOrdersScreen({ headerAccessory }: { headerAccessory: React.Reac
           }
         />
       </ScreenContainer>
-      {completedHarvest && <CompletedHarvestDetails selection={completedHarvest} onClose={() => setCompletedHarvest(null)} />}
+      {completedHarvest && <CompletedHarvestDetails selection={completedHarvest} onConfirmed={() => void loadRequests()} onClose={() => setCompletedHarvest(null)} />}
     </View>
   );
 }

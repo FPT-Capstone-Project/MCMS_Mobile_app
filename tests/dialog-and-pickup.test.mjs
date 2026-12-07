@@ -50,7 +50,7 @@ test('missing, cancelled, pending and unknown delivery statuses do not imply cus
 
 test('customers can confirm receipt only for eligible sessions with a shipment', () => {
   const session = {
-    status: 'HARVESTING',
+    status: 'COMPLETED',
     harvest_method: 'DELIVERY',
     harvest_request_id: 12,
     harvest_request_status: 'PENDING',
@@ -59,6 +59,9 @@ test('customers can confirm receipt only for eligible sessions with a shipment',
   assert.equal(shipmentDomain.canCustomerConfirmDeliveryReceipt(session, [
     { shipment_id: 2, harvest_request_id: 12, status: 'PENDING' },
     { shipment_id: 3, harvest_request_id: 13, status: 'DELIVERED' },
+  ]), false);
+  assert.equal(shipmentDomain.canCustomerConfirmDeliveryReceipt(session, [
+    { shipment_id: 2, harvest_request_id: 12, status: 'SHIPPED' },
   ]), true);
   assert.equal(shipmentDomain.canCustomerConfirmDeliveryReceipt(session, [
     { shipment_id: 3, harvest_request_id: 13, status: 'PENDING' },

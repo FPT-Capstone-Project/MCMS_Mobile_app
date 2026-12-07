@@ -122,12 +122,13 @@ function TrayStages({ session }: { session: CultivationSessionAdmin }) {
 export const AdminOrdersScreen: React.FC<{
   workflow?: 'cultivation' | 'harvest';
   headerAccessory?: React.ReactNode;
-}> = ({ workflow = 'cultivation', headerAccessory }) => {
+  onHandover?: (method: 'DELIVERY' | 'PICKUP') => void;
+}> = ({ workflow = 'cultivation', headerAccessory, onHandover }) => {
   const router = useRouter();
   const isHarvestWorkflow = workflow === 'harvest';
   const rentalStatusFilters = SESSION_FILTERS.filter(({ value }) =>
     isHarvestWorkflow
-      ? value === 'ALL' || HARVEST_SESSION_GROUPS.includes(value)
+      ? value === 'ALL' || (HARVEST_SESSION_GROUPS.includes(value) && !(onHandover && value === 'COMPLETED'))
       : value !== 'HARVEST_READY' && value !== 'HARVESTING',
   );
 
@@ -143,9 +144,9 @@ export const AdminOrdersScreen: React.FC<{
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [expandedOrder, setExpandedOrder] = useState<number | null>(null);
   const sessions = useMemo(() => allSessions.filter((session) =>
-    !isHarvestWorkflow || isHarvestSession(session) ||
+    !isHarvestWorkflow || (isHarvestSession(session) && !(onHandover && sessionGroup(session) === 'COMPLETED')) ||
       (sessionGroup(session) === 'CULTIVATING' && growthStage(session) === 'MATURATION'),
-  ), [allSessions, isHarvestWorkflow]);
+  ), [allSessions, isHarvestWorkflow, onHandover]);
 
   // UI states
   const [loading, setLoading] = useState(true);
@@ -1003,7 +1004,8 @@ export const AdminOrdersScreen: React.FC<{
           setHarvestModalVisible(false);
           setHarvestSession(null);
         }}
-        onSuccess={async () => {
+        onSuccess={async method => {
+          if (method && onHandover) { onHandover(method); return; }
           await fetchData();
         }}
       />

@@ -98,8 +98,7 @@ export function canCustomerConfirmDeliveryReceipt(
   if (
     session.harvest_method !== 'DELIVERY' ||
     !session.harvest_request_id ||
-    session.status !== 'HARVESTING' ||
-    ['COMPLETED', 'CANCELLED'].includes(session.harvest_request_status?.toUpperCase() ?? '') ||
+    session.harvest_request_status === 'CANCELLED' ||
     !shipment
   ) {
     return false;
