@@ -371,9 +371,16 @@ export class OrderRepository {
       const response = await axiosClient.get<{ data: CultivationEnvironmentSessionReport }>(
         API_ENDPOINTS.ENVIRONMENT_HISTORY.SESSION_REPORT(sessionId)
       );
-      return response.data?.data ?? null;
-    } catch {
-      return this.getEnvironmentReportFallback(sessionId, mushroomTypeId, startAt, endAt);
+      const report = response.data?.data;
+      if (!report || !Array.isArray(report.points)) {
+        throw new AppError('Dữ liệu báo cáo môi trường không hợp lệ.', 'API_ERROR');
+      }
+      return report;
+    } catch (error) {
+      if (!(error instanceof AppError) || ![404, 405].includes(error.statusCode ?? 0)) throw error;
+      const history = await this.getEnvironmentReportFallback(sessionId, mushroomTypeId, startAt, endAt);
+      if (!history) throw error;
+      return history;
     }
   }
 

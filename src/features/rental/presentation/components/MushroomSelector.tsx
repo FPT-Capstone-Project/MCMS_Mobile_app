@@ -137,7 +137,7 @@ export const MushroomSelector: React.FC<MushroomSelectorProps> = ({
                     {formatVND(variety.price)}
                   </AppText>
                   <AppText variant="caption" color={theme.colors.text.muted}>
-                    / phôi
+                    / khay
                   </AppText>
                 </View>
               </View>
