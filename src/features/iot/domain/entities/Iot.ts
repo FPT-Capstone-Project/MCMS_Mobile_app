@@ -329,6 +329,7 @@ export interface AdminHarvestRequest {
   delivery_address?: string | null;
   scheduled_at?: string | null;
   customer_note?: string | null;
+  confirmed_at?: string | null;
   harvest_request_status: string;
   session_status?: string;
 }

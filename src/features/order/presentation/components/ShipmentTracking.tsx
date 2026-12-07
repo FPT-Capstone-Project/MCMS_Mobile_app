@@ -1,3 +1,4 @@
+import { CustomerReceiptButton } from './CustomerReceiptButton';
 import { Ionicons } from '@expo/vector-icons';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import React, { useRef, useState } from 'react';
@@ -25,7 +26,7 @@ import {
 } from '../../domain/shipment';
 
 /** Lazy-load order-level tracking only when the user opens the sheet. */
-export function ShipmentTrackingButton({ orderId, cultivationOrder = false }: { orderId: number; cultivationOrder?: boolean }) {
+export function ShipmentTrackingButton({ orderId, cultivationOrder = false, onReceiptConfirmed }: { orderId: number; cultivationOrder?: boolean; onReceiptConfirmed?: () => void }) {
   const [visible, setVisible] = useState(false);
   return (
     <>
@@ -45,7 +46,7 @@ export function ShipmentTrackingButton({ orderId, cultivationOrder = false }: { 
             style={{ maxHeight: 520, flexShrink: 1 }}
             contentContainerStyle={{ paddingBottom: 16 }}
           >
-            <ShipmentTracking orderId={orderId} cultivationOrder={cultivationOrder} />
+            <ShipmentTracking orderId={orderId} cultivationOrder={cultivationOrder} onReceiptConfirmed={onReceiptConfirmed} />
           </ScrollView>
         </AppBottomSheet>
       )}
@@ -53,8 +54,8 @@ export function ShipmentTrackingButton({ orderId, cultivationOrder = false }: { 
   );
 }
 
-export function ShipmentTracking({ orderId, disabled = false, cultivationOrder = false, readOnly = false, requestId }: {
-  orderId: number; disabled?: boolean; cultivationOrder?: boolean; readOnly?: boolean; requestId?: number;
+export function ShipmentTracking({ orderId, disabled = false, cultivationOrder = false, readOnly = false, requestId, onReceiptConfirmed }: {
+  orderId: number; disabled?: boolean; cultivationOrder?: boolean; readOnly?: boolean; requestId?: number; onReceiptConfirmed?: () => void;
 }) {
   const { user } = useAuth();
   const canManage = !readOnly && (user?.role === 'ADMIN' || user?.role === 'FARM_OPERATOR');
@@ -302,6 +303,9 @@ export function ShipmentTracking({ orderId, disabled = false, cultivationOrder =
           <AppText color={theme.colors.text.secondary}>{shipment.address}</AppText>
           {!!shipment.harvest_request_id && shipment.status === 'PENDING' && <AppText>Chờ cập nhật thông tin vận chuyển · Yêu cầu #{shipment.harvest_request_id}</AppText>}
           {!!shipment.harvest_request_id && shipment.status === 'SHIPPED' && <AppText>Chờ khách xác nhận đã nhận nấm · Yêu cầu #{shipment.harvest_request_id}</AppText>}
+          {!readOnly && !disabled && user?.role === 'CUSTOMER' && shipment.harvest_request_id != null && shipment.status === 'SHIPPED' && (
+            <CustomerReceiptButton orderId={orderId} shipmentId={shipment.shipment_id} onConfirmed={onReceiptConfirmed} />
+          )}
           <AppText variant="caption">Đơn vị vận chuyển: {shipment.carrier || 'Chưa cập nhật'}</AppText>
           <AppText variant="caption">Mã vận đơn: {shipment.tracking_code || 'Chưa cập nhật'}</AppText>
           <AppText variant="caption">Phí giao hàng: {shipment.harvest_request_id && shipment.status === 'PENDING' ? 'Chưa cập nhật' : formatVND(Number(shipment.shipping_fee))}</AppText>

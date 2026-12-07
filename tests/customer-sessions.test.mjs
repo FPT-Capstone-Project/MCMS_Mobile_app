@@ -73,12 +73,25 @@ test('receiving-method filter includes harvest-ready sessions until handover is 
   assert.equal(customerSessionMatchesFilter(
     { ...eligible, harvest_method: 'DELIVERY' },
     'RECEIVING_METHOD',
-  ), true);
-  assert.equal(customerSessionMatchesFilter(eligible, 'GROWING'), false);
+  ), false);
+  assert.equal(customerSessionMatchesFilter(eligible, 'GROWING'), true);
   assert.equal(customerSessionMatchesFilter(
     { ...eligible, harvest_status: 'NOT_READY' },
     'GROWING',
   ), true);
+});
+
+test('delivery stays in shipments until receipt is confirmed', () => {
+  const session = { status: 'COMPLETED', harvest_method: 'DELIVERY', shipment_id: 42 };
+  const legacySummary = { status: 'COMPLETED', harvest_method: 'DELIVERY' };
+  assert.equal(customerSessionMatchesFilter(legacySummary, 'COMPLETED'), false);
+  assert.equal(customerSessionMatchesFilter(legacySummary, 'SHIPMENTS'), true);
+  for (const shipment_status of ['PENDING', 'SHIPPED']) {
+    assert.equal(customerSessionMatchesFilter({ ...session, shipment_status }, 'SHIPMENTS'), true);
+    assert.equal(customerSessionMatchesFilter({ ...session, shipment_status }, 'COMPLETED'), false);
+  }
+  assert.equal(customerSessionMatchesFilter({ ...session, shipment_status: 'DELIVERED' }, 'COMPLETED'), true);
+  assert.equal(customerSessionMatchesFilter({ ...session, shipment_status: 'DELIVERED' }, 'SHIPMENTS'), false);
 });
 
 test('receiving actions are blocked when a harvest exists or its state is unavailable', () => {

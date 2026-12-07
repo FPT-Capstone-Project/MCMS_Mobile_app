@@ -102,6 +102,7 @@ export const {
   useGetAdminHarvestResultsQuery,
   useGetAdminShipmentsQuery,
   useGetOrderShipmentsQuery,
+  useLazyGetOrderShipmentsQuery,
   useUpdateShipmentStatusMutation,
   useUpdateShipmentDetailsMutation,
   useCreateShipmentMutation,

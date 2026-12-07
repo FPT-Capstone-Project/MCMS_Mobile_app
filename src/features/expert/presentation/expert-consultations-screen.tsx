@@ -1,7 +1,7 @@
 import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { TreatmentHistory } from './TreatmentHistory';
 import { ConsultationChat } from './ConsultationChat';
-import { ExpertSessionContext } from './ExpertSessionContext';
+import { statusLabel } from '../../cultivation/domain/sessionWorkflow';
 import { ConsultationFilterSelect } from './ConsultationFilterSelect';
 import { matchesIssueStatus, type IssueStatusFilter } from './issue-status-filters';
 import { AppAlert as Alert, AppModal as Modal } from '../../../shared/components/feedback/AppDialog';
@@ -34,6 +34,17 @@ import {
   AppText,
   ScreenContainer,
 } from '../../../shared/components';
+
+const issueTypeLabels: Record<string, string> = {
+  DISEASE: 'Bệnh nấm',
+  CONTAMINATION: 'Nhiễm tạp',
+  QUALITY_FAILURE: 'Chất lượng',
+  DAMAGE: 'Hư hại',
+  OTHER: 'Khác',
+};
+const severityLabels: Record<string, string> = {
+  LOW: 'Nhẹ', MEDIUM: 'Vừa', HIGH: 'Nghiêm trọng',
+};
 
 function getErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -194,14 +205,14 @@ export function ExpertConsultationsScreen() {
     }
   };
 
-  const handleRespond = async (needsMoreInfo: boolean) => {
+  const handleRespond = async () => {
     if (!selectedConsultation) return;
     if (!diagnosis.trim()) {
       setDetailError('Vui lòng nhập nội dung chẩn đoán trước khi gửi.');
       return;
     }
-    if (!needsMoreInfo && !solution.trim()) {
-      setDetailError('Vui lòng nhập hướng xử lý hoặc chọn yêu cầu bổ sung thông tin.');
+    if (!solution.trim()) {
+      setDetailError('Vui lòng nhập hướng xử lý trước khi gửi.');
       return;
     }
 
@@ -212,8 +223,8 @@ export function ExpertConsultationsScreen() {
         selectedConsultation.consultation_id,
         {
           diagnosis: diagnosis.trim(),
-          solution: solution.trim() || undefined,
-          needsMoreInfo,
+          solution: solution.trim(),
+          needsMoreInfo: false,
         }
       );
       await Promise.all([
@@ -476,15 +487,14 @@ export function ExpertConsultationsScreen() {
                   <AppText weight="600">{selectedIssue.mushroom_name || 'Loại nấm chưa xác định'}</AppText>
                   {selectedIssue.tray_id != null && <AppText variant="bodySmall">Mã khay #{selectedIssue.tray_id}</AppText>}
                   <AppText variant="bodySmall">
-                    Loại sự cố: {selectedIssue.issue_type}{selectedIssue.severity ? ` · Mức độ: ${selectedIssue.severity}` : ''}
+                    Loại sự cố: {issueTypeLabels[selectedIssue.issue_type?.trim().toUpperCase()] ?? 'Chưa xác định'}{selectedIssue.severity ? ` · Mức độ: ${severityLabels[selectedIssue.severity.trim().toUpperCase()] ?? 'Chưa xác định'}` : ''}
                   </AppText>
                   {!!(selectedIssue.reported_stage || selectedIssue.growth_stage || selectedIssue.spawn_stage) && (
-                    <AppText variant="bodySmall">Giai đoạn: {selectedIssue.reported_stage || selectedIssue.growth_stage || selectedIssue.spawn_stage}</AppText>
+                    <AppText variant="bodySmall">Giai đoạn: {statusLabel(selectedIssue.reported_stage || selectedIssue.growth_stage || selectedIssue.spawn_stage)}</AppText>
                   )}
                   {selectedIssue.status === 'WAITING_EXPERT' && selectedConsultation.expert_id != null && (
                     <AppText variant="bodySmall">{selectedConsultation.diagnosis ? 'Chờ trang trại bổ sung' : 'Chuyên gia đang xem xét'}</AppText>
                   )}
-                  <ExpertSessionContext key={selectedIssue.issue_id} issueId={selectedIssue.issue_id} />
                 </AppCard>
 
                 {selectedConsultation.diagnosis ? (
@@ -552,20 +562,13 @@ export function ExpertConsultationsScreen() {
                       onChangeText={setSolution}
                       multiline
                       inputStyle={styles.multilineInput}
-                      helperText="Có thể bỏ trống khi kết thúc yêu cầu hoặc yêu cầu bổ sung thông tin."
+                      helperText="Có thể bỏ trống khi gửi kết luận và kết thúc yêu cầu."
                     />
                     <AppButton
                       title="Gửi chẩn đoán và hướng xử lý"
                       fullWidth
                       loading={actionLoading}
-                      onPress={() => void handleRespond(false)}
-                    />
-                    <AppButton
-                      title="Yêu cầu trang trại bổ sung thông tin"
-                      variant="outline"
-                      fullWidth
-                      disabled={actionLoading}
-                      onPress={() => void handleRespond(true)}
+                      onPress={() => void handleRespond()}
                     />
                     {canCloseDirectly &&
                       <AppButton title="Gửi kết luận và kết thúc yêu cầu" variant="outline" disabled={!diagnosis.trim() || actionLoading} onPress={() => void closeConsultation(diagnosis)} />}

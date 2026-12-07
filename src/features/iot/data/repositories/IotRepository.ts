@@ -1261,7 +1261,7 @@ export class IotRepository {
     try {
       const response = await axiosClient.post<{ data: HarvestItem; message?: string } | HarvestItem>(
         API_ENDPOINTS.HARVESTS.CREATE,
-        { sessionId: Number(sessionId), ...data }
+        { sessionId: Number(sessionId), ...data, notes: data.notes?.trim() ?? '' }
       );
       if ('data' in response.data && response.data.data) {
         return response.data.data;
@@ -1320,6 +1320,12 @@ export class IotRepository {
    * Start a planned harvest
    * POST /api/harvests/:id/start
    */
+  async confirmPickupReceipt(requestId: number): Promise<void> {
+    try {
+      await axiosClient.patch(API_ENDPOINTS.HARVEST_REQUESTS.DETAIL(requestId), { harvestMethod: 'PICKUP', pickupReceived: true });
+    } catch (error) { throw error instanceof AppError ? error : handleApiError(error); }
+  }
+
   async completeHarvestReceiving(requestId: number): Promise<void> {
     try {
       await axiosClient.post(API_ENDPOINTS.HARVEST_REQUESTS.COMPLETE(requestId));
