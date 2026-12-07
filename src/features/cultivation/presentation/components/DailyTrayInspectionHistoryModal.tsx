@@ -332,7 +332,7 @@ const DailyTrayInspectionHistoryModalContent: React.FC<{
               <View>
                 {inspections.map((item, index) => {
                   const stageConfig = (item.growthStage ? STAGE_LABELS[item.growthStage] : null) || {
-                    label: item.growthStage || 'Chưa cập nhật giai đoạn',
+                    label: 'Chưa cập nhật giai đoạn',
                     color: theme.colors.text.secondary,
                     bg: theme.colors.neutral[100],
                   };
