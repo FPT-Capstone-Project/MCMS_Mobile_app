@@ -1,1 +1,5 @@
-export { OperatorComplaintsScreen as default } from '../../src/features/order/presentation/screens/OperatorComplaintsScreen';
+import { Redirect } from 'expo-router';
+
+export default function OperatorComplaintsRoute() {
+  return <Redirect href="/(tabs)" />;
+}

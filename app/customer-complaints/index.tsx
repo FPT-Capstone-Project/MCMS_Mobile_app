@@ -1,1 +1,5 @@
-export { CustomerComplaintsScreen as default } from '../../src/features/order/presentation/screens/CustomerComplaintsScreen';
+import { Redirect } from 'expo-router';
+
+export default function CustomerComplaintsRoute() {
+  return <Redirect href="/(tabs)" />;
+}

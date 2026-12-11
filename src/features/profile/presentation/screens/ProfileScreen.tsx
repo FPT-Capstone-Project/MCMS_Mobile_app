@@ -22,6 +22,7 @@ import {
   AppInput,
   AppText,
   ScreenContainer,
+  VietnamAddressFields,
 } from '../../../../shared/components';
 
 /**
@@ -445,41 +446,9 @@ export function ProfileScreen() {
                       keyboardType="phone-pad"
                       textContentType="telephoneNumber"
                     />
-                    <AppInput
-                      label="Số nhà"
-                      placeholder="Nhập số nhà"
-                      value={profileForm.address.houseNumber}
-                      onChangeText={(houseNumber) => setProfileForm((current) => ({
-                        ...current,
-                        address: { ...current.address, houseNumber },
-                      }))}
-                    />
-                    <AppInput
-                      label="Tên đường"
-                      placeholder="Nhập tên đường"
-                      value={profileForm.address.street}
-                      onChangeText={(street) => setProfileForm((current) => ({
-                        ...current,
-                        address: { ...current.address, street },
-                      }))}
-                    />
-                    <AppInput
-                      label="Phường"
-                      placeholder="Nhập phường"
-                      value={profileForm.address.ward}
-                      onChangeText={(ward) => setProfileForm((current) => ({
-                        ...current,
-                        address: { ...current.address, ward },
-                      }))}
-                    />
-                    <AppInput
-                      label="Tỉnh/Thành phố"
-                      placeholder="Nhập tỉnh/thành phố"
-                      value={profileForm.address.province}
-                      onChangeText={(province) => setProfileForm((current) => ({
-                        ...current,
-                        address: { ...current.address, province },
-                      }))}
+                    <VietnamAddressFields
+                      value={profileForm.address}
+                      onChange={(address) => setProfileForm((current) => ({ ...current, address }))}
                     />
                     <AppText variant="caption" color={theme.colors.text.muted}>
                       Để trống số điện thoại hoặc địa chỉ nếu bạn muốn xóa thông tin đó.
