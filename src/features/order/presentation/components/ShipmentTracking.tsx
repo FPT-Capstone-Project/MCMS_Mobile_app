@@ -5,8 +5,9 @@ import React, { useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { theme } from '../../../../core/theme';
 import { formatVND } from '../../../../core/utils/currency';
-import { AppBottomSheet, AppButton, AppCard, AppInput, AppText } from '../../../../shared/components';
+import { AppBottomSheet, AppButton, AppCard, AppInput, AppText, VietnamAddressFields } from '../../../../shared/components';
 import { AppAlert } from '../../../../shared/components/feedback/AppDialog';
+import { emptyAddressParts, formatAddress, isAddressComplete } from '../../../../shared/utils/address';
 import { useAuth } from '../../../auth';
 import { ABOUT_US_INFO } from '../../../profile/data/policiesData';
 import {
@@ -71,7 +72,7 @@ export function ShipmentTracking({ orderId, disabled = false, cultivationOrder =
   const [showCreate, setShowCreate] = useState(false);
   const [recipientName, setRecipientName] = useState('');
   const [recipientPhone, setRecipientPhone] = useState('');
-  const [address, setAddress] = useState('');
+  const [addressParts, setAddressParts] = useState(emptyAddressParts);
   const [shippingFee, setShippingFee] = useState('0');
   const parsedFee = Number(shippingFee);
   const validFee = shippingFee.trim() !== '' && Number.isFinite(parsedFee) && parsedFee >= 0 && parsedFee <= 9999999999.99;
@@ -243,13 +244,13 @@ export function ShipmentTracking({ orderId, disabled = false, cultivationOrder =
   };
 
   const confirmCreate = () => {
-    AppAlert.alert('Tạo vận đơn giao hàng', `Tạo vận đơn cho ${recipientName.trim()}, ${recipientPhone.trim()}, tại ${address.trim()}? Phí giao hàng: ${formatVND(parsedFee)}. Chỉ tạo khi khách đã chọn giao hàng tận nhà.`, [
+    AppAlert.alert('Tạo vận đơn giao hàng', `Tạo vận đơn cho ${recipientName.trim()}, ${recipientPhone.trim()}, tại ${formatAddress(addressParts)}? Phí giao hàng: ${formatVND(parsedFee)}. Chỉ tạo khi khách đã chọn giao hàng tận nhà.`, [
       { text: 'Quay lại', style: 'cancel' },
       { text: 'Tạo vận đơn', onPress: async () => {
         if (busyRef.current || busy) return;
         busyRef.current = true;
         try {
-          await create({ orderId, recipientName: recipientName.trim(), recipientPhone: recipientPhone.trim(), address: address.trim(), shippingFee: parsedFee }).unwrap();
+          await create({ orderId, recipientName: recipientName.trim(), recipientPhone: recipientPhone.trim(), address: formatAddress(addressParts), shippingFee: parsedFee }).unwrap();
           setShowCreate(false);
           AppAlert.alert('Đã tạo vận đơn', 'Vận đơn đang ở trạng thái Chờ giao hàng.');
         } catch (error) { AppAlert.alert('Chưa tạo được vận đơn', shipmentError(error)); }
@@ -277,11 +278,15 @@ export function ShipmentTracking({ orderId, disabled = false, cultivationOrder =
           {showCreate && <>
             <AppInput label="Người nhận" value={recipientName} onChangeText={setRecipientName} maxLength={150} editable={!busy} />
             <AppInput label="Số điện thoại" value={recipientPhone} onChangeText={setRecipientPhone} maxLength={30} keyboardType="phone-pad" editable={!busy} />
-            <AppInput label="Địa chỉ giao hàng" value={address} onChangeText={setAddress} maxLength={2000} multiline editable={!busy} />
+            <VietnamAddressFields
+              value={addressParts}
+              onChange={setAddressParts}
+              disabled={busy}
+            />
             <AppInput label="Phí giao hàng (đồng)" value={shippingFee} onChangeText={setShippingFee} keyboardType="numeric" editable={!busy} />
             {!validFee && <AppText variant="caption" color={theme.colors.error.main}>Nhập số tiền từ 0 đến 9.999.999.999,99 đồng.</AppText>}
             <AppText variant="caption">Dùng để bổ sung vận đơn còn thiếu cho đơn giao tận nhà.</AppText>
-            <AppButton title="Tạo vận đơn" disabled={busy || !validFee || !recipientName.trim() || !recipientPhone.trim() || !address.trim()} onPress={confirmCreate} />
+            <AppButton title="Tạo vận đơn" disabled={busy || !validFee || !recipientName.trim() || !recipientPhone.trim() || !isAddressComplete(addressParts)} onPress={confirmCreate} />
           </>}
         </View>
       )}

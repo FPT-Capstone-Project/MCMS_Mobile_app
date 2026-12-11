@@ -11,8 +11,8 @@ import {
   View,
 } from 'react-native';
 import { theme } from '../../../../core/theme';
-import { AppButton, AppCard, AppInput, AppText } from '../../../../shared/components';
-import { formatAddress, parseAddress } from '../../../../shared/utils/address';
+import { AppButton, AppCard, AppInput, AppText, VietnamAddressFields } from '../../../../shared/components';
+import { formatAddress, isAddressComplete, parseAddress } from '../../../../shared/utils/address';
 import {
   formatVietnamDate,
   getCustomerPickupDateKeys,
@@ -97,9 +97,9 @@ export function HarvestReceivingModal({ visible, session, profileAddress, profil
     if (!method || saving) return;
     const deliveryAddress = formatAddress(addressParts);
     const scheduledAt = pickupDate && pickupTime ? toVietnamDateTime(pickupDate, pickupTime) : undefined;
-    if (method === 'DELIVERY' && Object.values(addressParts).some((part) => !part.trim())) {
+    if (method === 'DELIVERY' && !isAddressComplete(addressParts)) {
       setStep('address');
-      setError('Vui lòng nhập đầy đủ 4 phần địa chỉ nhận hàng.');
+      setError('Vui lòng nhập địa chỉ cụ thể, tỉnh/thành phố và phường/xã.');
       return;
     }
     if (method === 'PICKUP' && (!scheduledAt || !getCustomerPickupDateKeys(session?.harvest_ready_at).includes(pickupDate)
@@ -170,42 +170,15 @@ export function HarvestReceivingModal({ visible, session, profileAddress, profil
               <AppText variant="caption" color={theme.colors.text.secondary}>
                 {profileAddress.trim() ? 'Địa chỉ đang lưu trong hồ sơ. Hãy xác nhận hoặc sửa lại.' : 'Hồ sơ chưa có địa chỉ. Hãy nhập địa chỉ nhận nấm.'}
               </AppText>
-              <AppInput
-                label="Số nhà"
-                placeholder="Nhập số nhà"
-                value={addressParts.houseNumber}
-                onChangeText={(houseNumber) => { setAddressParts((current) => ({ ...current, houseNumber })); setError(null); }}
-                maxLength={100}
-                editable={!saving}
-                error={error ?? undefined}
-              />
-              <AppInput
-                label="Tên đường"
-                placeholder="Nhập tên đường"
-                value={addressParts.street}
-                onChangeText={(street) => { setAddressParts((current) => ({ ...current, street })); setError(null); }}
-                maxLength={200}
-                editable={!saving}
-              />
-              <AppInput
-                label="Phường"
-                placeholder="Nhập phường"
-                value={addressParts.ward}
-                onChangeText={(ward) => { setAddressParts((current) => ({ ...current, ward })); setError(null); }}
-                maxLength={200}
-                editable={!saving}
-              />
-              <AppInput
-                label="Tỉnh/Thành phố"
-                placeholder="Nhập tỉnh/thành phố"
-                value={addressParts.province}
-                onChangeText={(province) => { setAddressParts((current) => ({ ...current, province })); setError(null); }}
-                maxLength={200}
-                editable={!saving}
+              <VietnamAddressFields
+                value={addressParts}
+                onChange={(address) => { setAddressParts(address); setError(null); }}
+                disabled={saving}
+                error={error}
               />
               <AppButton title="Tiếp tục xác nhận địa chỉ" variant="primary" onPress={() => {
-                if (Object.values(addressParts).some((part) => !part.trim())) {
-                  setError('Vui lòng nhập đầy đủ 4 phần địa chỉ nhận hàng.');
+                if (!isAddressComplete(addressParts)) {
+                  setError('Vui lòng nhập địa chỉ cụ thể, tỉnh/thành phố và phường/xã.');
                   return;
                 }
                 setStep('review');

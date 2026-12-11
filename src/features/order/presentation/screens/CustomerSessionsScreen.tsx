@@ -20,14 +20,12 @@ import {
 } from '../../../cultivation/domain/sessionWorkflow';
 import type { CustomerTrayCard } from '../../../tray/domain/entities/Tray';
 import { CustomerTrayDetail } from '../../../tray/presentation/components/CustomerTrayDetail';
-import { useGetMyComplaintsQuery, type OrderComplaint } from '../../data/complaintApi';
 import { useGetAllCustomerSessionsQuery } from '../../data/customerSessionApi';
 import { orderRepository } from '../../data/repositories/OrderRepository';
 import { completedOrdersLast } from '../../domain/orderList';
 import { useCancelHarvestRequestMutation, useGetOrderShipmentsQuery, useLazyGetOrderShipmentsQuery } from '../../data/shipmentApi';
 import { CompletedOrderReportModal } from '../components/CompletedOrderReportModal';
 import { HarvestReceivingModal } from '../components/HarvestReceivingModal';
-import { OrderComplaintHistory } from '../components/OrderComplaintHistory';
 import { OrderDeliveryActions } from '../components/OrderDeliveryActions';
 import { SpawnProgressDetail } from '../components/SpawnProgressTimeline';
 import { canCustomerUpdateHarvestMethod } from '../../domain/harvestSchedule';
@@ -334,8 +332,6 @@ function OrderTimelineCard({
   cultivation,
   sessionDetails,
   sessionFilter,
-  complaints,
-  complaintsReady,
   accountId,
   onRetryCultivation,
   onReceiptConfirmed,
@@ -348,8 +344,6 @@ function OrderTimelineCard({
   cultivation: CultivationLoadState | undefined;
   sessionDetails: Map<number, CustomerSession>;
   sessionFilter: SessionTimelineFilter;
-  complaints: OrderComplaint[];
-  complaintsReady: boolean;
   accountId: string;
   onRetryCultivation: () => void;
   onReceiptConfirmed: (orderId: number) => void;
@@ -415,9 +409,6 @@ function OrderTimelineCard({
           onPress={() => onChooseReceiving(session)}
         />
       ))}
-      {sessionFilter !== 'RECEIVING_METHOD' && accountId && complaints.length > 0 ? (
-        <OrderComplaintHistory orderId={order.order_id} accountId={accountId} complaints={complaints} />
-      ) : null}
       {sessionFilter !== 'RECEIVING_METHOD' && completed ? (
         <AppButton
           title="Xem tổng kết đơn hàng"
@@ -464,13 +455,7 @@ function OrderTimelineCard({
       !['PENDING', 'CANCELLED'].includes(order.order_status) ? (
         <OrderDeliveryActions
           orderId={order.order_id}
-          alreadySubmitted={complaints.length > 0}
-          complaintsReady={complaintsReady}
           deliverySelected={deliverySelected}
-          onReceiptConfirmed={() => onReceiptConfirmed(order.order_id)}
-          pickupCompletedAt={sessions
-            .filter((session) => session.harvest_method === 'PICKUP' && session.harvest_request_status === 'COMPLETED')
-            .map((session) => session.handover_completed_at)}
         />
       ) : null}
       </>}
@@ -619,11 +604,6 @@ function CustomerOrderTimeline() {
     session: CultivationSession;
   } | null>(null);
   const {
-    currentData: complaints,
-    isError: complaintsError,
-    refetch: refetchComplaints,
-  } = useGetMyComplaintsQuery({ accountId }, { skip: !accountId, refetchOnMountOrArgChange: true });
-  const {
     currentData: sessionDetails = [],
     isLoading: sessionsLoading,
     isError: sessionsError,
@@ -635,15 +615,6 @@ function CustomerOrderTimeline() {
     },
     { skip: !accountId, refetchOnMountOrArgChange: true },
   );
-  const complaintsByOrder = useMemo(() => {
-    const grouped = new Map<number, OrderComplaint[]>();
-    for (const complaint of complaints ?? []) {
-      const current = grouped.get(complaint.order_id) ?? [];
-      current.push(complaint);
-      grouped.set(complaint.order_id, current);
-    }
-    return grouped;
-  }, [complaints]);
   const sessionDetailsById = useMemo(
     () => new Map(sessionDetails.map((session) => [session.session_id, session])),
     [sessionDetails],
@@ -758,12 +729,11 @@ function CustomerOrderTimeline() {
       await Promise.all([
         loadTimeline(),
         accountId ? refetchSessions() : Promise.resolve(),
-        accountId ? refetchComplaints() : Promise.resolve(),
       ]);
     } finally {
       setPulling(false);
     }
-  }, [accountId, refetchSessions, refetchComplaints, loadTimeline]);
+  }, [accountId, refetchSessions, loadTimeline]);
 
   return (
     <View style={styles.screen}>
@@ -811,12 +781,6 @@ function CustomerOrderTimeline() {
               />
             ))}
           </View>
-          {complaintsError ? (
-            <AppText variant="caption" color={theme.colors.error.main}>
-              Không tải được lịch sử khiếu nại. Hãy thử làm mới dữ liệu.
-            </AppText>
-          ) : null}
-
           {ordersError ? (
             <AppCard variant="outlined" style={styles.errorCard}>
               <AppText variant="bodySmall" color={theme.colors.error.main}>{ordersError}</AppText>
@@ -857,8 +821,6 @@ function CustomerOrderTimeline() {
                 cultivation={cultivationByOrder[order.order_id]}
                 sessionDetails={sessionDetailsById}
                 sessionFilter={sessionFilter}
-                complaints={complaintsByOrder.get(order.order_id) ?? []}
-                complaintsReady={Boolean(complaints) && !complaintsError}
                 accountId={accountId}
                 onRetryCultivation={() => void loadCultivationStatus(order.order_id)}
                 onReceiptConfirmed={(orderId) => void loadCultivationStatus(orderId)}

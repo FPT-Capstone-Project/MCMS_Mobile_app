@@ -173,15 +173,6 @@ const operatorActions: QuickActionItem[] = [
     iconBg: 'rgba(14, 165, 233, 0.1)',
     route: '/operator-orders',
   },
-  {
-    id: 'operator-complaints',
-    title: 'Khiếu nại đơn hàng',
-    desc: 'Xem danh sách khiếu nại từ khách hàng',
-    icon: 'alert-circle-outline',
-    iconColor: '#A65D17',
-    iconBg: '#FFF3E8',
-    route: '/operator-complaints',
-  },
 ];
 
 /**
@@ -200,7 +191,7 @@ export default function HomeScreen() {
   const groups = isStaff ? [
     { title: 'Giám sát & điều khiển', ids: ['control', 'auto', 'sensors', 'camera'] },
     { title: 'Quản lý nuôi trồng', ids: ['expert-support', 'mushrooms'] },
-    { title: 'Đơn hàng & dịch vụ', ids: ['operator-orders', 'operator-complaints'] },
+    { title: 'Đơn hàng & dịch vụ', ids: ['operator-orders'] },
   ] : [
     { title: 'Nuôi trồng', ids: ['rental', 'my-tray', 'mushrooms'] },
     { title: 'Đơn hàng & dịch vụ', ids: ['my-sessions', 'orders', 'notifications'] },
