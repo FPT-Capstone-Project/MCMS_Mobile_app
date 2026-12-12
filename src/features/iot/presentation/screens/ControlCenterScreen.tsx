@@ -142,12 +142,6 @@ export const ControlCenterScreen: React.FC = () => {
     currentRoomIdRef.current = roomId;
   };
 
-  // Find mapping for a specific floor number in the selected room
-  const getFloorForNumber = (floorNum: number): FloorMapping | undefined => {
-    if (!selectedRoomId) return undefined;
-    return floors.find((f) => f.room_id === selectedRoomId && f.floor_number === floorNum);
-  };
-
   const getMasterIdString = (id: number) => masters.find(master => master.id === id)?.masterId;
 
   // Get SSR channel object
@@ -368,11 +362,10 @@ export const ControlCenterScreen: React.FC = () => {
   const selectedRoomFloors = floors.filter(f => f.room_id === selectedRoomId)
     .sort((a, b) => a.floor_number - b.floor_number);
   const floorMaster = (floor?: FloorMapping) => roomMasters.find(master => master.id === floor?.master_id);
-  // These are the two manual valve controls supported by this screen.
-  const valves: Device[] = [1, 2].map(number => {
-    const floor = getFloorForNumber(number);
-    return { kind: 'valve', name: `Van tầng ${number}`, master: floorMaster(floor), channel: floor?.misting_ssr_channel };
-  });
+  const valves: Device[] = selectedRoomFloors.map(floor => ({
+    kind: 'valve', name: `Van tầng ${floor.floor_number}`,
+    master: floorMaster(floor), channel: floor.misting_ssr_channel,
+  }));
   const fans: Device[] = selectedRoomFloors.map(floor => ({
     kind: 'fan', name: floor.floor_name ? `Quạt ${floor.floor_name}` : `Quạt tầng ${floor.floor_number}`,
     master: floorMaster(floor), channel: floor.fan_ssr_channel, configure: () => handleOpenFanConfigModal(floor),

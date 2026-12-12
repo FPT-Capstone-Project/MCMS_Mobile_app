@@ -50,6 +50,7 @@ export interface ExpertConsultation {
   expert_name?: string | null;
   diagnosis?: string | null;
   solution?: string | null;
+  knowledge_id?: number | string | null;
   question: string;
   issue_title: string;
   issue_type?: string | null;

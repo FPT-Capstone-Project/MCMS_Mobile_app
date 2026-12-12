@@ -7,7 +7,7 @@ import {
 } from 'react-native';
 import { theme } from '../../../../core/theme';
 import { AppText } from '../../../../shared/components/primitives/AppText';
-import { TierLevel, Tray, TrayId } from '../../domain/entities/Tray';
+import { Tray, TrayId } from '../../domain/entities/Tray';
 
 export interface RackVisualizerProps {
   trays: Tray[];
@@ -189,8 +189,7 @@ export const RackVisualizer: React.FC<RackVisualizerProps> = ({
   onSelectTray,
   onDisabledTrayPress,
 }) => {
-  // Group trays by tiers: 3, 2, 1 (ordered top to bottom)
-  const tiers: TierLevel[] = [3, 2, 1];
+  const tiers = [...new Set(trays.map(tray => tray.tier))].sort((a, b) => b - a);
 
   return (
     <View style={styles.container}>
@@ -198,7 +197,7 @@ export const RackVisualizer: React.FC<RackVisualizerProps> = ({
       <View style={styles.rackFrameHeader}>
         <View style={styles.frameDot} />
         <AppText variant="captionMedium" color={theme.colors.text.secondary}>
-          GIÁ ĐỠ KHAY THÔNG MINH (3 TẦNG × 3 KHAY)
+          GIÁ ĐỠ KHAY THÔNG MINH ({tiers.length} TẦNG · {trays.length} KHAY)
         </AppText>
         <View style={styles.frameDot} />
       </View>

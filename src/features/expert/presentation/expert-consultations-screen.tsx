@@ -8,7 +8,7 @@ import { AppAlert as Alert, AppModal as Modal } from '../../../shared/components
 import { Ionicons } from '@expo/vector-icons';
 import { TicketConclusion, TicketHeading, TicketPhotoPreview, TicketReport, ticketStyles } from './TicketDetails';
 import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -35,13 +35,8 @@ import {
   ScreenContainer,
 } from '../../../shared/components';
 
-const issueTypeLabels: Record<string, string> = {
-  DISEASE: 'Bệnh nấm',
-  CONTAMINATION: 'Nhiễm tạp',
-  QUALITY_FAILURE: 'Chất lượng',
-  DAMAGE: 'Hư hại',
-  OTHER: 'Khác',
-};
+import { issueTypeLabels } from './IssueTypeSelect';
+
 const severityLabels: Record<string, string> = {
   LOW: 'Nhẹ', MEDIUM: 'Vừa', HIGH: 'Nghiêm trọng',
 };
@@ -91,6 +86,7 @@ export function ExpertConsultationsScreen() {
   const [selectedIssue, setSelectedIssue] = useState<ExpertIssue | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [suggestion, setSuggestion] = useState('');
   const [diagnosis, setDiagnosis] = useState('');
   const [solution, setSolution] = useState('');
   const [reviewComment, setReviewComment] = useState('');
@@ -148,6 +144,7 @@ export function ExpertConsultationsScreen() {
     setDetailError(null);
     setSelectedConsultation(consultation);
     setSelectedIssue(null);
+    setSuggestion('');
     setDiagnosis('');
     setSolution('');
     setReviewComment('');
@@ -211,11 +208,6 @@ export function ExpertConsultationsScreen() {
       setDetailError('Vui lòng nhập nội dung chẩn đoán trước khi gửi.');
       return;
     }
-    if (!solution.trim()) {
-      setDetailError('Vui lòng nhập hướng xử lý trước khi gửi.');
-      return;
-    }
-
     setActionLoading(true);
     setDetailError(null);
     try {
@@ -223,7 +215,7 @@ export function ExpertConsultationsScreen() {
         selectedConsultation.consultation_id,
         {
           diagnosis: diagnosis.trim(),
-          solution: solution.trim(),
+          solution: solution.trim() || undefined,
           needsMoreInfo: false,
         }
       );
@@ -232,7 +224,10 @@ export function ExpertConsultationsScreen() {
         loadConsultations(true),
       ]);
     } catch (error: unknown) {
-      setDetailError(getErrorMessage(error, 'Không thể gửi phản hồi chẩn đoán.'));
+      const message = getErrorMessage(error, 'Không thể gửi phản hồi chẩn đoán.');
+      setDetailError(message.includes('solution is required')
+        ? 'Chưa có hướng xử lý phù hợp trong kho kiến thức. Vui lòng nhập hướng xử lý.'
+        : message);
     } finally {
       setActionLoading(false);
     }
@@ -310,8 +305,24 @@ export function ExpertConsultationsScreen() {
   const readOnly = selectedIssue?.status === 'RESOLVED' ||
     selectedConsultation?.issue_status === 'RESOLVED';
   const canRespond =
-    !readOnly && selectedConsultation?.status === 'IN_PROGRESS' && assignedToCurrentUser;
-  const canCloseDirectly = canRespond && selectedIssue != null &&
+    selectedIssue?.status === 'WAITING_EXPERT' && (
+      (selectedConsultation?.status === 'PENDING' && selectedConsultation.expert_id == null) ||
+      (selectedConsultation?.status === 'IN_PROGRESS' && assignedToCurrentUser)
+    );
+  const suggestionIssueId = canRespond ? selectedIssue?.issue_id : undefined;
+  useEffect(() => {
+    let active = true;
+    if (suggestionIssueId != null) {
+      expertConsultationRepository.getSuggestedSolution(suggestionIssueId).then(solution => {
+        if (active) setSuggestion(solution ?? 'Chưa tìm thấy hướng xử lý phù hợp.');
+      }).catch(() => {
+        if (active) setSuggestion('Chưa tải được gợi ý từ kho kiến thức.');
+      });
+    }
+    return () => { active = false; };
+  }, [suggestionIssueId]);
+
+  const canCloseDirectly = canRespond && assignedToCurrentUser && selectedIssue != null &&
     !selectedConsultation?.treatments?.length &&
     !['WAITING_REVIEW', 'MONITORING', 'RESOLVED'].includes(selectedIssue.status);
   const latestTreatment =
@@ -487,7 +498,7 @@ export function ExpertConsultationsScreen() {
                   <AppText weight="600">{selectedIssue.mushroom_name || 'Loại nấm chưa xác định'}</AppText>
                   {selectedIssue.tray_id != null && <AppText variant="bodySmall">Mã khay #{selectedIssue.tray_id}</AppText>}
                   <AppText variant="bodySmall">
-                    Loại sự cố: {issueTypeLabels[selectedIssue.issue_type?.trim().toUpperCase()] ?? 'Chưa xác định'}{selectedIssue.severity ? ` · Mức độ: ${severityLabels[selectedIssue.severity.trim().toUpperCase()] ?? 'Chưa xác định'}` : ''}
+                    Loại sự cố: {issueTypeLabels[selectedIssue.issue_type?.trim().toUpperCase()] ?? (selectedIssue.issue_type || 'Chưa xác định')}{selectedIssue.severity ? ` · Mức độ: ${severityLabels[selectedIssue.severity.trim().toUpperCase()] ?? 'Chưa xác định'}` : ''}
                   </AppText>
                   {!!(selectedIssue.reported_stage || selectedIssue.growth_stage || selectedIssue.spawn_stage) && (
                     <AppText variant="bodySmall">Giai đoạn: {statusLabel(selectedIssue.reported_stage || selectedIssue.growth_stage || selectedIssue.spawn_stage)}</AppText>
@@ -555,6 +566,10 @@ export function ExpertConsultationsScreen() {
                       multiline
                       inputStyle={styles.multilineInput}
                     />
+                    {!!suggestion && <View>
+                      <AppText variant="label" weight="bold">Gợi ý từ kho kiến thức đã duyệt</AppText>
+                      <AppText variant="bodySmall" selectable>{suggestion}</AppText>
+                    </View>}
                     <AppInput
                       label="Hướng xử lý"
                       placeholder="Đề xuất biện pháp xử lý cho trang trại"
@@ -562,10 +577,10 @@ export function ExpertConsultationsScreen() {
                       onChangeText={setSolution}
                       multiline
                       inputStyle={styles.multilineInput}
-                      helperText="Có thể bỏ trống khi gửi kết luận và kết thúc yêu cầu."
+                      helperText="Hệ thống ưu tiên hướng xử lý phù hợp trong kho kiến thức đã duyệt. Nếu chưa có kết quả, hãy nhập hướng xử lý."
                     />
                     <AppButton
-                      title="Gửi chẩn đoán và hướng xử lý"
+                      title="Gửi hướng xử lý và đóng sự cố"
                       fullWidth
                       loading={actionLoading}
                       onPress={() => void handleRespond()}

@@ -60,33 +60,14 @@ export const SensorDetailScreen: React.FC = () => {
     );
   }, [chartHistory]);
 
-  // Map Node address to floor information:
-  // Node 1 -> Tầng 1, Node 2 -> Tầng 2, omit Tầng 3
-  const getFloorInfo = useCallback(
-    (nodeId: number) => {
-      const matched = floors.find((f) => f.node_address === nodeId);
-      if (nodeId === 1) {
-        return {
-          label: 'Tầng 1',
-          floorName: matched?.floor_name || 'Tầng 1',
-          floorNumber: 1,
-        };
-      }
-      if (nodeId === 2) {
-        return {
-          label: 'Tầng 2',
-          floorName: matched?.floor_name || 'Tầng 2',
-          floorNumber: 2,
-        };
-      }
-      return {
-        label: matched ? `Tầng ${matched.floor_number}` : `Tầng ${nodeId}`,
-        floorName: matched?.floor_name,
-        floorNumber: matched?.floor_number ?? nodeId,
-      };
-    },
-    [floors]
-  );
+  const getFloorInfo = (sensor: IotSensor) => {
+    const master = masters.find(item => item.masterId === sensor.masterId);
+    const floor = floors.find(item => item.master_id === master?.id && item.node_address === sensor.nodeId);
+    return {
+      label: floor ? `Tầng ${floor.floor_number}` : 'Chưa gán tầng',
+      floorName: floor?.floor_name,
+    };
+  };
 
   const refetchLive = liveEnvironment.refetch;
 
@@ -106,14 +87,8 @@ export const SensorDetailScreen: React.FC = () => {
         setSelectedMasterId(firstMasterId);
 
         const sensorsData = await iotRepository.getMasterSensors(firstMasterId);
-        // Only keep Tầng 1 (Node 1) and Tầng 2 (Node 2); omit Tầng 3 (Node 3)
-        const filteredSensors = sensorsData.filter((s) => s.nodeId === 1 || s.nodeId === 2);
-        setSensors(filteredSensors);
-        if (filteredSensors.length > 0) {
-          setSelectedSensor(filteredSensors[0]);
-        } else {
-          setSelectedSensor(null);
-        }
+        setSensors(sensorsData);
+        setSelectedSensor(sensorsData[0] ?? null);
       }
     } catch (err: unknown) {
       Alert.alert(
@@ -149,14 +124,8 @@ export const SensorDetailScreen: React.FC = () => {
     setSelectedMasterId(masterId);
     try {
       const sensorsData = await iotRepository.getMasterSensors(masterId);
-      // Only keep Tầng 1 (Node 1) and Tầng 2 (Node 2); omit Tầng 3 (Node 3)
-      const filteredSensors = sensorsData.filter((s) => s.nodeId === 1 || s.nodeId === 2);
-      setSensors(filteredSensors);
-      if (filteredSensors.length > 0) {
-        setSelectedSensor(filteredSensors[0]);
-      } else {
-        setSelectedSensor(null);
-      }
+      setSensors(sensorsData);
+      setSelectedSensor(sensorsData[0] ?? null);
     } catch {
       // Ignore
     }
@@ -172,9 +141,8 @@ export const SensorDetailScreen: React.FC = () => {
   useRealtimeRefresh('iot:sensor.updated', async () => {
     const readings = await iotRepository.getMasterSensors(selectedMasterId);
     if (currentMaster.current !== selectedMasterId) return;
-    const visible = readings.filter(sensor => sensor.nodeId === 1 || sensor.nodeId === 2);
-    setSensors(visible);
-    setSelectedSensor(previous => visible.find(sensor => sensor.nodeId === previous?.nodeId && sensor.sensorId === previous.sensorId) ?? visible[0] ?? null);
+    setSensors(readings);
+    setSelectedSensor(previous => readings.find(sensor => sensor.nodeId === previous?.nodeId && sensor.sensorId === previous.sensorId) ?? readings[0] ?? null);
     await refetchLive();
   }, room);
   useRealtimeRefresh('iot:master.status.updated', async () => setMasters(await iotRepository.getMasters()), room);
@@ -312,7 +280,7 @@ export const SensorDetailScreen: React.FC = () => {
             </ScrollView>
           </View>
 
-          {/* Sensors of Selected Master - Only Tầng 1 & Tầng 2 */}
+          {/* Sensors of Selected Master */}
           {sensors.length > 0 && (
             <View style={styles.selectorGroup}>
               <AppText variant="label" color={theme.colors.text.muted}>
@@ -322,7 +290,7 @@ export const SensorDetailScreen: React.FC = () => {
                 {sensors.map((s) => {
                   const isSel =
                     selectedSensor?.nodeId === s.nodeId && selectedSensor?.sensorId === s.sensorId;
-                  const floorInfo = getFloorInfo(s.nodeId);
+                  const floorInfo = getFloorInfo(s);
                   return (
                     <Pressable
                       key={`${s.nodeId}_${s.sensorId}`}
@@ -354,11 +322,11 @@ export const SensorDetailScreen: React.FC = () => {
               <View style={styles.cardHeaderRow}>
                 <View>
                   <AppText variant="title" weight="bold">
-                    {getFloorInfo(selectedSensor.nodeId).label} — Cảm biến {selectedSensor.sensorId}
+                    {getFloorInfo(selectedSensor).label} — Cảm biến {selectedSensor.sensorId}
                   </AppText>
                   <AppText variant="caption" color={theme.colors.text.secondary}>
-                    {getFloorInfo(selectedSensor.nodeId).floorName
-                      ? `${getFloorInfo(selectedSensor.nodeId).floorName} • `
+                    {getFloorInfo(selectedSensor).floorName
+                      ? `${getFloorInfo(selectedSensor).floorName} • `
                       : ''}
                     Phần cứng: Node #{selectedSensor.nodeId} • Master: {selectedSensor.masterId}
                   </AppText>
@@ -448,7 +416,7 @@ export const SensorDetailScreen: React.FC = () => {
           ) : (
             <View style={styles.emptyCard}>
               <AppText variant="bodySmall" color={theme.colors.text.secondary}>
-                Không tìm thấy cảm biến hợp lệ cho Tầng 1 hoặc Tầng 2 trên Master này.
+                Không tìm thấy cảm biến trên Master này.
               </AppText>
             </View>
           )}

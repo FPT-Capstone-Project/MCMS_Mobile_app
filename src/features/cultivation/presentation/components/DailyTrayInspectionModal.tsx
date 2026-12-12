@@ -1,3 +1,4 @@
+import { IssueTypeSelect } from '../../../expert/presentation/IssueTypeSelect';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -68,7 +69,9 @@ function TrayWorkflow({
   const [mushroomCondition, setMushroomCondition] = useState(DEFAULT_MUSHROOM_CONDITION);
   const [notes, setNotes] = useState('');
   const [title, setTitle] = useState('');
+  const [otherType, setOtherType] = useState('');
   const [type, setType] = useState('DISEASE');
+  const submittedType = type === 'OTHER' ? otherType.trim() : type;
   const [severity, setSeverity] = useState('MEDIUM');
   const [question, setQuestion] = useState<string | null>(null);
   const [photos, setPhotos] = useState<ImagePicker.ImagePickerAsset[]>([]);
@@ -122,6 +125,7 @@ function TrayWorkflow({
     setPhotos([]);
     setQuestion(null);
     setTitle('');
+    setOtherType('');
     setType('DISEASE');
     setSeverity('MEDIUM');
     setNotes('');
@@ -272,7 +276,7 @@ function TrayWorkflow({
         let id = issueId;
         if (!id) {
           const issue = await trayQr.issue(
-            { qr_token: token, issue_type: type, severity, title, description: notes },
+            { qr_token: token, issue_type: submittedType, severity, title, description: notes },
             photos
           );
           id = issue.issue_id;
@@ -510,25 +514,8 @@ function TrayWorkflow({
                     onChangeText={setTitle}
                     maxLength={255}
                   />
-                  <AppText weight="bold">Loại sự cố</AppText>
-                  <View style={styles.row}>
-                    {Object.entries({
-                      DISEASE: 'Bệnh nấm',
-                      CONTAMINATION: 'Nhiễm tạp',
-                      QUALITY_FAILURE: 'Chất lượng',
-                      DAMAGE: 'Hư hại',
-                      OTHER: 'Khác',
-                    }).map(([key, label]) => (
-                      <AppButton
-                        key={key}
-                        size="sm"
-                        title={label}
-                        variant={type === key ? 'primary' : 'outline'}
-                        disabled={lockedForm}
-                        onPress={() => setType(key)}
-                      />
-                    ))}
-                  </View>
+                  <IssueTypeSelect value={type} onChange={setType} other={otherType}
+                    onChangeOther={setOtherType} disabled={lockedForm} />
                   <AppText weight="bold">Mức độ</AppText>
                   <View style={styles.row}>
                     {Object.entries({ LOW: 'Nhẹ', MEDIUM: 'Vừa', HIGH: 'Nghiêm trọng' }).map(
@@ -601,7 +588,7 @@ function TrayWorkflow({
                   busy ||
                   (action === 'growth'
                     ? !stage
-                    : !title.trim() || !type.trim() || !notes.trim() || !(question ?? notes).trim())
+                    : !title.trim() || !submittedType || !notes.trim() || !(question ?? notes).trim())
                 }
                 onPress={() => {
                   if (action === 'issue') return void submit();
