@@ -1,3 +1,4 @@
+import { IssueTypeSelect } from './IssueTypeSelect';
 import { AppModal as Modal } from '../../../shared/components/feedback/AppDialog';
 import React, { useEffect, useRef, useState } from 'react';
 import type { ImagePickerAsset } from 'expo-image-picker';
@@ -28,6 +29,8 @@ export function RequestExpertModal({
   const [photo, setPhoto] = useState<ImagePickerAsset | null>(null);
   const [severity, setSeverity] = useState('MEDIUM');
   const [issueType, setIssueType] = useState('DISEASE');
+  const [otherType, setOtherType] = useState('');
+  const submittedType = issueType === 'OTHER' ? otherType.trim() : issueType;
   const [issue, setIssue] = useState<ExpertIssue | null>(null);
   const [checking, setChecking] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -82,7 +85,7 @@ export function RequestExpertModal({
     router.push({ pathname: '/expert-support', params: { issueId: String(id) } });
   };
   const submit = async () => {
-    if (lock.current || !title.trim() || !description.trim() || !question.trim()) return;
+    if (lock.current || !submittedType || !title.trim() || !description.trim() || !question.trim()) return;
     lock.current = true;
     setBusy(true);
     setError('');
@@ -95,7 +98,7 @@ export function RequestExpertModal({
           spawnInspectionId: context.spawnInspectionId,
           title: title.trim(),
           description: description.trim(),
-          issueType,
+          issueType: submittedType,
           severity,
         }));
       setIssue(created); // Keep the saved issue if the consultation request fails.
@@ -158,23 +161,8 @@ export function RequestExpertModal({
               maxLength={255}
               placeholder="Ví dụ: Nấm xuất hiện đốm bất thường"
             />
-            <AppText weight="semibold">Loại vấn đề</AppText>
-            <View style={styles.choices}>
-              {[
-                ['DISEASE', 'Dấu hiệu bệnh'],
-                ['CONTAMINATION', 'Nhiễm tạp'],
-                ['QUALITY_FAILURE', 'Chất lượng'],
-                ['OTHER', 'Khác'],
-              ].map(([value, label]) => (
-                <AppButton
-                  key={value}
-                  title={label}
-                  size="sm"
-                  variant={issueType === value ? 'primary' : 'outline'}
-                  onPress={() => setIssueType(value)}
-                />
-              ))}
-            </View>
+            <IssueTypeSelect value={issueType} onChange={setIssueType} other={otherType}
+              onChangeOther={setOtherType} disabled={busy} />
             <AppText weight="semibold">Mức độ ảnh hưởng</AppText>
             <View style={styles.choices}>
               {[
@@ -211,7 +199,7 @@ export function RequestExpertModal({
             <AppButton
               title="Gửi yêu cầu"
               loading={busy}
-              disabled={!title.trim() || !description.trim() || !question.trim()}
+              disabled={!submittedType || !title.trim() || !description.trim() || !question.trim()}
               onPress={submit}
             />
           </>

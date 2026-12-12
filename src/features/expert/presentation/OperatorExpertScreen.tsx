@@ -289,7 +289,7 @@ function IssueDetail({ id, onClose }: { id: string; onClose: () => void }) {
                   <AppText selectable><AppText weight="bold">Chẩn đoán / phản hồi: </AppText>{consultation.diagnosis}</AppText>
                 )}
                 {!!consultation.solution && (
-                  <AppText selectable><AppText weight="bold">Hướng dẫn xử lý: </AppText>{consultation.solution}</AppText>
+                  <AppText selectable><AppText weight="bold">{consultation.knowledge_id != null ? 'Hướng xử lý từ kho kiến thức đã duyệt: ' : 'Hướng dẫn xử lý: '}</AppText>{consultation.solution}</AppText>
                 )}
               </AppCard>
             )}
