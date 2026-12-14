@@ -410,7 +410,7 @@ export const ControlCenterScreen: React.FC = () => {
           {busy && <ActivityIndicator accessibilityLabel="Đang chờ phản hồi" color="#287A3E" />}
           {state != null ?
             <Switch accessibilityLabel={name} disabled={disabled} value={state === 'ON'} onValueChange={value => send(value ? 'ON' : 'OFF')}
-              trackColor={{ true: '#287A3E', false: '#CBD5E1' }} ios_backgroundColor="#CBD5E1" style={{ minHeight: 48 }} /> :
+              trackColor={{ true: '#287A3E', false: '#CBD5E1' }} hitSlop={8} /> :
             <AppButton title="Điều khiển" size="sm" variant="ghost" disabled={disabled} style={{ minHeight: 48 }}
               onPress={() => Alert.alert(name, `${label}. Chọn lệnh muốn gửi đến thiết bị.`, [
                 { text: 'Đóng', style: 'cancel' }, { text: 'Bật', onPress: () => send('ON') }, { text: 'Tắt', onPress: () => send('OFF') },
@@ -431,7 +431,7 @@ export const ControlCenterScreen: React.FC = () => {
 
   if (loading) {
     return (
-      <ScreenContainer edges={['top', 'left', 'right']}>
+      <ScreenContainer edges={['left', 'right']}>
         <AppHeader
           title="Điều khiển thiết bị"
           subtitle="Van phun sương, Quạt & Đèn phòng • Admin & Farm Operator"
@@ -456,9 +456,8 @@ export const ControlCenterScreen: React.FC = () => {
 
   return (
     <ScreenContainer
-      backgroundColor="#F5F7F9" scrollable
+      backgroundColor="#F5F7F9"
       edges={['left', 'right']}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void loadData(); }} />}
     >
       <AppHeader
         title="Điều khiển thiết bị"
@@ -473,7 +472,12 @@ export const ControlCenterScreen: React.FC = () => {
         }}
       />
 
-      <View style={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void loadData(); }} />}
+      >
         {/* Role Access Indicator */}
         <View style={styles.roleAccessBanner}>
           <Ionicons name="shield-checkmark" size={14} color={theme.colors.primary[700]} />
@@ -613,7 +617,7 @@ export const ControlCenterScreen: React.FC = () => {
         ) : (
           lights.map(renderDevice)
         )}
-      </View>
+      </ScrollView>
 
       {/* ================= MODAL: CẤU HÌNH ĐÈN PHÒNG ================= */}
       <Modal

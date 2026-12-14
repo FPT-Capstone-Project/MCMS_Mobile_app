@@ -20,7 +20,8 @@ import {
 } from '../../../../shared/components';
 import { useAuth } from '../../../auth';
 import { cameraRepository } from '../../data/repositories/CameraRepository';
-import { floorCameras } from '../../domain/floorCameras';
+import { cameraLocationLabel } from '../../domain/floorCameras';
+import { useCameraLocationsQuery } from '../../data/cameraLocationsApi';
 import { CameraLiveStream } from '../../domain/entities/CameraStream';
 import {
   NativeLivePlayer,
@@ -37,8 +38,9 @@ export const LiveCameraScreen: React.FC = () => {
     return Number.isSafeInteger(id) && id > 0 ? id : null;
   }, [params.cameraId]);
 
-  const floorNumber = floorCameras.find(camera => Number(camera.cameraId) === cameraId)?.floorNumber;
-  const cameraTitle = floorNumber ? `Camera tầng ${floorNumber}` : 'Camera trực tiếp';
+  const { data: cameras = [] } = useCameraLocationsQuery();
+  const camera = cameras.find(item => item.camera_id === cameraId);
+  const cameraTitle = camera ? cameraLocationLabel(camera) : 'Camera trực tiếp';
 
   const [cameraName, setCameraName] = useState('Camera SmartMush');
   const [liveStream, setLiveStream] = useState<CameraLiveStream | null>(null);
@@ -127,7 +129,7 @@ export const LiveCameraScreen: React.FC = () => {
   const currentStreamUrl = liveStream?.stream?.url;
 
   return (
-    <ScreenContainer edges={['top', 'left', 'right']}>
+    <ScreenContainer edges={['left', 'right']}>
       <AppHeader
         title={cameraTitle}
         subtitle={cameraName}
@@ -224,7 +226,7 @@ export const LiveCameraScreen: React.FC = () => {
         <AppCard elevation="xs" style={styles.infoCard}>
           <View style={styles.infoHeading}>
             <Ionicons name="videocam-outline" size={20} color={theme.colors.primary[600]} />
-            <AppText variant="label" weight="bold">
+            <AppText variant="label" weight="bold" style={{ flex: 1 }}>
               {cameraTitle}
             </AppText>
           </View>

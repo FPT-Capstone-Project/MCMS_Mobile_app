@@ -1,5 +1,6 @@
 import { trayUsageLabel } from '../../src/features/tray/domain/entities/Tray';
-import { getCameraIdForFloor } from '../../src/features/monitoring/domain/floorCameras';
+import { findFloorCamera } from '../../src/features/monitoring/domain/floorCameras';
+import { useCameraLocationsQuery } from '../../src/features/monitoring/data/cameraLocationsApi';
 import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { AppAlert as Alert, AppModal as Modal } from '../../src/shared/components/feedback/AppDialog';
 import { TrayMushroomImage } from '../../src/features/iot/presentation/components/TrayMushroomImage';
@@ -51,6 +52,7 @@ function getErrorMessage(error: unknown, fallback = 'Không thể tải sơ đ�
 
 export default function TrayScreen() {
   const router = useRouter();
+  const { data: cameras = [] } = useCameraLocationsQuery();
   const { width, fontScale } = useWindowDimensions();
   const [actionTrayId, setActionTrayId] = useState<number | null>(null);
   const params = useLocalSearchParams<{ sessionId?: string; floorId?: string }>();
@@ -369,7 +371,15 @@ export default function TrayScreen() {
   const compactHeader = canControlIot && !assigningSession && width / fontScale < 440;
   const headerActions = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      {canControlIot && !assigningSession && (
+      {compactHeader ? (
+        <AppIconButton
+          size="md"
+          style={styles.tonal}
+          icon={<Ionicons name="grid-outline" size={20} color="#287A3E" />}
+          accessibilityLabel="Xếp khay"
+          onPress={() => handleStartAssignWorkflow()}
+        />
+      ) : canControlIot && !assigningSession && (
         <AppButton
           title="Xếp khay"
           size="sm"
@@ -379,7 +389,7 @@ export default function TrayScreen() {
         />
       )}
       <AppIconButton
-        size="lg" icon={<Ionicons name="refresh-outline" size={20} color={theme.colors.text.primary} />}
+        size={compactHeader ? 'md' : 'lg'} icon={<Ionicons name="refresh-outline" size={20} color={theme.colors.text.primary} />}
         onPress={handleRetry}
         accessibilityLabel="Tải lại sơ đồ khay"
         disabled={loadState === 'loading'}
@@ -396,10 +406,9 @@ export default function TrayScreen() {
             ? 'Sơ đồ phòng, tầng và khay tại SmartMush Farm'
             : 'Sơ đồ khay tại SmartMush Farm'
         }
-        rightAction={compactHeader ? undefined : headerActions}
+        rightAction={headerActions}
       />
 
-      {compactHeader && <View style={styles.headerActions}>{headerActions}</View>}
       <ScrollView
         contentContainerStyle={[
           styles.content,
@@ -514,6 +523,7 @@ export default function TrayScreen() {
         {loadState === 'ready'
           ? visibleRacks.map((rack) => {
               const rows = rackRows(rack);
+              const camera = findFloorCamera(cameras, rack.roomId, rack.floorNumber);
               const rackWidth = Math.max(width - 32, (rows[0]?.length ?? 1) * (84 * fontScale + 8) - 8);
               return (
                 <View key={rack.id} style={styles.floorSection}>
@@ -527,7 +537,7 @@ export default function TrayScreen() {
                   </AppText>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                  {getCameraIdForFloor(rack.floorNumber) ? (
+                  {camera ? (
                     <AppButton
                       title={`Camera tầng ${rack.floorNumber}`}
                       style={styles.tonal} textStyle={{ color: '#287A3E' }} variant="secondary"
@@ -540,10 +550,7 @@ export default function TrayScreen() {
                         />
                       }
                       accessibilityLabel={`Xem camera tầng ${rack.floorNumber}`}
-                      onPress={() => {
-                        const cameraId = getCameraIdForFloor(rack.floorNumber);
-                        if (cameraId) handleViewCamera(cameraId);
-                      }}
+                      onPress={() => handleViewCamera(String(camera.camera_id))}
                     />
                   ) : null}
                 </View>
@@ -928,7 +935,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: theme.spacing.sm,
   },
-  headerActions: { paddingHorizontal: 16, alignItems: 'flex-end', backgroundColor: '#FFFFFF' },
   trayGrid: { gap: 8 },
   rackRow: { flexDirection: 'row', gap: 8, minHeight: 48 },
   emptySlot: { flex: 1, padding: 8, borderWidth: 1, borderColor: 'transparent' },
