@@ -123,8 +123,10 @@ const HarvestActionModalContent: React.FC<{
 
   const [receiving, setReceiving] = useState<Partial<HarvestItem> | null>(null);
   const deliveryOrderId = session.order_id || harvest?.order_id;
-  const isPickup = (receiving?.harvest_method || harvest?.harvest_method) === 'PICKUP';
-  const isDelivery = (receiving?.harvest_method || harvest?.harvest_method) === 'DELIVERY';
+  const savedReceiving = receiving?.harvest_method ? receiving : harvest;
+  const isPickup = savedReceiving?.harvest_method === 'PICKUP';
+  const isDelivery = savedReceiving?.harvest_method === 'DELIVERY';
+  const [editingReceiving, setEditingReceiving] = useState(false);
   const canEditReceiving = !!receiving?.harvest_request_id && !harvest && !['CANCELLED', 'COMPLETED'].includes(receiving.harvest_request_status ?? '');
   const dateOptions = getCustomerPickupDateKeys(session.harvest_ready_at);
   const [receivingMethod, setReceivingMethod] = useState<'PICKUP' | 'DELIVERY' | null>(null);
@@ -133,7 +135,7 @@ const HarvestActionModalContent: React.FC<{
   const [receivingNote, setReceivingNote] = useState('');
   const dateKey = getVietnamDateKey(parsePickupTime(pickupDate, '12:00') || '');
   const blocker = receivingBlocker(receiving || {});
-  const receivingChanged = (
+  const receivingChanged = editingReceiving && (
     receivingMethod !== (receiving?.harvest_method || null) ||
     receivingNote.trim() !== (receiving?.customer_note || '').trim() ||
     (receivingMethod === 'PICKUP' && Date.parse(parsePickupTime(pickupDate, pickupTime) || '') !== Date.parse(receiving?.scheduled_at || ''))
@@ -159,11 +161,7 @@ const HarvestActionModalContent: React.FC<{
         iotRepository.getSessionReceiving(session.session_id),
       ]);
       setReceiving(request);
-      setReceivingMethod(request?.harvest_method || null);
-      setReceivingNote(request?.customer_note || '');
-      const scheduled = request?.scheduled_at ? new Date(request.scheduled_at) : null;
-      setPickupDate(scheduled ? scheduled.toLocaleDateString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh' }) : '');
-      setPickupTime(scheduled ? scheduled.toLocaleTimeString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false }) : '');
+      setEditingReceiving(false);
 
       // Find harvest belonging to this session
       const found = harvests.find((h) => h.session_id === session.session_id);
@@ -209,6 +207,15 @@ const HarvestActionModalContent: React.FC<{
       isMounted = false;
     };
   }, [fetchHarvestInfo]);
+
+  const openReceivingEditor = () => {
+    setReceivingMethod(receiving?.harvest_method || null);
+    setReceivingNote(receiving?.customer_note || '');
+    const scheduled = receiving?.scheduled_at ? new Date(receiving.scheduled_at) : null;
+    setPickupDate(scheduled ? scheduled.toLocaleDateString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh' }) : '');
+    setPickupTime(scheduled ? scheduled.toLocaleTimeString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false }) : '');
+    setEditingReceiving(true);
+  };
 
   const handleSaveReceiving = async () => {
     if (!receivingMethod || actionLoading || !canEditReceiving) return;
@@ -470,17 +477,26 @@ const HarvestActionModalContent: React.FC<{
                   </View>
                 )}
 
-                {receiving?.harvest_method && <AppCard variant="outlined">
-                  <AppText weight="bold">1. Kiểm tra phương thức khách đã chọn</AppText>
-                  <AppText>{receiving.harvest_method === 'PICKUP' ? 'Nhận tại trang trại' : 'Giao hàng tận nơi'}</AppText>
-                  {receiving.scheduled_at && <AppText>Lịch hẹn: {new Date(receiving.scheduled_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</AppText>}
-                  {receiving.delivery_address && <AppText>Địa chỉ: {receiving.delivery_address}</AppText>}
-                  {receiving.customer_note && <AppText>Ghi chú: {receiving.customer_note}</AppText>}
-                </AppCard>}
-                {!canEditReceiving && !receiving?.harvest_method && <AppText>Đang chờ khách chọn phương thức nhận nấm.</AppText>}
-                    {(!harvest || harvest.status === 'PLANNED') && canEditReceiving && !errorMessage && (
+                {savedReceiving?.harvest_method ? (
+                  <AppCard variant="outlined">
+                    <View style={styles.contextRow}>
+                      <Ionicons name={isPickup ? 'location-outline' : 'car-outline'} size={24} color={theme.colors.primary[600]} />
+                      <View style={{ flex: 1 }}>
+                        <AppText variant="caption" color={theme.colors.text.secondary}>Phương thức nhận đã xác nhận với khách</AppText>
+                        <AppText weight="bold">{isPickup ? 'Khách đến nhận tại trại' : 'Giao hàng tận nơi'}</AppText>
+                        {isPickup && savedReceiving.scheduled_at && <AppText>Lịch hẹn: {new Date(savedReceiving.scheduled_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</AppText>}
+                        {isDelivery && savedReceiving.delivery_address && <AppText>Địa chỉ: {savedReceiving.delivery_address}</AppText>}
+                        {savedReceiving.customer_note && <AppText>Ghi chú: {savedReceiving.customer_note}</AppText>}
+                      </View>
+                    </View>
+                  </AppCard>
+                ) : !errorMessage && <AppText>Đang chờ khách chọn phương thức nhận nấm.</AppText>}
+                {canEditReceiving && !editingReceiving && !errorMessage && (
+                  <AppButton title={savedReceiving?.harvest_method ? 'Chỉnh sửa phương thức nhận' : 'Ghi nhận lựa chọn của khách'} variant="outline" disabled={actionLoading} onPress={openReceivingEditor} />
+                )}
+                    {canEditReceiving && editingReceiving && (
                       <View style={styles.actionSection}>
-                        <AppText weight="bold">Phương thức nhận nấm</AppText>
+                        <AppText weight="bold">Chỉnh sửa phương thức nhận</AppText>
                         <AppText variant="caption">Ghi nhận phương thức nhận đã thống nhất với khách.</AppText>
                         <AppButton title="Khách đến nhận tại nông trại" variant={receivingMethod === 'PICKUP' ? 'primary' : 'outline'} disabled={actionLoading} onPress={() => setReceivingMethod('PICKUP')} />
                         <AppButton title="Giao hàng tận nơi" variant={receivingMethod === 'DELIVERY' ? 'primary' : 'outline'} disabled={actionLoading} onPress={() => setReceivingMethod('DELIVERY')} />
@@ -500,6 +516,7 @@ const HarvestActionModalContent: React.FC<{
                         {receivingMethod === 'DELIVERY' && <AppText>{receiving?.delivery_address || 'Sử dụng địa chỉ giao hàng trong hồ sơ khách hàng.'}</AppText>}
                         <AppInput label="Ghi chú nhận nấm" value={receivingNote} onChangeText={setReceivingNote} multiline maxLength={2000} editable={!actionLoading} />
                         <AppButton title="Lưu phương thức nhận" variant="outline" loading={actionLoading} disabled={!receivingMethod || !receivingChanged || actionLoading} onPress={handleSaveReceiving} />
+                        <AppButton title="Hủy chỉnh sửa" variant="outline" disabled={actionLoading} onPress={() => setEditingReceiving(false)} />
                       </View>
                     )}
                 {(!harvest || (harvest.status === 'IN_PROGRESS' && harvest.total_weight_kg == null)) && !errorMessage && (

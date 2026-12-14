@@ -207,6 +207,7 @@ export interface OrderHarvestHistory {
       harvest_id: number;
       status: string;
       harvest_date: string | null;
+      images?: { url: string }[] | null;
       total_weight_kg: number | string | null;
       usable_weight_kg: number | string | null;
       rejected_weight_kg: number | string | null;

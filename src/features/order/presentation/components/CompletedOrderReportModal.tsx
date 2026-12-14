@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -311,6 +312,21 @@ export function CompletedOrderReportModal({
                       <ReportRow label="Tổng khối lượng" value={kg(harvest?.total_weight_kg)} />
                       <ReportRow label="Dùng được" value={kg(harvest?.usable_weight_kg)} />
                       <ReportRow label="Loại bỏ" value={kg(harvest?.rejected_weight_kg)} />
+                      {!!harvest?.images?.length && (
+                        <View style={styles.harvestPhotos}>
+                          <AppText variant="captionMedium" weight="bold">Ảnh thu hoạch</AppText>
+                          {harvest.images.map((photo, index) => (
+                            <Image
+                              key={photo.url}
+                              source={{ uri: photo.url }}
+                              resizeMode="contain"
+                              style={styles.harvestPhoto}
+                              accessible
+                              accessibilityLabel={`Ảnh thu hoạch ${index + 1} của phiên ${session.session_id}`}
+                            />
+                          ))}
+                        </View>
+                      )}
                     </ReportSection>
                     <ReportSection title="06 · Bàn giao" description="Kết quả cuối cùng, bàn giao" expanded={expandedSections[session.session_id] === 6} onPress={() => toggleSection(session, 6)}>
                       <HandoverDetails orderId={orderId} session={session} method={handoverMethod} />
@@ -438,6 +454,8 @@ const styles = StyleSheet.create({
   sectionNumber: { width: 24, height: 24, borderRadius: theme.borderRadius.sm, backgroundColor: theme.colors.background.subtle, alignItems: 'center', justifyContent: 'center' },
   sectionHeading: { flex: 1, gap: 1 },
   sectionContent: { gap: theme.spacing.xs, paddingBottom: theme.spacing.sm, paddingLeft: 32 },
+  harvestPhotos: { gap: theme.spacing.sm, marginTop: theme.spacing.sm },
+  harvestPhoto: { width: '100%', aspectRatio: 4 / 3, borderRadius: theme.borderRadius.md, backgroundColor: theme.colors.background.subtle },
   shipmentHeading: { marginTop: theme.spacing.sm },
   lifecycleList: { gap: theme.spacing.sm, paddingTop: theme.spacing.xs },
   lifecycleItem: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm },

@@ -11,7 +11,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../../../../core/theme';
-import { getCameraIdForFloor } from '../../../monitoring/domain/floorCameras';
+import { findFloorCamera } from '../../../monitoring/domain/floorCameras';
+import { useCameraLocationsQuery } from '../../../monitoring/data/cameraLocationsApi';
 import {
   AppButton,
   AppCard,
@@ -74,6 +75,7 @@ export const CultivationTrayDetailModal: React.FC<CultivationTrayDetailModalProp
   onAssignRental,
 }) => {
   const router = useRouter();
+  const { data: cameras = [] } = useCameraLocationsQuery(undefined, { skip: !visible });
   const insets = useSafeAreaInsets();
 
   const [loading, setLoading] = useState(true);
@@ -247,7 +249,7 @@ export const CultivationTrayDetailModal: React.FC<CultivationTrayDetailModalProp
   const mappedFloor = data?.floorMapping;
   const cameraFloor = floor?.floor_number ?? (tray.floor_id != null &&
     (mappedFloor?.floor_id ?? mappedFloor?.id) === tray.floor_id ? mappedFloor?.floor_number : undefined);
-  const cameraId = getCameraIdForFloor(cameraFloor);
+  const cameraId = findFloorCamera(cameras, room?.room_id ?? floor?.room_id ?? mappedFloor?.room_id, cameraFloor)?.camera_id;
   const handleGoToCamera = () => {
     onClose();
     if (cameraId) router.push({ pathname: '/camera/[cameraId]', params: { cameraId } });
