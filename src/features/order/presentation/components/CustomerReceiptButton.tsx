@@ -1,4 +1,5 @@
 import React from 'react';
+import { shipmentError } from '../../domain/shipment';
 import { AppButton } from '../../../../shared/components';
 import { AppAlert } from '../../../../shared/components/feedback/AppDialog';
 import { useConfirmDeliveryReceiptMutation } from '../../data/shipmentApi';
@@ -27,9 +28,7 @@ export function CustomerReceiptButton({ orderId, shipmentId, onConfirmed }: {
               onConfirmed?.();
               AppAlert.alert('Đã xác nhận', 'Đã ghi nhận bạn nhận đủ nấm.');
             } catch (error) {
-              const message = typeof error === 'object' && error !== null && 'message' in error
-                ? String(error.message)
-                : 'Không thể xác nhận nhận nấm. Vui lòng thử lại.';
+              const message = shipmentError(error, 'Không thể xác nhận nhận nấm. Vui lòng thử lại.');
               AppAlert.alert('Chưa xác nhận được', message);
             }
           },

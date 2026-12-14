@@ -14,6 +14,17 @@ export interface ApiErrorPayload {
   errors?: Record<string, string[] | string>;
 }
 
+const commonMessages: Record<string, string> = {
+  'Bearer token is required': 'Vui lòng đăng nhập để tiếp tục.',
+  'User is not authorized': 'Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.',
+  'Unauthorized': 'Vui lòng đăng nhập lại để tiếp tục.',
+  'Forbidden': 'Bạn không có quyền thực hiện thao tác này.',
+  'Internal server error': 'Máy chủ gặp lỗi. Vui lòng thử lại sau.',
+  'Bad Gateway': 'Chưa kết nối được dịch vụ. Vui lòng thử lại sau.',
+  'Service Unavailable': 'Dịch vụ tạm thời chưa sẵn sàng. Vui lòng thử lại sau.',
+  'Too Many Requests': 'Bạn đã gửi nhiều yêu cầu liên tiếp. Vui lòng đợi một lát rồi thử lại.',
+};
+
 export function handleApiError(error: unknown): AppError {
   if (error instanceof AppError) {
     return error;
@@ -23,8 +34,10 @@ export function handleApiError(error: unknown): AppError {
     const axiosError = error as AxiosError<ApiErrorPayload>;
     const status = axiosError.response?.status;
     const responseData = axiosError.response?.data;
-    const message =
-      responseData?.message || axiosError.message || 'Đã xảy ra lỗi không xác định.';
+    const rawMessage = typeof responseData?.message === 'string' ? responseData.message.trim() : undefined;
+    const message = rawMessage
+      ? (Object.prototype.hasOwnProperty.call(commonMessages, rawMessage) ? commonMessages[rawMessage] : rawMessage)
+      : undefined;
 
     if (!axiosError.response) {
       // Network timeout / offline
@@ -46,7 +59,7 @@ export function handleApiError(error: unknown): AppError {
       case 504:
         return new ServerError(message, status);
       default:
-        return new AppError(message, responseData?.code || 'API_ERROR', status, responseData?.errors);
+        return new AppError(message || 'Máy chủ chưa xử lý được yêu cầu. Vui lòng thử lại.', responseData?.code || 'API_ERROR', status, responseData?.errors);
     }
   }
 

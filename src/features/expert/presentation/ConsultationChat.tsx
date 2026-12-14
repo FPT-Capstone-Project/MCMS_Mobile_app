@@ -1,9 +1,10 @@
 import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import React, { useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Image, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import { TicketMessages, TicketPhotoPreview, ticketStyles } from './TicketDetails';
-import { AppButton, AppCard, AppInput, AppText } from '../../../shared/components';
+import { AppButton, AppCard, AppIconButton, AppInput, AppText } from '../../../shared/components';
 import { theme } from '../../../core/theme';
 import { useAuth } from '../../auth';
 import { useConsultationChatQuery, useSendConsultationChatMutation } from '../data/consultation-chat-api';
@@ -67,9 +68,21 @@ export function ConsultationChat({ id, expert = false, onUpdate, onReplyAndClose
     {!data && !loadError && <AppText>Đang tải hội thoại…</AppText>}
     {data && <TicketMessages consultation={data} userId={userId} onPreview={setPreview} />}
     {canSend && <>
-      <AppInput label="Tin nhắn" placeholder="Nhập phản hồi hoặc cập nhật tình trạng…" multiline maxLength={5000} value={message} onChangeText={setMessage} editable={!isLoading && !actionBusy} />
-      <ConsultationPhotoPicker photo={photo} onChange={setPhoto} disabled={isLoading || actionBusy} />
-      <AppButton title="Gửi tin nhắn" loading={isLoading} disabled={actionBusy || (!message.trim() && !photo)} onPress={() => void submit()} />
+      {photo && <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Image source={{ uri: photo.uri }} style={{ width: 56, height: 56, borderRadius: theme.borderRadius.sm }} accessibilityLabel="Ảnh đính kèm" />
+        <AppIconButton icon={<Ionicons name="close" size={18} color={theme.colors.text.secondary} />}
+          accessibilityLabel="Bỏ ảnh đính kèm" disabled={isLoading || actionBusy} onPress={() => setPhoto(null)} />
+      </View>}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
+        <ConsultationPhotoPicker compact photo={photo} onChange={setPhoto} disabled={isLoading || actionBusy} />
+        <AppInput accessibilityLabel="Tin nhắn" placeholder="Nhắn tin…" multiline maxLength={5000}
+          containerStyle={{ flex: 1, width: 'auto', marginBottom: 0 }} inputStyle={{ maxHeight: 120 }}
+          style={{ borderRadius: theme.borderRadius.xl }}
+          value={message} onChangeText={setMessage} editable={!isLoading && !actionBusy} />
+        <AppIconButton accessibilityLabel="Gửi tin nhắn"
+          icon={<Ionicons name="send" size={23} color={theme.colors.primary[700]} />}
+          loading={isLoading} disabled={actionBusy || (!message.trim() && !photo)} onPress={() => void submit()} />
+      </View>
       {onReplyAndClose && <>
         {photo && <AppText variant="caption">Gửi ảnh trước, sau đó nhập kết luận để kết thúc yêu cầu.</AppText>}
         <AppButton title="Trả lời và kết thúc yêu cầu" variant="outline" disabled={!message.trim() || !!photo || isLoading || actionBusy} onPress={() => void submit(true)} />

@@ -568,8 +568,6 @@ export function ExpertConsultationsScreen() {
                       loading={actionLoading}
                       onPress={() => void handleRespond()}
                     />
-                    {canCloseDirectly &&
-                      <AppButton title="Kết thúc khi không cần xử lý" variant="outline" disabled={!diagnosis.trim() || actionLoading} onPress={() => void closeConsultation(diagnosis)} />}
                   </AppCard>
                 ) : null}
 

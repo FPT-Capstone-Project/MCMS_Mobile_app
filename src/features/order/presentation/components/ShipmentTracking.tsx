@@ -321,7 +321,7 @@ export function ShipmentTracking({ orderId, disabled = false, cultivationOrder =
           <AppText variant="caption">{fee.label}: {fee.amount == null ? 'Chưa cập nhật' : formatVND(fee.amount)}</AppText>
           {shipment.shipped_at && <AppText variant="caption">Bàn giao vận chuyển: {formatTimestamp(shipment.shipped_at)}</AppText>}
           {shipment.delivered_at && <AppText variant="caption">{shipment.status === 'RETURNED' ? 'Lần giao trước' : 'Đã giao lúc'}: {formatTimestamp(shipment.delivered_at)}</AppText>}
-          {shipment.ghn_raw_status && <AppText>Trạng thái GHN: {ghnStatusLabel(shipment.ghn_raw_status)}</AppText>}
+          {shipment.ghn_raw_status && <AppText>Trạng thái GHN: {ghnStatusLabel(shipment.ghn_raw_status, shipment)}</AppText>}
           {canManage && shipment.harvest_request_id != null && (
             <GhnShipmentActions shipment={shipment} admin={user?.role === 'ADMIN'} disabled={busy} />
           )}

@@ -4,12 +4,19 @@
  */
 
 export const API_ENDPOINTS = {
+  GHN: {
+    PROVINCES: '/api/ghn/master-data/provinces',
+    WARDS: (provinceId: number) => `/api/ghn/master-data/provinces/${provinceId}/wards`,
+  },
   SHIPMENTS: {
     BASE: '/api/shipments',
     ADMIN_LIST: '/api/shipments/admin',
     ORDER: (orderId: number) => `/api/shipments/orders/${orderId}`,
     DETAILS: (shipmentId: number) => `/api/shipments/${shipmentId}/details`,
     STATUS: (shipmentId: number) => `/api/shipments/${shipmentId}/status`,
+    GHN_QUOTE: (shipmentId: number) => `/api/shipments/${shipmentId}/ghn/quote`,
+    GHN_APPROVE: (shipmentId: number) => `/api/shipments/${shipmentId}/ghn/approve`,
+    GHN_CREATE: (shipmentId: number) => `/api/shipments/${shipmentId}/ghn/create`,
   },
   COMPLAINTS: {
     ADMIN: '/api/complaints',

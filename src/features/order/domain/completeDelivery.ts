@@ -13,7 +13,7 @@ export async function completeDeliveryReceiving(orderId: number, repository: Del
     harvest.harvest_request_status !== 'COMPLETED' && harvest.harvest_request_status !== 'CANCELLED'
   ).map((harvest) => harvest.harvest_request_id));
   for (const requestId of requests) {
-    if (!requestId) throw new Error('Missing harvest receiving request');
+    if (!requestId) throw new Error('Không tìm thấy yêu cầu nhận nấm của đợt thu hoạch.');
     await repository.completeHarvestReceiving(requestId);
   }
   return requests.size;
