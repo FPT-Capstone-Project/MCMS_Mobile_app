@@ -24,8 +24,8 @@ export function RequestExpertModal({
 }) {
   const router = useRouter();
   const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
   const [question, setQuestion] = useState('');
+  const [description, setDescription] = useState('');
   const [photo, setPhoto] = useState<ImagePickerAsset | null>(null);
   const [severity, setSeverity] = useState('MEDIUM');
   const [issueType, setIssueType] = useState('DISEASE');
@@ -85,7 +85,7 @@ export function RequestExpertModal({
     router.push({ pathname: '/expert-support', params: { issueId: String(id) } });
   };
   const submit = async () => {
-    if (lock.current || !submittedType || !title.trim() || !description.trim() || !question.trim()) return;
+    if (lock.current || !question.trim() || (!issue && (!submittedType || !title.trim() || !description.trim()))) return;
     lock.current = true;
     setBusy(true);
     setError('');
@@ -101,16 +101,16 @@ export function RequestExpertModal({
           issueType: submittedType,
           severity,
         }));
-      setIssue(created); // Keep the saved issue if the consultation request fails.
+      setIssue(created); // Retry a failed photo upload against the same issue.
       if (photo) {
         await repository.uploadIssuePhoto(created.issue_id, photo);
         setPhoto(null);
       }
-      await repository.request(created.issue_id, question.trim());
+      await repository.sendSavedIssue(created.issue_id, question.trim());
       openIssue(created.issue_id);
     } catch {
       setError(
-        'Chưa xác nhận được yêu cầu đã gửi. Nếu sự cố đã được lưu, hãy mở chi tiết để kiểm tra và gửi tiếp, tránh tạo trùng.'
+        'Chưa hoàn tất báo cáo. Hãy kiểm tra sự cố đã lưu trước khi gửi lại.'
       );
     } finally {
       lock.current = false;
@@ -127,25 +127,26 @@ export function RequestExpertModal({
     >
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <AppText variant="h3" weight="bold">
-          Nhờ chuyên gia hỗ trợ
+          Báo cáo sự cố
         </AppText>
         <AppText variant="bodySmall">
           {context.label} · {context.orderId != null ? `Đơn hàng #${context.orderId}` : 'Chưa xác định đơn hàng'}
         </AppText>
         <AppText variant="caption" color={theme.colors.text.secondary}>
-          Tình trạng và ảnh của báo cáo này được liên kết với yêu cầu. Mô tả rõ dấu hiệu và điều bạn
-          cần chuyên gia tư vấn.
+          Mô tả dấu hiệu quan sát được và nhập câu hỏi để chuyên gia tiếp nhận.
         </AppText>
         {checking ? (
           <ActivityIndicator />
         ) : issue ? (
           <>
             <AppText variant="body">Đã có sự cố: {issue.title}</AppText>
-            {issue.status === 'OPEN' && !!question.trim() && (
-              <AppButton title="Tiếp tục gửi yêu cầu đã lưu" loading={busy} onPress={submit} />
-            )}
+            {issue.status === 'OPEN' && <>
+              <AppInput label="Câu hỏi cho chuyên gia" value={question} onChangeText={setQuestion}
+                multiline maxLength={5000} editable={!busy} />
+              <AppButton title="Gửi yêu cầu tư vấn" loading={busy} disabled={!question.trim()} onPress={submit} />
+            </>}
             <AppButton
-              title="Mở yêu cầu đã lưu"
+              title="Mở chi tiết sự cố"
               onPress={() => openIssue(issue.issue_id)}
               disabled={busy}
             />
@@ -187,17 +188,11 @@ export function RequestExpertModal({
               maxLength={5000}
               placeholder="Xuất hiện từ khi nào, phạm vi ảnh hưởng, đã xử lý gì..."
             />
-            <AppInput
-              label="Câu hỏi cho chuyên gia"
-              value={question}
-              onChangeText={setQuestion}
-              multiline
-              maxLength={5000}
-              placeholder="Bạn cần chẩn đoán hoặc hướng dẫn xử lý điều gì?"
-            />
+            <AppInput label="Câu hỏi cho chuyên gia" value={question} onChangeText={setQuestion}
+              multiline maxLength={5000} editable={!busy} />
             <ConsultationPhotoPicker photo={photo} onChange={setPhoto} disabled={busy} />
             <AppButton
-              title="Gửi yêu cầu"
+              title="Gửi yêu cầu tư vấn"
               loading={busy}
               disabled={!submittedType || !title.trim() || !description.trim() || !question.trim()}
               onPress={submit}

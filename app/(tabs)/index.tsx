@@ -2,7 +2,7 @@ import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { Href, useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -21,6 +21,7 @@ import {
   IotMaster,
   iotRepository,
 } from '../../src/features/iot';
+import { EnvironmentFloorPicker } from '../../src/features/analytics/presentation/components/EnvironmentFloorPicker';
 import { useLiveEnvironment } from '../../src/features/analytics/presentation/hooks/useLiveEnvironment';
 import {
   AppButton,
@@ -253,25 +254,16 @@ export default function HomeScreen() {
     }
   }, [loadDashboardData, refetchLive, isStaff]);
 
-  const firstMaster = masters[0];
+  const [floorId, setFloorId] = useState<number>();
+  const floors = liveEnvironment.data?.floors ?? [];
+  const selectedFloor = floors.find(floor => floor.floorId === floorId) ?? floors[0];
+  const selectedMaster = masters.find(master => master.masterId === selectedFloor?.masterId);
+  const reading = selectedFloor?.points[0];
   const unpaidOrderCount = orders.filter(
     (order) =>
       !['CANCELLED', 'COMPLETED'].includes(order.order_status) &&
       !['PAID', 'REFUND_PENDING', 'REFUNDED'].includes(order.payment_status || '')
   ).length;
-
-  // Compute latest temperature and humidity across floors for high-level dashboard glance
-  const { latestDashboardTemp, latestDashboardHum } = useMemo<{
-    latestDashboardTemp: number | null;
-    latestDashboardHum: number | null;
-  }>(() => {
-    const points = (liveEnvironment.data?.floors || []).flatMap(floor => floor.points);
-    const average = (metric: 'temperature' | 'humidity') => {
-      const values = points.map(point => point[metric]).filter((value): value is number => value != null && Number.isFinite(value));
-      return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
-    };
-    return { latestDashboardTemp: average('temperature'), latestDashboardHum: average('humidity') };
-  }, [liveEnvironment.data]);
 
   return (
     <ScreenContainer
@@ -446,52 +438,52 @@ export default function HomeScreen() {
                   Cảm biến IoT thực tế
                 </AppText>
                 <AppText variant="h3">
-                  {firstMaster ? `Master ${firstMaster.masterId}` : 'Tổng quan buồng trồng'}
+                  {selectedFloor ? `${liveEnvironment.getRoomName(selectedFloor.roomId)} · Tầng ${selectedFloor.floorNumber}` : 'Tổng quan buồng trồng'}
                 </AppText>
               </View>
-              {firstMaster && (
+              {selectedMaster && (
                 <View
                   style={[
                     styles.masterBadge,
                     {
                       backgroundColor:
-                        firstMaster.reportedStatus === 'online'
+                        selectedMaster.reportedStatus === 'online'
                           ? 'rgba(46, 125, 50, 0.12)'
                           : 'rgba(237, 108, 2, 0.12)',
                     },
                   ]}
                 >
-                  <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: firstMaster.reportedStatus === 'online' ? '#287A3E' : '#A65D17' }} />
+                  <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: selectedMaster.reportedStatus === 'online' ? '#287A3E' : '#A65D17' }} />
                   <AppText
                     variant="caption"
                     weight="bold"
                     color={
-                      firstMaster.reportedStatus === 'online'
+                      selectedMaster.reportedStatus === 'online'
                         ? theme.colors.success.main
                         : theme.colors.warning.main
                     }
                   >
-                    {formatMistingCode('reportedStatus', firstMaster.reportedStatus)}
+                    {formatMistingCode('reportedStatus', selectedMaster.reportedStatus)}
                   </AppText>
                 </View>
               )}
             </View>
 
-            <AppText variant="bodySmall" color={theme.colors.text.secondary} style={styles.heroDescription}>
-              Theo dõi số đo hiện tại của các tầng nuôi. Mở chi tiết để xem biểu đồ trực tiếp.
-            </AppText>
+            {selectedFloor && (
+              <EnvironmentFloorPicker getRoomName={liveEnvironment.getRoomName} floors={floors} selectedId={selectedFloor.floorId} onSelect={setFloorId} />
+            )}
             <AppText variant="caption" color={theme.colors.text.secondary}>
               {liveEnvironment.error ? 'Mất kết nối cập nhật cảm biến.'
                 : !liveEnvironment.data ? 'Đang lấy số đo mới nhất…'
-                : latestDashboardTemp == null && latestDashboardHum == null ? 'Chưa có số đo hợp lệ trong 60 giây gần đây.'
+                : !selectedFloor ? 'Chưa có tầng giám sát.'
+                : reading?.temperature == null && reading?.humidity == null ? 'Chưa có số đo hợp lệ trong 60 giây gần đây.'
                 : 'Số đo hiện tại · Cập nhật mỗi 5 giây'}
             </AppText>
 
             <View style={styles.metricsRow}>
               {([
-                ['thermometer-outline', 'Nhiệt độ TB', latestDashboardTemp?.toFixed(1), '°C', '#FFF4EC', '#984D13'],
-                ['water-outline', 'Độ ẩm TB', latestDashboardHum?.toFixed(1), '%RH', '#EAF3FF', '#225DA1'],
-                ['layers-outline', 'Tầng giám sát', liveEnvironment.data?.floors?.length, 'tầng', '#F1F3F6', '#334155'],
+                ['thermometer-outline', 'Nhiệt độ', reading?.temperature?.toFixed(1), '°C', '#FFF4EC', '#984D13'],
+                ['water-outline', 'Độ ẩm', reading?.humidity?.toFixed(1), '%RH', '#EAF3FF', '#225DA1'],
               ] as const).map(([icon, label, value, unit, backgroundColor, color]) => (
                 <View key={icon} style={[styles.metricItem, { backgroundColor }]}>
                   <Ionicons name={icon} size={20} color={color} />
@@ -501,7 +493,7 @@ export default function HomeScreen() {
                 </View>
               ))}
             </View>
-            <Pressable accessibilityRole="button" style={styles.metricLink} onPress={() => router.push('/sensors')}>
+            <Pressable accessibilityRole="button" style={styles.metricLink} onPress={() => router.push({ pathname: '/sensors', params: selectedFloor ? { floorId: selectedFloor.floorId } : {} })}>
               <Ionicons name="stats-chart-outline" size={20} color="#287A3E" />
               <AppText style={{ flex: 1 }} weight="600" color="#287A3E">Chi tiết cảm biến & biểu đồ</AppText>
               <Ionicons name="chevron-forward" size={18} color="#287A3E" />
@@ -642,9 +634,6 @@ const styles = StyleSheet.create({
   },
   heroTextGroup: {
     flex: 1,
-  },
-  heroDescription: {
-    lineHeight: 18,
   },
   metricsRow: { flexDirection: 'row', gap: 8 },
   metricItem: { flex: 1, minWidth: 0, paddingHorizontal: 8, paddingVertical: 12, gap: 4, borderRadius: 12 },

@@ -38,7 +38,6 @@ function NavigationGuard() {
       currentSegment === 'rental' ||
       currentSegment === 'customer-sessions' ||
       currentSegment === 'customer-orders' ||
-      currentSegment === 'customer-complaints' ||
       currentSegment === 'camera' ||
       currentSegment === 'control' ||
       currentSegment === 'automatic' ||
@@ -46,7 +45,6 @@ function NavigationGuard() {
       currentSegment === 'cultivation' ||
       currentSegment === 'admin-orders' ||
       currentSegment === 'operator-orders' ||
-      currentSegment === 'operator-complaints' ||
       currentSegment === 'mushrooms';
     const inExpertRoutes = currentSegment === '(expert)';
     const inStaffOnlyRoute =
@@ -55,8 +53,7 @@ function NavigationGuard() {
       currentSegment === 'sensors' ||
       currentSegment === 'cultivation' ||
       currentSegment === 'admin-orders' ||
-      currentSegment === 'operator-orders' ||
-      currentSegment === 'operator-complaints';
+      currentSegment === 'operator-orders';
     if (status === 'unauthenticated' && !inAuthGroup) {
       // Route unauthenticated visitors to login screen
       router.replace('/(auth)/login' as Href);
@@ -130,12 +127,6 @@ function NavigationGuard() {
         }}
       />
       <Stack.Screen
-        name="customer-complaints/index"
-        options={{
-          headerShown: false,
-        }}
-      />
-      <Stack.Screen
         name="control/index"
         options={{
           headerShown: false,
@@ -179,12 +170,6 @@ function NavigationGuard() {
       />
       <Stack.Screen
         name="operator-orders/index"
-        options={{
-          headerShown: false,
-        }}
-      />
-      <Stack.Screen
-        name="operator-complaints/index"
         options={{
           headerShown: false,
         }}

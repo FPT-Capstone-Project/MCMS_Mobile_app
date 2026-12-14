@@ -2,6 +2,9 @@ import { baseApi } from '../../../core/api/baseApi';
 import { API_ENDPOINTS } from '../../../core/api/endpoints';
 import type { HarvestItem } from '../../iot/domain/entities/Iot';
 import type {
+  GhnInstruction,
+  GhnQuote,
+  Parcel,
   CreateShipment,
   Shipment,
   ShipmentStatus,
@@ -81,9 +84,27 @@ export const shipmentApi = baseApi.injectEndpoints({
       query: id => ({ url: `/api/harvest-requests/${id}/cancel`, method: 'PATCH' }),
       invalidatesTags: ['Order', 'IoT'],
     }),
-    confirmDeliveryReceipt: builder.mutation<void, { orderId: number; shipmentId: number }>({
-      query: ({ shipmentId }) => ({
+    saveGhnParcel: builder.mutation<unknown, { shipmentId: number; parcel: Parcel }>({
+      query: ({ shipmentId, parcel }) => ({ url: API_ENDPOINTS.SHIPMENTS.DETAILS(shipmentId), method: 'PATCH', data: parcel }),
+      invalidatesTags: ['Shipment'],
+    }),
+    quoteGhn: builder.mutation<GhnQuote, { shipmentId: number; requiredNote: GhnInstruction }>({
+      query: ({ shipmentId, requiredNote }) => ({ url: API_ENDPOINTS.SHIPMENTS.GHN_QUOTE(shipmentId), method: 'POST', data: { requiredNote } }),
+      transformResponse: (result: { data: GhnQuote }) => result.data,
+    }),
+    approveGhn: builder.mutation<GhnQuote, { shipmentId: number; revision: number }>({
+      query: ({ shipmentId, revision }) => ({ url: API_ENDPOINTS.SHIPMENTS.GHN_APPROVE(shipmentId), method: 'POST', data: { revision } }),
+      transformResponse: (result: { data: GhnQuote }) => result.data,
+    }),
+    createGhn: builder.mutation<{ state: string; ghnOrderCode?: string | null }, number>({
+      query: id => ({ url: API_ENDPOINTS.SHIPMENTS.GHN_CREATE(id), method: 'POST', data: {} }),
+      transformResponse: (result: { data: { state: string; ghnOrderCode?: string | null } }) => result.data,
+      invalidatesTags: ['Shipment'],
+    }),
+    confirmDeliveryReceipt: builder.mutation<void, { orderId: number; shipmentId: number; verificationNote?: string; deliveryVerified?: boolean }>({
+      query: ({ shipmentId, verificationNote, deliveryVerified }) => ({
         url: `/api/shipments/${shipmentId}/confirm-received`,
+        data: { verificationNote, deliveryVerified },
         method: 'PATCH',
       }),
       invalidatesTags: (_result, _error, { orderId }) => [
@@ -106,6 +127,10 @@ export const {
   useUpdateShipmentStatusMutation,
   useUpdateShipmentDetailsMutation,
   useCreateShipmentMutation,
+  useSaveGhnParcelMutation,
+  useQuoteGhnMutation,
+  useApproveGhnMutation,
+  useCreateGhnMutation,
   useConfirmDeliveryReceiptMutation,
   useCancelHarvestRequestMutation,
 } = shipmentApi;

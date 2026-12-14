@@ -1,3 +1,4 @@
+import { operatorConsultationRepository } from '../../../expert/data/repositories/operator-consultation-repository';
 import { IssueTypeSelect } from '../../../expert/presentation/IssueTypeSelect';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -19,7 +20,7 @@ import { AppButton, AppCard, AppHeader, AppInput, AppText } from '../../../../sh
 import { theme } from '../../../../core/theme';
 import { GROWTH_STAGE_LABELS } from '../../../../core/constants/growthStages';
 import type { CultivationSessionAdmin } from '../../../iot/domain/entities/Iot';
-import { operatorConsultationRepository } from '../../../expert/data/repositories/operator-consultation-repository';
+import { useRouter } from 'expo-router';
 import { trayQr, type GrowthStage, type TrayScan, type GrowthOverview } from '../../data/trayQr';
 import { cultivationRepository } from '../../data/repositories/CultivationRepository';
 import { AppError } from '../../../../core/errors/appError';
@@ -73,9 +74,10 @@ function TrayWorkflow({
   const [type, setType] = useState('DISEASE');
   const submittedType = type === 'OTHER' ? otherType.trim() : type;
   const [severity, setSeverity] = useState('MEDIUM');
-  const [question, setQuestion] = useState<string | null>(null);
-  const [photos, setPhotos] = useState<ImagePicker.ImagePickerAsset[]>([]);
+  const router = useRouter();
+  const [question, setQuestion] = useState('');
   const [issueId, setIssueId] = useState<number | null>(null);
+  const [photos, setPhotos] = useState<ImagePicker.ImagePickerAsset[]>([]);
   const [busy, setBusy] = useState(false);
   const scrollView = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const showNextTrayControls = useRef(false);
@@ -120,10 +122,10 @@ function TrayWorkflow({
     }
   }
   function resetForm() {
-    setAction(null);
+    setQuestion('');
     setIssueId(null);
+    setAction(null);
     setPhotos([]);
-    setQuestion(null);
     setTitle('');
     setOtherType('');
     setType('DISEASE');
@@ -271,28 +273,20 @@ function TrayWorkflow({
   }
   async function submit() {
     await work(async () => {
-      if (!active || !scan) return;
-      if (action === 'issue') {
-        let id = issueId;
-        if (!id) {
-          const issue = await trayQr.issue(
-            { qr_token: token, issue_type: submittedType, severity, title, description: notes },
-            photos
-          );
-          id = issue.issue_id;
-          setIssueId(id);
-        }
-        try {
-          await operatorConsultationRepository.requestForQrIssue(id, (question ?? notes).trim());
-        } catch {
-          throw new Error('Đã lưu sự cố #' + id + '. Kiểm tra kết nối và gửi lại yêu cầu tư vấn.');
-        }
-        setNotice('Đã gửi yêu cầu tư vấn cho chuyên gia.');
+      if (!active || !scan || action !== 'issue') return;
+      if (!question.trim()) return;
+      let id = issueId;
+      if (id == null) {
+        const issue = await trayQr.issue(
+          { qr_token: token, issue_type: submittedType, severity, title, description: notes }, photos
+        );
+        id = issue.issue_id;
+        setIssueId(id);
       }
-      resetForm();
+      await operatorConsultationRepository.sendSavedIssue(id, question.trim());
       onSuccess();
-      setOverview(await trayQr.overview(active.session_id));
-      setScan(await trayQr.scan(token));
+      onClose();
+      router.push({ pathname: '/expert-support', params: { issueId: String(id) } });
     });
   }
   const lockedForm = busy || !!issueId || !!attachmentId || (action === 'growth' && !!scan);
@@ -540,15 +534,8 @@ function TrayWorkflow({
                 onChangeText={setNotes}
                 maxLength={action === 'growth' ? 1000 : 5000}
               />
-              {action === 'issue' && (
-                <AppInput
-                  label="Câu hỏi cho chuyên gia"
-                  value={question ?? notes}
-                  editable={!busy}
-                  onChangeText={setQuestion}
-                  multiline
-                />
-              )}
+              {action === 'issue' && <AppInput label="Câu hỏi cho chuyên gia" multiline
+                value={question} onChangeText={setQuestion} editable={!busy} maxLength={5000} />}
               <View style={styles.photoHeader}>
                 <AppText variant="bodyMedium" weight="600">Hình ảnh kiểm tra</AppText>
                 <AppText variant="bodySmall" color={theme.colors.text.secondary}>{photos.length}/{MAX_PHOTOS} ảnh</AppText>
@@ -576,9 +563,7 @@ function TrayWorkflow({
               <CultivationAction
                 title={
                   action === 'issue'
-                    ? issueId
-                      ? 'Gửi lại yêu cầu tư vấn'
-                      : 'Gửi cho chuyên gia'
+                    ? 'Gửi yêu cầu tư vấn'
                     : scan
                       ? 'Thử lại với khay này'
                       : 'Quét QR để cập nhật'
@@ -588,7 +573,7 @@ function TrayWorkflow({
                   busy ||
                   (action === 'growth'
                     ? !stage
-                    : !title.trim() || !submittedType || !notes.trim() || !(question ?? notes).trim())
+                    : !title.trim() || !submittedType || !notes.trim() || !question.trim())
                 }
                 onPress={() => {
                   if (action === 'issue') return void submit();

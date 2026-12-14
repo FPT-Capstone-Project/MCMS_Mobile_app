@@ -127,8 +127,7 @@ export function OperatorExpertScreen() {
         <View style={styles.guide}>
           <Ionicons name="information-circle-outline" size={22} color="#287A3E" />
           <AppText variant="bodySmall" style={{ flex: 1 }} color="#173D27">
-          Để tạo yêu cầu, mở lịch sử báo cáo khay hoặc kiểm tra phôi và chọn “Nhờ chuyên gia”. Yêu
-          cầu sẽ kèm đúng báo cáo và ảnh liên quan.
+            Chọn “Báo cáo sự cố” khi kiểm tra khay hoặc phôi để gửi câu hỏi và hình ảnh cho chuyên gia.
           </AppText>
         </View>
         <AppButton
@@ -272,6 +271,18 @@ function IssueDetail({ id, onClose }: { id: string; onClose: () => void }) {
           <>
             <TicketReport issue={issue} media={issue.media ?? []} status={consultation?.issue_status ?? issue.status} onPreview={setPreview} />
             <TicketPhotoPreview uri={preview} onClose={() => setPreview(null)} />
+            {issue.knowledge_guidance && (
+              <AppCard style={styles.card}>
+                <AppText weight="bold">Hướng dẫn từ kho kiến thức đã duyệt</AppText>
+                <AppText selectable>{issue.knowledge_guidance.problem_title}</AppText>
+                {!!issue.knowledge_guidance.diagnosis && <AppText selectable>Chẩn đoán: {issue.knowledge_guidance.diagnosis}</AppText>}
+                <AppText selectable>Hướng xử lý: {issue.knowledge_guidance.solution}</AppText>
+                {!!issue.knowledge_result && (
+                  <><AppText selectable>Đã thực hiện: {issue.action_taken}</AppText>
+                    <AppText selectable>Kết quả: {issue.knowledge_result}</AppText></>
+                )}
+              </AppCard>
+            )}
             {consultation && <ConsultationChat key={consultation.consultation_id} id={consultation.consultation_id} onUpdate={setConsultation} />}
             {consultation && (
               <AppCard elevation="none" style={consultation.status === 'CLOSED' ? ticketStyles.closedCard : ticketStyles.card}>
@@ -326,12 +337,12 @@ function IssueDetail({ id, onClose }: { id: string; onClose: () => void }) {
                     />
                   </AppCard>
                 )}
-                {canTreat && consultation && (
+                {((canTreat && consultation) || (issue.knowledge_guidance && issue.status === 'IN_PROGRESS')) && (
                   <AppCard style={styles.card}>
                     <AppText weight="bold">Ghi nhận xử lý theo hướng dẫn</AppText>
                     <AppInput
                       label="Biện pháp trang trại đã thực hiện"
-                      placeholder="Mô tả việc đã làm theo hướng dẫn của chuyên gia"
+                      placeholder="Mô tả việc đã làm theo hướng dẫn"
                       value={action}
                       onChangeText={setAction}
                       multiline
@@ -348,18 +359,17 @@ function IssueDetail({ id, onClose }: { id: string; onClose: () => void }) {
                       editable={!busy}
                     />
                     <AppButton
-                      title="Gửi kết quả cho chuyên gia duyệt"
+                      title={issue.knowledge_guidance ? 'Lưu kết quả và kết thúc sự cố' : 'Gửi kết quả cho chuyên gia duyệt'}
                       loading={busy}
                       disabled={!action.trim() || !result.trim()}
                       onPress={() =>
                         run(
-                          () =>
-                            repository.recordTreatment(
-                              consultation.consultation_id,
-                              action.trim(),
-                              result.trim()
-                            ),
-                          'Đã gửi kết quả xử lý cho chuyên gia duyệt.'
+                          () => {
+                            if (issue.knowledge_guidance) return repository.recordKnowledgeTreatment(id, action.trim(), result.trim());
+                            if (consultation) return repository.recordTreatment(consultation.consultation_id, action.trim(), result.trim());
+                            throw new Error('Chưa tải được yêu cầu tư vấn.');
+                          },
+                          issue.knowledge_guidance ? 'Đã ghi nhận kết quả và kết thúc sự cố.' : 'Đã gửi kết quả xử lý cho chuyên gia duyệt.'
                         )
                       }
                     />

@@ -6,6 +6,7 @@ import {
   ConfirmRepairResponse,
   CustomerNotification,
   NotificationListResponse,
+  isMobileNotification,
 } from '../../domain/entities/Notification';
 
 interface NotificationListDto {
@@ -16,9 +17,6 @@ interface NotificationListDto {
     total: number;
     totalPages: number;
   };
-  meta: {
-    unread_count: number;
-  };
 }
 
 export class NotificationRepository {
@@ -28,21 +26,22 @@ export class NotificationRepository {
     isRead?: boolean;
   } = {}): Promise<NotificationListResponse> {
     try {
-      const response = await axiosClient.get<NotificationListDto>(
-        API_ENDPOINTS.NOTIFICATIONS.BASE,
-        {
-          params: {
-            page: options.page ?? 1,
-            pageSize: options.pageSize ?? 20,
-            ...(options.isRead === undefined ? {} : { isRead: options.isRead }),
-          },
+      let page = options.page ?? 1;
+      let result: NotificationListDto;
+      let visible: CustomerNotification[];
+      do {
+        const response = await axiosClient.get<NotificationListDto>(API_ENDPOINTS.NOTIFICATIONS.BASE, {
+          params: { page, pageSize: options.pageSize ?? 20, isRead: options.isRead },
+        });
+        result = response.data;
+        if (!Array.isArray(result?.data) || !result.pagination || result.pagination.page !== page) {
+          throw new AppError('Dữ liệu thông báo từ máy chủ không hợp lệ.', 'API_ERROR', 500);
         }
-      );
-      const result = response.data;
-      if (!Array.isArray(result?.data) || !result.pagination || !result.meta) {
-        throw new AppError('Dữ liệu thông báo từ máy chủ không hợp lệ.', 'API_ERROR', 500);
-      }
-      const normalizedNotifications = result.data.map((item) => ({
+        visible = result.data.filter(isMobileNotification);
+        page += 1;
+      } while (visible.length === 0 && page <= result.pagination.totalPages);
+
+      const normalizedNotifications = visible.map((item) => ({
         ...item,
         device_incident: item.device_incident
           ? {
@@ -58,7 +57,6 @@ export class NotificationRepository {
         pageSize: result.pagination.pageSize,
         total: result.pagination.total,
         totalPages: result.pagination.totalPages,
-        unreadCount: result.meta.unread_count,
       };
     } catch (error) {
       throw error instanceof AppError ? error : handleApiError(error);

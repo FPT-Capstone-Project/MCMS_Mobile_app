@@ -1,3 +1,4 @@
+import * as ImagePicker from 'expo-image-picker';
 import { ConfirmPickupButton } from '../../../order/presentation/components/ConfirmPickupButton';
 import { AppAlert as Alert, AppModal as Modal } from '../../../../shared/components/feedback/AppDialog';
 import { useAppDispatch } from '../../../../app/store/hooks';
@@ -11,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -98,6 +100,7 @@ export const HarvestActionModal: React.FC<HarvestActionModalProps> = ({
 
   return (
     <HarvestActionModalContent
+      key={session.session_id}
       visible={visible}
       onClose={onClose}
       session={session}
@@ -122,7 +125,6 @@ const HarvestActionModalContent: React.FC<{
   const deliveryOrderId = session.order_id || harvest?.order_id;
   const isPickup = (receiving?.harvest_method || harvest?.harvest_method) === 'PICKUP';
   const isDelivery = (receiving?.harvest_method || harvest?.harvest_method) === 'DELIVERY';
-  const [deliveryAddress, setDeliveryAddress] = useState('');
   const canEditReceiving = !!receiving?.harvest_request_id && !harvest && !['CANCELLED', 'COMPLETED'].includes(receiving.harvest_request_status ?? '');
   const dateOptions = getCustomerPickupDateKeys(session.harvest_ready_at);
   const [receivingMethod, setReceivingMethod] = useState<'PICKUP' | 'DELIVERY' | null>(null);
@@ -132,7 +134,6 @@ const HarvestActionModalContent: React.FC<{
   const dateKey = getVietnamDateKey(parsePickupTime(pickupDate, '12:00') || '');
   const blocker = receivingBlocker(receiving || {});
   const receivingChanged = (
-    (receivingMethod === 'DELIVERY' && deliveryAddress.trim() !== (receiving?.delivery_address || '').trim()) ||
     receivingMethod !== (receiving?.harvest_method || null) ||
     receivingNote.trim() !== (receiving?.customer_note || '').trim() ||
     (receivingMethod === 'PICKUP' && Date.parse(parsePickupTime(pickupDate, pickupTime) || '') !== Date.parse(receiving?.scheduled_at || ''))
@@ -145,6 +146,7 @@ const HarvestActionModalContent: React.FC<{
   const [totalWeight, setTotalWeight] = useState('');
   const [usableWeight, setUsableWeight] = useState('');
   const [rejectedWeight, setRejectedWeight] = useState('');
+  const [photos, setPhotos] = useState<ImagePicker.ImagePickerAsset[]>([]);
   const [yieldNotes, setYieldNotes] = useState('');
 
   // Fetch or find harvest record for this session
@@ -159,7 +161,6 @@ const HarvestActionModalContent: React.FC<{
       setReceiving(request);
       setReceivingMethod(request?.harvest_method || null);
       setReceivingNote(request?.customer_note || '');
-      setDeliveryAddress(request?.delivery_address || '');
       const scheduled = request?.scheduled_at ? new Date(request.scheduled_at) : null;
       setPickupDate(scheduled ? scheduled.toLocaleDateString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh' }) : '');
       setPickupTime(scheduled ? scheduled.toLocaleTimeString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false }) : '');
@@ -221,7 +222,6 @@ const HarvestActionModalContent: React.FC<{
       await iotRepository.saveHarvestReceiving(session.session_id, receiving?.harvest_request_id, {
         harvestMethod: receivingMethod, scheduledAt: scheduledAt || undefined,
         customerNote: receivingNote.trim() || undefined,
-        deliveryAddress: receivingMethod === 'DELIVERY' ? deliveryAddress.trim() : undefined,
       });
       await fetchHarvestInfo();
       Alert.alert('Đã lưu phương thức nhận', 'Thông tin nhận nấm đã được lưu. Bạn có thể tiếp tục bắt đầu thu hoạch khi đủ điều kiện.');
@@ -256,9 +256,33 @@ const HarvestActionModalContent: React.FC<{
     }
   };
 
+  const chooseHarvestPhotos = async () => {
+    const remaining = 5 - photos.length;
+    if (remaining <= 0) return;
+    try {
+      const picked = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: remaining, quality: 1,
+      });
+      if (picked.canceled) return;
+      const images: ImagePicker.ImagePickerAsset[] = [];
+      for (const asset of picked.assets) {
+        const extension = (asset.fileName || asset.uri).split('?')[0].split('.').pop()?.toLowerCase();
+        const mimeType = asset.file?.type || asset.mimeType || (extension === 'jpg' ? 'image/jpeg' : 'image/' + extension);
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(mimeType) || (asset.file?.size ?? asset.fileSize ?? 0) > 5 * 1024 * 1024) {
+          Alert.alert('Ảnh thu hoạch chưa hợp lệ', 'Vui lòng chọn ảnh JPEG, PNG hoặc WebP, tối đa 5 MB mỗi ảnh.');
+          return;
+        }
+        images.push({ ...asset, mimeType });
+      }
+      setPhotos(current => [...current, ...images].slice(0, 5));
+    } catch {
+      Alert.alert('Không mở được thư viện ảnh', 'Vui lòng thử chọn ảnh lại.');
+    }
+  };
+
   // 3. Record Yield
   const handleRecordYield = async () => {
-    if (actionLoading || (!harvest && (blocker || receivingChanged))) return;
+    if (actionLoading || harvest || blocker || receivingChanged || !photos.length) return;
     const total = parseFloat(totalWeight.replace(',', '.'));
     const usable = parseFloat(usableWeight.replace(',', '.'));
     const rejected = parseFloat(rejectedWeight.replace(',', '.'));
@@ -294,9 +318,7 @@ const HarvestActionModalContent: React.FC<{
         rejectedWeightKg: rejected,
         notes: yieldNotes.trim() || 'Không có ghi chú',
       };
-      const saved = harvest
-        ? await iotRepository.recordHarvestYield(harvest.harvest_id, weights)
-        : await iotRepository.createHarvest(session.session_id, weights);
+      const saved = await iotRepository.createHarvest(session.session_id, weights, photos);
       setHarvest(saved);
       Alert.alert('Đã ghi nhận sản lượng', isDelivery ? 'Theo dõi vận đơn tại mục Chờ giao hàng.' : 'Xác nhận bàn giao khi khách đến nhận nấm tại trại.');
       await fetchHarvestInfo();
@@ -475,7 +497,7 @@ const HarvestActionModalContent: React.FC<{
                             }}
                           />
                         </>}
-                        {receivingMethod === 'DELIVERY' && <AppInput label="Địa chỉ giao hàng" placeholder="Số nhà, đường, phường, tỉnh/thành phố" value={deliveryAddress} onChangeText={setDeliveryAddress} multiline editable={!actionLoading} />}
+                        {receivingMethod === 'DELIVERY' && <AppText>{receiving?.delivery_address || 'Sử dụng địa chỉ giao hàng trong hồ sơ khách hàng.'}</AppText>}
                         <AppInput label="Ghi chú nhận nấm" value={receivingNote} onChangeText={setReceivingNote} multiline maxLength={2000} editable={!actionLoading} />
                         <AppButton title="Lưu phương thức nhận" variant="outline" loading={actionLoading} disabled={!receivingMethod || !receivingChanged || actionLoading} onPress={handleSaveReceiving} />
                       </View>
@@ -567,17 +589,31 @@ const HarvestActionModalContent: React.FC<{
                             placeholderTextColor={theme.colors.text.muted}
                             multiline
                             numberOfLines={2}
+                            maxLength={2000}
                             value={yieldNotes}
                             onChangeText={setYieldNotes}
                           />
                         </View>
 
+                        <View style={styles.inputGroup}>
+                          <AppText weight="medium">Ảnh thu hoạch ({photos.length}/5)</AppText>
+                          <AppText variant="caption">Chọn từ 1 đến 5 ảnh JPEG, PNG hoặc WebP, tối đa 5 MB mỗi ảnh.</AppText>
+                          {photos.map((photo, index) => (
+                            <View key={photo.uri + index} style={styles.twoColRow}>
+                              <Image source={{ uri: photo.uri }} style={{ width: 64, height: 64 }} accessibilityLabel={`Ảnh thu hoạch ${index + 1}`} />
+                              <AppButton title={`Bỏ ảnh ${index + 1}`} variant="ghost" size="sm" disabled={actionLoading}
+                                onPress={() => setPhotos(current => current.filter((_, i) => i !== index))} />
+                            </View>
+                          ))}
+                          {photos.length < 5 && <AppButton title="Chọn ảnh thu hoạch" variant="outline" size="sm"
+                            disabled={actionLoading} onPress={chooseHarvestPhotos} />}
+                        </View>
                         <AppButton
                           title={actionLoading ? 'Đang lưu...' : 'Ghi nhận thu hoạch'}
                           variant="secondary"
                           size="sm"
                           onPress={handleRecordYield}
-                          disabled={actionLoading || !isYieldBalanced || !!blocker || receivingChanged}
+                          disabled={actionLoading || !photos.length || !isYieldBalanced || !!blocker || receivingChanged}
                           leftIcon={<Ionicons name="save-outline" size={16} color={theme.colors.primary[600]} />}
                         />
 

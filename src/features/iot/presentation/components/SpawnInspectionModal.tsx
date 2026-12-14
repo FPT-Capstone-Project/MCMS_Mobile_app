@@ -77,9 +77,12 @@ const SpawnInspectionModalContent: React.FC<{
 
   const [expertContext, setExpertContext] = useState<ExpertRequestContext | null>(null);
   const [totalChecked, setTotalChecked] = useState(String(expectedSpawnBags));
-  const [normalQuantity, setNormalQuantity] = useState(String(expectedSpawnBags));
+  const total = Number(totalChecked);
   const [warningQuantity, setWarningQuantity] = useState('0');
   const [abnormalQuantity, setAbnormalQuantity] = useState('0');
+  const warning = Number(warningQuantity);
+  const abnormal = Number(abnormalQuantity);
+  const normal = total - warning - abnormal;
   const [condition, setCondition] = useState<'NORMAL' | 'WARNING' | 'ABNORMAL'>('NORMAL');
   const [replacementQuantity, setReplacementQuantity] = useState('0');
   const [notes, setNotes] = useState('');
@@ -96,38 +99,30 @@ const SpawnInspectionModalContent: React.FC<{
   const [failedImageIndices, setFailedImageIndices] = useState<number[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Auto update condition when quantities change
-  const handleNormalChange = (val: string) => {
-    setNormalQuantity(val);
-    const n = parseInt(val, 10) || 0;
-    const w = parseInt(warningQuantity, 10) || 0;
-    const a = parseInt(abnormalQuantity, 10) || 0;
-    if (a > 0) setCondition('ABNORMAL');
-    else if (w > 0) setCondition('WARNING');
-    else if (n > 0) setCondition('NORMAL');
-  };
-
-  const handleWarningChange = (val: string) => {
-    setWarningQuantity(val);
-    const w = parseInt(val, 10) || 0;
-    const a = parseInt(abnormalQuantity, 10) || 0;
-    if (a > 0) setCondition('ABNORMAL');
-    else if (w > 0) setCondition('WARNING');
-    else setCondition('NORMAL');
-  };
-
-  const handleAbnormalChange = (val: string) => {
-    setAbnormalQuantity(val);
-    const a = parseInt(val, 10) || 0;
-    const w = parseInt(warningQuantity, 10) || 0;
-    if (a > 0) {
-      setCondition('ABNORMAL');
-      setReplacementQuantity(String(a));
-    } else if (w > 0) {
-      setCondition('WARNING');
-    } else {
-      setCondition('NORMAL');
+  const handleTotalChange = (value: string) => {
+    if (!/^\d*$/.test(value)) return;
+    const count = Math.min(Number(value), expectedSpawnBags);
+    if (count < warning + abnormal) {
+      setErrorMessage('H?y gi?m s? ph?i c?nh b?o ho?c b?t th??ng tr??c khi gi?m t?ng s? ph?i ki?m tra.');
+      return;
     }
+    setErrorMessage(null);
+    setTotalChecked(value === '' ? '' : String(count));
+  };
+
+  const handleWarningChange = (value: string) => {
+    if (!/^\d*$/.test(value)) return;
+    const count = Math.min(Number(value), total - abnormal);
+    setWarningQuantity(value === '' ? '' : String(count));
+    setCondition(abnormal > 0 ? 'ABNORMAL' : count > 0 ? 'WARNING' : 'NORMAL');
+  };
+
+  const handleAbnormalChange = (value: string) => {
+    if (!/^\d*$/.test(value)) return;
+    const count = Math.min(Number(value), total - warning);
+    setAbnormalQuantity(value === '' ? '' : String(count));
+    setReplacementQuantity(String(count));
+    setCondition(count > 0 ? 'ABNORMAL' : warning > 0 ? 'WARNING' : 'NORMAL');
   };
 
   // Image Picking
@@ -277,10 +272,6 @@ const SpawnInspectionModalContent: React.FC<{
   // Main Submit Handler
   const handleSubmit = async () => {
     setErrorMessage(null);
-    const total = parseInt(totalChecked, 10);
-    const normal = parseInt(normalQuantity, 10) || 0;
-    const warning = parseInt(warningQuantity, 10) || 0;
-    const abnormal = parseInt(abnormalQuantity, 10) || 0;
     const replacement = parseInt(replacementQuantity, 10) || 0;
 
     if (isNaN(total) || total < 1) {
@@ -364,7 +355,7 @@ const SpawnInspectionModalContent: React.FC<{
         ? 'Đợt kiểm tra đạt chuẩn và đủ số lượng bịch phôi. Phôi đã đủ điều kiện để chuyển sang Sẵn sàng trồng.'
         : 'Kết quả kiểm tra phôi cùng hình ảnh minh chứng đã được lưu thành công vào lịch sử.',
       [
-        { text: 'Nhờ chuyên gia', onPress: () => setExpertContext({ sessionId: session.session_id, orderId: session.order_id,
+        { text: 'Báo cáo sự cố', onPress: () => setExpertContext({ sessionId: session.session_id, orderId: session.order_id,
           spawnInspectionId: inspectionId, label: `Kiểm tra phôi #${inspectionId}` }) },
         {
           text: 'Đóng',
@@ -525,10 +516,9 @@ const SpawnInspectionModalContent: React.FC<{
                 style={styles.textInput}
                 keyboardType="numeric"
                 value={totalChecked}
-                onChangeText={setTotalChecked}
-                placeholder={`Mặc định: ${expectedSpawnBags}`}
-                placeholderTextColor={theme.colors.text.muted}
+                onChangeText={handleTotalChange}
                 editable={!createdInspectionId}
+                selectTextOnFocus
               />
             </View>
 
@@ -545,10 +535,8 @@ const SpawnInspectionModalContent: React.FC<{
                 <TextInput
                   style={[styles.textInput, styles.inputNormal]}
                   keyboardType="numeric"
-                  value={normalQuantity}
-                  onChangeText={handleNormalChange}
-                  placeholder="0"
-                  editable={!createdInspectionId}
+                  value={String(normal)}
+                  editable={false}
                 />
               </View>
 

@@ -78,6 +78,23 @@ test('customers can confirm receipt only for eligible sessions with a shipment',
   ), false);
 });
 
+test('registered text addresses remain usable and GHN delivery sends validated IDs', () => {
+  const address = loadTypeScript('../src/shared/utils/address.ts');
+  const legacy = address.parseAddress('12, Đường A, Phường B, Tỉnh C');
+  assert.equal(address.isAddressComplete(legacy), true);
+  assert.equal(address.deliveryAddressInput(legacy), undefined);
+  const details = { addressLine: '12, Đường A', wardName: 'Phường B', provinceName: 'Tỉnh C', provinceId: 10, wardId: 12 };
+  assert.deepEqual(address.deliveryAddressInput(address.addressPartsFrom(details)), {
+    provinceId: 10, wardId: 12, addressLine: '12, Đường A',
+  });
+});
+
+test('linked GHN shipments require delivery evidence before confirming receipt', () => {
+  const linked = { status: 'IN_TRANSIT', ghn_order_code: 'TEST' };
+  assert.equal(shipmentDomain.receiptAvailable({ ...linked, status: 'SHIPPED' }), false);
+  assert.equal(shipmentDomain.receiptAvailable({ ...linked, adminConfirmation: { eligible: true } }), true);
+});
+
 const now = new Date('2026-11-18T08:16:00+07:00');
 
 test('pickup uses quarter-hour slots and keeps the closing-time slot', () => {
@@ -203,4 +220,13 @@ test('delivery completes eligible sessions only and retries skip already complet
   assert.equal(await completeDeliveryReceiving(8, repository), 1);
   assert.deepEqual(calls, [1, 2, 2]);
   assert.equal(await completeDeliveryReceiving(8, repository), 0);
+});
+
+test('harvest delivery fee shows an approved estimate, then the actual GHN fee including zero', () => {
+  const shipment = { harvest_request_id: 5, shipping_fee: '0', status: 'PENDING' };
+  assert.equal(shipmentDomain.shipmentFee(shipment).amount, null);
+  const approved = { ...shipment, approved_estimated_fee: '23000' };
+  assert.deepEqual(shipmentDomain.shipmentFee(approved), { label: 'Phí giao hàng dự kiến', amount: 23000 });
+  assert.equal(shipmentDomain.shipmentFee({ ...approved, ghn_order_code: 'GHN1' }).amount, 23000);
+  assert.deepEqual(shipmentDomain.shipmentFee({ ...approved, ghn_actual_fee: '0' }), { label: 'Phí giao hàng GHN', amount: 0 });
 });

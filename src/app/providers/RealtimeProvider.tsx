@@ -20,16 +20,19 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     if (!client) return;
     const { socket } = client;
     const refreshBadge = () => dispatch(baseApi.util.invalidateTags(['Notification']));
+    const refreshShipment = ({ orderId }: RefreshSignal) => {
+      if (orderId) dispatch(baseApi.util.invalidateTags([{ type: 'Shipment', id: orderId }]));
+    };
+    const onConnect = () => dispatch(baseApi.util.invalidateTags(['Notification', 'Shipment']));
+    socket.on('order:updated', refreshShipment);
     socket.on('notification:new', refreshBadge);
-    const refreshComplaints = () => dispatch(baseApi.util.invalidateTags(['Complaint', 'Notification']));
     const showAutoFault = (event: RefreshSignal) => {
       if (event.status === 'FAULT') {
         AppAlert.alert(`Auto đã dừng (ID tầng ${event.floorId})`, event.reason || 'Kiểm tra nhật ký tự động của tầng.');
       }
     };
-    socket.on('complaint:updated', refreshComplaints);
     socket.on('iot:auto.updated', showAutoFault);
-    socket.on('connect', refreshComplaints);
+    socket.on('connect', onConnect);
     let retry: ReturnType<typeof setTimeout> | undefined;
     function onConnectError(error: Error) {
       if (socket.active) return; // Transport failures use Socket.IO backoff.
@@ -49,8 +52,8 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     return () => {
       subscription.remove();
       clearTimeout(retry);
-      socket.off('connect', refreshComplaints);
-      socket.off('complaint:updated', refreshComplaints);
+      socket.off('connect', onConnect);
+      socket.off('order:updated', refreshShipment);
       socket.off('iot:auto.updated', showAutoFault);
       socket.off('notification:new', refreshBadge);
       socket.off('connect_error', onConnectError);

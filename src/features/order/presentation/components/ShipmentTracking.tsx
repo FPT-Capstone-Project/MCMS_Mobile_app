@@ -1,3 +1,4 @@
+import { GhnShipmentActions } from './GhnShipmentActions';
 import { CustomerReceiptButton } from './CustomerReceiptButton';
 import { Ionicons } from '@expo/vector-icons';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
@@ -20,9 +21,12 @@ import {
   harvestShipmentIssueMessage,
   latestShipment,
   nextShipmentStatuses,
+  receiptAvailable,
   Shipment,
   shipmentError,
   shipmentLabel,
+  shipmentFee,
+  ghnStatusLabel,
   ShipmentStatus,
 } from '../../domain/shipment';
 
@@ -61,7 +65,7 @@ export function ShipmentTracking({ orderId, disabled = false, cultivationOrder =
   const { user } = useAuth();
   const canManage = !readOnly && (user?.role === 'ADMIN' || user?.role === 'FARM_OPERATOR');
   const { currentData, isFetching, isError, refetch } = useGetOrderShipmentsQuery(
-    { orderId, accountId: user?.id || '' }, { skip: !user, refetchOnMountOrArgChange: true },
+    { orderId, accountId: user?.id || '' }, { skip: !user, refetchOnMountOrArgChange: true, pollingInterval: 30000 },
   );
   const shipments = readOnly && currentData?.some(item => item.harvest_request_id != null)
     ? currentData.filter(item => requestId != null && item.harvest_request_id === requestId)
@@ -290,8 +294,9 @@ export function ShipmentTracking({ orderId, disabled = false, cultivationOrder =
           </>}
         </View>
       )}
-      {!isError && [...(shipments || [])].sort((a, b) => b.shipment_id - a.shipment_id).map((shipment) => (
-        <AppCard key={shipment.shipment_id} style={styles.card}>
+      {!isError && [...(shipments || [])].sort((a, b) => b.shipment_id - a.shipment_id).map((shipment) => {
+        const fee = shipmentFee(shipment);
+        return <AppCard key={shipment.shipment_id} style={styles.card}>
           <AppText variant="caption" color={theme.colors.text.secondary}>Vận đơn #{shipment.shipment_id}{shipment.shipment_id === latest?.shipment_id ? ' · Mới nhất' : ' · Vận đơn trước'}</AppText>
           <View style={[styles.status, (shipment.status === 'RETURNED' || shipment.status === 'CANCELLED') && styles.exception]}>
             <AppText weight="bold">{shipmentLabel(shipment.status)}</AppText>
@@ -306,38 +311,19 @@ export function ShipmentTracking({ orderId, disabled = false, cultivationOrder =
           ) : null}
           <AppText>{shipment.recipient_name} · {shipment.recipient_phone}</AppText>
           <AppText color={theme.colors.text.secondary}>{shipment.address}</AppText>
-          {!!shipment.harvest_request_id && shipment.status === 'PENDING' && <AppText>Chờ cập nhật thông tin vận chuyển · Yêu cầu #{shipment.harvest_request_id}</AppText>}
-          {!!shipment.harvest_request_id && shipment.status === 'SHIPPED' && <AppText>Chờ khách xác nhận đã nhận nấm · Yêu cầu #{shipment.harvest_request_id}</AppText>}
-          {!readOnly && !disabled && user?.role === 'CUSTOMER' && shipment.harvest_request_id != null && shipment.status === 'SHIPPED' && (
+          {!!shipment.harvest_request_id && !shipment.ghn_order_code && shipment.status === 'PENDING' && <AppText>Chờ cập nhật thông tin vận chuyển · Yêu cầu #{shipment.harvest_request_id}</AppText>}
+          {!!shipment.harvest_request_id && receiptAvailable(shipment) && <AppText>Chờ khách xác nhận đã nhận nấm · Yêu cầu #{shipment.harvest_request_id}</AppText>}
+          {!readOnly && !disabled && user?.role === 'CUSTOMER' && shipment.harvest_request_id != null && receiptAvailable(shipment) && (
             <CustomerReceiptButton orderId={orderId} shipmentId={shipment.shipment_id} onConfirmed={onReceiptConfirmed} />
           )}
           <AppText variant="caption">Đơn vị vận chuyển: {shipment.carrier || 'Chưa cập nhật'}</AppText>
-          <AppText variant="caption">Mã vận đơn: {shipment.tracking_code || 'Chưa cập nhật'}</AppText>
-          <AppText variant="caption">Phí giao hàng: {shipment.harvest_request_id && shipment.status === 'PENDING' ? 'Chưa cập nhật' : formatVND(Number(shipment.shipping_fee))}</AppText>
+          <AppText variant="caption">Mã vận đơn: {shipment.ghn_order_code || shipment.tracking_code || 'Chưa cập nhật'}</AppText>
+          <AppText variant="caption">{fee.label}: {fee.amount == null ? 'Chưa cập nhật' : formatVND(fee.amount)}</AppText>
           {shipment.shipped_at && <AppText variant="caption">Bàn giao vận chuyển: {formatTimestamp(shipment.shipped_at)}</AppText>}
           {shipment.delivered_at && <AppText variant="caption">{shipment.status === 'RETURNED' ? 'Lần giao trước' : 'Đã giao lúc'}: {formatTimestamp(shipment.delivered_at)}</AppText>}
-          {canManage && shipment.harvest_request_id != null && shipment.status === 'PENDING' && (
-            <>
-              <AppButton
-                title={editingDetailsId === shipment.shipment_id ? 'Đóng cập nhật thông tin' : 'Cập nhật vận chuyển và bàn giao'}
-                variant="outline"
-                disabled={busy}
-                onPress={() => startDetailsEdit(shipment)}
-              />
-              {editingDetailsId === shipment.shipment_id && (
-                <View style={styles.container}>
-                  <AppInput label="Đơn vị vận chuyển" value={editCarrier} onChangeText={setEditCarrier} maxLength={100} editable={!busy} />
-                  <AppInput label="Mã vận đơn (không bắt buộc)" value={editTrackingCode} onChangeText={setEditTrackingCode} maxLength={150} editable={!busy} />
-                  <AppInput label="Phí giao hàng (đồng)" value={editShippingFee} onChangeText={setEditShippingFee} keyboardType="numeric" editable={!busy} />
-                  <AppButton
-                    title="Xác nhận bàn giao vận chuyển"
-                    disabled={busy || !editCarrier.trim() || !areShipmentDetailsValid(shipment, editShippingFee, '', '')}
-                    loading={detailsState.isLoading}
-                    onPress={() => confirmDetailsUpdate(shipment)}
-                  />
-                </View>
-              )}
-            </>
+          {shipment.ghn_raw_status && <AppText>Trạng thái GHN: {ghnStatusLabel(shipment.ghn_raw_status)}</AppText>}
+          {canManage && shipment.harvest_request_id != null && (
+            <GhnShipmentActions shipment={shipment} admin={user?.role === 'ADMIN'} disabled={busy} />
           )}
           {canManage && !cultivationOrder && !shipment.harvest_request_id && shipment.shipment_id === latest?.shipment_id && (
             <>
@@ -396,8 +382,8 @@ export function ShipmentTracking({ orderId, disabled = false, cultivationOrder =
               )}
             </>
           )}
-        </AppCard>
-      ))}
+        </AppCard>;
+      })}
     </View>
   );
 }

@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { theme } from '../../../../core/theme';
 import { AppButton, AppCard, AppInput, AppText, VietnamAddressFields } from '../../../../shared/components';
-import { formatAddress, isAddressComplete, parseAddress } from '../../../../shared/utils/address';
+import { formatAddress, addressPartsFrom, deliveryAddressInput, type DeliveryAddress, type SavedDeliveryAddress } from '../../../../shared/utils/address';
 import {
   formatVietnamDate,
   getCustomerPickupDateKeys,
@@ -25,19 +25,20 @@ import { CustomerCultivationStatus } from '../../domain/entities/Order';
 type ReadySession = CustomerCultivationStatus['sessions'][number];
 type Method = 'PICKUP' | 'DELIVERY';
 
-export function HarvestReceivingModal({ visible, session, profileAddress, profilePhone, farmAddress, onClose, onSavePhone, onConfirm }: {
+export function HarvestReceivingModal({ visible, session, profileAddress, profileDetails, profilePhone, farmAddress, onClose, onSavePhone, onConfirm }: {
   visible: boolean;
   session: ReadySession | null;
   profileAddress: string;
+  profileDetails?: SavedDeliveryAddress | null;
   profilePhone: string;
   farmAddress: string;
   onClose: () => void;
   onSavePhone: (phone: string) => Promise<void>;
-  onConfirm: (data: { method: Method; address?: string; scheduledAt?: string }) => Promise<void>;
+  onConfirm: (data: { method: Method; address?: DeliveryAddress & { recipientPhone?: string }; scheduledAt?: string }) => Promise<void>;
 }) {
   const [method, setMethod] = useState<Method | null>(null);
   const [step, setStep] = useState<'phone' | 'choose' | 'address' | 'schedule' | 'review'>('choose');
-  const [addressParts, setAddressParts] = useState(() => parseAddress(profileAddress));
+  const [addressParts, setAddressParts] = useState(() => addressPartsFrom(profileDetails, profileAddress));
   const [phone, setPhone] = useState(profilePhone);
   const [pickupDate, setPickupDate] = useState('');
   const [pickupTime, setPickupTime] = useState('');
@@ -47,7 +48,7 @@ export function HarvestReceivingModal({ visible, session, profileAddress, profil
   const close = () => {
     setMethod(null);
     setStep('choose');
-    setAddressParts(parseAddress(profileAddress));
+    setAddressParts(addressPartsFrom(profileDetails, profileAddress));
     setPhone(profilePhone);
     setPickupDate('');
     setPickupTime('');
@@ -76,7 +77,9 @@ export function HarvestReceivingModal({ visible, session, profileAddress, profil
 
   const startConfirm = (next: Method) => {
     setMethod(next);
-    setAddressParts(parseAddress(session?.delivery_address || profileAddress));
+    setPhone(profilePhone);
+    setAddressParts(session?.delivery_address && session.delivery_address !== profileDetails?.fullAddress
+      ? addressPartsFrom(null, session.delivery_address) : addressPartsFrom(profileDetails, profileAddress));
     setError(null);
     if (next === 'PICKUP') {
       const dateOptions = getCustomerPickupDateKeys(session?.harvest_ready_at);
@@ -89,15 +92,20 @@ export function HarvestReceivingModal({ visible, session, profileAddress, profil
       setPickupTime(existingDate === nextDate ? existingTime : '');
       setStep('schedule');
     } else {
-      setStep(phone.trim() || profilePhone.trim() ? 'address' : 'phone');
+      setStep(profilePhone.trim() ? 'address' : 'phone');
     }
   };
 
   const submit = async () => {
     if (!method || saving) return;
-    const deliveryAddress = formatAddress(addressParts);
+    const address = deliveryAddressInput(addressParts);
+    const useProfile = address && profileDetails && address.provinceId === profileDetails.provinceId &&
+      address.wardId === profileDetails.wardId && address.addressLine === profileDetails.addressLine;
+    const alternatePhone = phone.trim();
+    const deliveryAddress = address && (!useProfile || (alternatePhone && alternatePhone !== profilePhone))
+      ? { ...address, recipientPhone: alternatePhone || undefined } : undefined;
     const scheduledAt = pickupDate && pickupTime ? toVietnamDateTime(pickupDate, pickupTime) : undefined;
-    if (method === 'DELIVERY' && !isAddressComplete(addressParts)) {
+    if (method === 'DELIVERY' && !address) {
       setStep('address');
       setError('Vui lòng nhập địa chỉ cụ thể, tỉnh/thành phố và phường/xã.');
       return;
@@ -160,7 +168,7 @@ export function HarvestReceivingModal({ visible, session, profileAddress, profil
             <>
               <AppText variant="bodySmall" color={theme.colors.text.secondary}>Nấm đã sẵn sàng thu hoạch. Bạn muốn nhận nấm theo cách nào?</AppText>
               <Choice icon="location-outline" title="Đến trang trại hái nấm" detail="Tự đến nhận nấm tại trang trại" onPress={() => startConfirm('PICKUP')} />
-              <Choice icon="car-outline" title="Giao nấm đến địa chỉ" detail="Xác nhận địa chỉ nhận hàng của bạn. Chi phí giao hàng (nếu phát sinh) sẽ được nhân viên thông báo cụ thể sau khi tiếp nhận yêu cầu giao hàng." onPress={() => startConfirm('DELIVERY')} />
+              <Choice icon="car-outline" title="Giao nấm đến địa chỉ" detail="Xác nhận địa chỉ nhận hàng của bạn. Bạn có thể theo dõi mã vận đơn sau khi trang trại gửi yêu cầu giao hàng cho GHN." onPress={() => startConfirm('DELIVERY')} />
             </>
           ) : null}
 
@@ -168,16 +176,24 @@ export function HarvestReceivingModal({ visible, session, profileAddress, profil
             <AppCard variant="outlined" style={styles.panel}>
               <AppText variant="bodySmall" weight="bold">Xác nhận địa chỉ nhận hàng</AppText>
               <AppText variant="caption" color={theme.colors.text.secondary}>
-                {profileAddress.trim() ? 'Địa chỉ đang lưu trong hồ sơ. Hãy xác nhận hoặc sửa lại.' : 'Hồ sơ chưa có địa chỉ. Hãy nhập địa chỉ nhận nấm.'}
+                {addressParts.province && !addressParts.provinceId ? 'Hãy chọn lại tỉnh và phường từ danh mục GHN để dùng địa chỉ đã nhập.' : 'Chọn địa chỉ và số điện thoại để GHN giao nấm cho đơn này.'}
               </AppText>
-              <VietnamAddressFields
+              {profileDetails && <AppButton title="Dùng địa chỉ trong hồ sơ" variant="outline" disabled={saving}
+                onPress={() => { setAddressParts(addressPartsFrom(profileDetails)); setPhone(profilePhone); setError(null); }} />}
+              <AppInput label="Số điện thoại nhận hàng" value={phone} onChangeText={setPhone}
+                editable={!saving} keyboardType="phone-pad" maxLength={16} />
+              <VietnamAddressFields useGhnCatalogue
                 value={addressParts}
                 onChange={(address) => { setAddressParts(address); setError(null); }}
                 disabled={saving}
                 error={error}
               />
               <AppButton title="Tiếp tục xác nhận địa chỉ" variant="primary" onPress={() => {
-                if (!isAddressComplete(addressParts)) {
+                if (!/^\+?\d{7,15}$/.test(phone.trim())) {
+                  setError('Vui lòng nhập số điện thoại nhận hàng hợp lệ.');
+                  return;
+                }
+                if (!deliveryAddressInput(addressParts)) {
                   setError('Vui lòng nhập địa chỉ cụ thể, tỉnh/thành phố và phường/xã.');
                   return;
                 }
@@ -235,9 +251,10 @@ export function HarvestReceivingModal({ visible, session, profileAddress, profil
                 <Ionicons name="location-outline" size={18} color={theme.colors.primary[700]} />
                 <AppText variant="bodySmall" style={styles.addressCopy}>{formatAddress(addressParts)}</AppText>
               </View>
+              <AppText>Số điện thoại nhận hàng: {phone}</AppText>
               <AppText variant="caption" color={theme.colors.text.secondary}>Địa chỉ này sẽ được lưu cho yêu cầu thu hoạch này. Địa chỉ hồ sơ của bạn không thay đổi.</AppText>
               <AppText variant="bodySmall" color={theme.colors.text.secondary}>
-                Chi phí giao hàng (nếu phát sinh) sẽ được nhân viên thông báo cụ thể sau khi tiếp nhận yêu cầu giao hàng.
+                Bạn có thể theo dõi mã vận đơn sau khi trang trại gửi yêu cầu giao hàng cho GHN.
               </AppText>
               <AppButton title="Xác nhận địa chỉ và giao nấm" variant="primary" loading={saving} onPress={() => void submit()} />
             </AppCard>

@@ -1,7 +1,7 @@
 import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
 import { AppAlert as Alert, AppModal as Modal } from '../../src/shared/components/feedback/AppDialog';
 import { Ionicons } from '@expo/vector-icons';
-import { useReadNotificationMutation, useReadAllNotificationsMutation } from '../../src/features/notification/data/notificationApi';
+import { useGetUnreadNotificationCountQuery, useReadNotificationMutation, useReadAllNotificationsMutation } from '../../src/features/notification/data/notificationApi';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
 import { Image } from 'expo-image';
@@ -315,7 +315,7 @@ export default function NotificationsScreen() {
 
   const [notifications, setNotifications] = useState<CustomerNotification[]>([]);
   const [filter, setFilter] = useState<NotificationFilter>('all');
-  const [unreadCount, setUnreadCount] = useState(0);
+  const { currentData: unreadCount = 0 } = useGetUnreadNotificationCountQuery(user?.id ?? '', { skip: !user });
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -478,7 +478,6 @@ export default function NotificationsScreen() {
         void loadSessionMushroomAssets(result.notifications);
         setPage(result.page);
         setTotalPages(result.totalPages);
-        setUnreadCount(result.unreadCount);
       } catch (error: unknown) {
         setErrorMessage(
           error instanceof Error
@@ -494,7 +493,6 @@ export default function NotificationsScreen() {
     [filter, loadSessionMushroomAssets]
   );
 
-  useRealtimeRefresh('complaint:updated', () => loadNotifications());
   useRealtimeRefresh('notification:new', () => loadNotifications());
 
   useFocusEffect(
@@ -523,7 +521,6 @@ export default function NotificationsScreen() {
                 : item
             )
       );
-      setUnreadCount((count) => Math.max(0, count - 1));
     } catch {
       // Ignore background read error
     }

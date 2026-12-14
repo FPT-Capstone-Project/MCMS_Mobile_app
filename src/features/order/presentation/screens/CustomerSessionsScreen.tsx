@@ -35,6 +35,8 @@ import {
   harvestShipmentIssueMessage,
   shipmentForRequest,
   shipmentLabel,
+  shipmentFee,
+  ghnStatusLabel,
 } from '../../domain/shipment';
 import {
   customerSessionDeviceHistoryAvailable,
@@ -189,6 +191,7 @@ function SessionHandoverDetails({
     return <AppText variant="caption" color={theme.colors.text.secondary}>Trang trại đang chuẩn bị thông tin vận đơn.</AppText>;
   }
 
+  const fee = shipmentFee(shipment);
   const issueMessage = harvestShipmentIssueMessage(shipment.status, false, ABOUT_US_INFO.contact.phone);
   return (
     <View style={styles.handoverDetails}>
@@ -206,11 +209,13 @@ function SessionHandoverDetails({
         Địa chỉ: {shipment.address || session.delivery_address || 'Chưa cập nhật'}
       </AppText>
       <AppText variant="caption" color={theme.colors.text.secondary}>
-        Đơn vị vận chuyển: {shipment.carrier || 'Chưa cập nhật'}
+        Đơn vị vận chuyển: {(shipment.ghn_order_code ? 'GHN' : shipment.carrier) || 'Chưa cập nhật'}
       </AppText>
       <AppText variant="caption" color={theme.colors.text.secondary}>
-        Phí giao hàng: {shipment.status === 'PENDING' ? 'Chưa cập nhật' : formatVND(Number(shipment.shipping_fee))}
+        {fee.label}: {fee.amount == null ? 'Chưa cập nhật' : formatVND(fee.amount)}
       </AppText>
+      {shipment.ghn_order_code && <AppText variant="caption">Mã vận đơn GHN: {shipment.ghn_order_code}</AppText>}
+      {shipment.ghn_raw_status && <AppText variant="caption">Trạng thái GHN: {ghnStatusLabel(shipment.ghn_raw_status)}</AppText>}
       {shipment.shipped_at ? (
         <AppText variant="caption" color={theme.colors.text.secondary}>
           Bàn giao vận chuyển: {formatDateTime(shipment.shipped_at)}
@@ -248,7 +253,7 @@ function SessionTimelineCard({
   const isDelivery = session.harvest_method === 'DELIVERY';
   const shipmentQuery = useGetOrderShipmentsQuery(
     { orderId, accountId },
-    { skip: !isDelivery || !accountId, refetchOnMountOrArgChange: true },
+    { skip: !isDelivery || !accountId, refetchOnMountOrArgChange: true, pollingInterval: 30000 },
   );
   const sessionShipment = shipmentForRequest(shipmentQuery.currentData ?? [], session.harvest_request_id);
   const [cancelRequest, cancelState] = useCancelHarvestRequestMutation();
@@ -379,7 +384,7 @@ function OrderTimelineCard({
       {sessionFilter === 'SHIPMENTS' && visibleSessions.map(session => (
         <View key={session.session_id}>
           <AppText>{session.shipment_id != null ? `Vận đơn #${session.shipment_id} · ${shipmentLabel(session.shipment_status ?? '')}` : 'Đang chờ thông tin vận đơn'}</AppText>
-          {session.shipment_status === 'SHIPPED' && session.shipment_id != null && !expanded && (
+          {session.canConfirmReceipt && session.shipment_id != null && !expanded && (
             <CustomerReceiptButton orderId={order.order_id} shipmentId={session.shipment_id}
               onConfirmed={() => onReceiptConfirmed(order.order_id)} />
           )}
@@ -652,7 +657,7 @@ function CustomerOrderTimeline() {
           const sessions = data.sessions.map(session => {
             if (session.harvest_method !== 'DELIVERY') return session;
             const shipment = shipmentForRequest(shipments, session.harvest_request_id);
-            return { ...session, shipment_id: shipment?.shipment_id, shipment_status: shipment?.status };
+            return { ...session, shipment_id: shipment?.shipment_id, shipment_status: shipment?.status, canConfirmReceipt: canCustomerConfirmDeliveryReceipt(session, shipments) };
           });
           setCultivationByOrder(current => ({ ...current, [orderId]: { data: { ...data, sessions } } }));
         } catch {
@@ -863,6 +868,7 @@ function CustomerOrderTimeline() {
       <HarvestReceivingModal
         visible={receivingContext !== null}
         session={receivingContext?.session ?? null}
+        profileDetails={user?.deliveryAddressDetails}
         profileAddress={user?.address ?? ''}
         profilePhone={user?.phone || user?.phoneNumber || ''}
         farmAddress={ABOUT_US_INFO.contact.address}
@@ -880,7 +886,7 @@ function CustomerOrderTimeline() {
             await orderRepository.saveCustomerHarvestReceiving(
               receivingContext.session.session_id,
               receivingContext.session.harvest_request_status === 'CANCELLED' ? null : receivingContext.session.harvest_request_id,
-              { harvestMethod: method, scheduledAt, deliveryAddress: address },
+              { harvestMethod: method, scheduledAt, alternateDeliveryAddress: address },
             );
           } catch (error) {
             if (error instanceof AppError && error.statusCode === 409) {

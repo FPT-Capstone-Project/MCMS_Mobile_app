@@ -42,13 +42,17 @@ export interface CustomerNotification {
   device_incident?: DeviceIncident | null;
 }
 
+// Older server inboxes can still contain messages for retired mobile features.
+export function isMobileNotification(item: Pick<CustomerNotification, 'notification_type' | 'reference_type'>): boolean {
+  return item.notification_type !== 'COMPLAINT_UPDATE' && item.reference_type !== 'COMPLAINT';
+}
+
 export interface NotificationListResponse {
   notifications: CustomerNotification[];
   page: number;
   pageSize: number;
   total: number;
   totalPages: number;
-  unreadCount: number;
 }
 
 export interface ConfirmRepairResponse {

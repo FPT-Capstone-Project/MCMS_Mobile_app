@@ -1,10 +1,11 @@
 import { useRealtimeRefresh } from '@/app/providers/RealtimeProvider';
+import { EnvironmentFloorPicker } from '../../../analytics/presentation/components/EnvironmentFloorPicker';
 import { useLiveEnvironment } from '../../../analytics/presentation/hooks/useLiveEnvironment';
 import { useAuth } from '../../../auth';
 import { AppAlert as Alert } from '../../../../shared/components/feedback/AppDialog';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -35,13 +36,14 @@ import {
 
 export const SensorDetailScreen: React.FC = () => {
   const router = useRouter();
-
+  const { floorId } = useLocalSearchParams<{ floorId?: string }>();
   // Hardware Masters & Sensors State
   const [masters, setMasters] = useState<IotMaster[]>([]);
   const [selectedMasterId, setSelectedMasterId] = useState<string>('');
+  const currentMaster = React.useRef('');
   const [sensors, setSensors] = useState<IotSensor[]>([]);
-  const [selectedSensor, setSelectedSensor] = useState<IotSensor | null>(null);
-  const [floors, setFloors] = useState<FloorMapping[]>([]);
+  const [sensorKey, setSensorKey] = useState<string | null>(null);
+  const [floors, setFloors] = useState<FloorMapping[] | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Shared rolling live series; no full-history request on this screen.
@@ -53,21 +55,26 @@ export const SensorDetailScreen: React.FC = () => {
   const [pullRefreshing, setPullRefreshing] = useState(false);
 
 
-  // Filter out floors with empty points from the card list
-  const validFloors = useMemo(() => {
-    return (chartHistory?.floors || []).filter(
-      (f) => f.points && f.points.length > 0
-    );
-  }, [chartHistory]);
+  const chartFloors = chartHistory?.floors ?? [];
+  const chartFloor = chartFloors.find(floor => String(floor.floorId) === floorId) ?? chartFloors[0];
 
-  const getFloorInfo = (sensor: IotSensor) => {
-    const master = masters.find(item => item.masterId === sensor.masterId);
-    const floor = floors.find(item => item.master_id === master?.id && item.node_address === sensor.nodeId);
-    return {
-      label: floor ? `Tầng ${floor.floor_number}` : 'Chưa gán tầng',
-      floorName: floor?.floor_name,
-    };
-  };
+  const master = masters.find(item => item.masterId === selectedMasterId);
+  const floorsByNode = new Map(
+    (floors ?? []).filter(floor => master && String(floor.master_id) === String(master.id))
+      .map(floor => [Number(floor.node_address), floor])
+  );
+  const assignedSensors = sensors.flatMap(sensor => {
+    const floor = floorsByNode.get(Number(sensor.nodeId));
+    if (!floor || sensor.masterId !== selectedMasterId) return [];
+    return [{
+      sensor,
+      key: `${sensor.masterId}/${sensor.nodeId}/${sensor.sensorId}`,
+      label: `${liveEnvironment.getRoomName(floor.room_id)} · Tầng ${floor.floor_number}`,
+      floorName: floor.floor_name,
+    }];
+  });
+  const selection = assignedSensors.find(item => item.key === sensorKey) ?? assignedSensors[0];
+  const selectedSensor = selection?.sensor;
 
   const refetchLive = liveEnvironment.refetch;
 
@@ -77,18 +84,19 @@ export const SensorDetailScreen: React.FC = () => {
       setLoading(true);
       const [mastersData, floorsData] = await Promise.all([
         iotRepository.getMasters(),
-        iotRepository.getFloors().catch(() => []),
+        iotRepository.getFloors().catch(() => null),
       ]);
       setMasters(mastersData);
       setFloors(floorsData);
 
       if (mastersData.length > 0) {
-        const firstMasterId = mastersData[0].masterId;
+        const firstMasterId = mastersData.find(master => master.masterId === currentMaster.current)?.masterId ?? mastersData[0].masterId;
+        currentMaster.current = firstMasterId;
         setSelectedMasterId(firstMasterId);
 
         const sensorsData = await iotRepository.getMasterSensors(firstMasterId);
+        if (currentMaster.current !== firstMasterId) return;
         setSensors(sensorsData);
-        setSelectedSensor(sensorsData[0] ?? null);
       }
     } catch (err: unknown) {
       Alert.alert(
@@ -121,11 +129,13 @@ export const SensorDetailScreen: React.FC = () => {
 
   // When master selection changes
   const handleSelectMaster = async (masterId: string) => {
+    currentMaster.current = masterId;
     setSelectedMasterId(masterId);
+    setSensors([]);
     try {
       const sensorsData = await iotRepository.getMasterSensors(masterId);
+      if (currentMaster.current !== masterId) return;
       setSensors(sensorsData);
-      setSelectedSensor(sensorsData[0] ?? null);
     } catch {
       // Ignore
     }
@@ -136,21 +146,13 @@ export const SensorDetailScreen: React.FC = () => {
     ids: [masters.find(master => master.masterId === selectedMasterId)?.cultivationRoomId],
     accepts: (event: { masterId?: string }) => event.masterId === selectedMasterId,
   };
-  const currentMaster = React.useRef(selectedMasterId);
-  React.useEffect(() => { currentMaster.current = selectedMasterId; }, [selectedMasterId]);
   useRealtimeRefresh('iot:sensor.updated', async () => {
     const readings = await iotRepository.getMasterSensors(selectedMasterId);
     if (currentMaster.current !== selectedMasterId) return;
     setSensors(readings);
-    setSelectedSensor(previous => readings.find(sensor => sensor.nodeId === previous?.nodeId && sensor.sensorId === previous.sensorId) ?? readings[0] ?? null);
     await refetchLive();
   }, room);
   useRealtimeRefresh('iot:master.status.updated', async () => setMasters(await iotRepository.getMasters()), room);
-
-  const handleSelectSensor = (s: IotSensor) => {
-    setSelectedSensor(s);
-  };
-
 
   return (
     <ScreenContainer
@@ -215,18 +217,20 @@ export const SensorDetailScreen: React.FC = () => {
                 style={styles.retryButton}
               />
             </AppCard>
-          ) : validFloors.length > 0 ? (
+          ) : chartFloor ? (
             <View style={styles.floorsListContainer}>
-              {validFloors.map((floor) => (
+              <EnvironmentFloorPicker getRoomName={liveEnvironment.getRoomName} floors={chartFloors} selectedId={chartFloor.floorId} onSelect={id => router.setParams({ floorId: String(id) })} />
+              {chartFloor.points.length > 0 ? (
                 <FloorEnvironmentChartCard
-                  key={floor.floorId}
-                  floor={floor}
+                  key={chartFloor.floorId}
+                  floor={chartFloor}
+                  roomName={liveEnvironment.getRoomName(chartFloor.roomId)}
                   from={chartHistory?.from}
                   to={chartHistory?.to}
                   bucketMs={chartHistory?.bucketMs}
                   live
                 />
-              ))}
+              ) : <AppText variant="bodySmall">Chưa có số đo cho tầng này.</AppText>}
             </View>
           ) : (
             <AppCard elevation="xs" style={styles.emptyCard}>
@@ -281,20 +285,18 @@ export const SensorDetailScreen: React.FC = () => {
           </View>
 
           {/* Sensors of Selected Master */}
-          {sensors.length > 0 && (
+          {assignedSensors.length > 0 && (
             <View style={styles.selectorGroup}>
               <AppText variant="label" color={theme.colors.text.muted}>
                 CHỌN TẦNG NUÔI TRỒNG (CẢM BIẾN VI KHÍ HẬU):
               </AppText>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillsRow}>
-                {sensors.map((s) => {
-                  const isSel =
-                    selectedSensor?.nodeId === s.nodeId && selectedSensor?.sensorId === s.sensorId;
-                  const floorInfo = getFloorInfo(s);
+                {assignedSensors.map(({ sensor: s, key, label }) => {
+                  const isSel = selection?.key === key;
                   return (
                     <Pressable
-                      key={`${s.nodeId}_${s.sensorId}`}
-                      onPress={() => handleSelectSensor(s)}
+                      key={key}
+                      onPress={() => setSensorKey(key)}
                       style={[styles.pill, isSel && styles.pillActive]}
                     >
                       <Ionicons
@@ -307,7 +309,7 @@ export const SensorDetailScreen: React.FC = () => {
                         weight={isSel ? 'bold' : 'normal'}
                         color={isSel ? '#FFFFFF' : theme.colors.text.primary}
                       >
-                        {floorInfo.label} (Node {s.nodeId}) • Cảm biến {s.sensorId}
+                        {label} (Node {s.nodeId}) • Cảm biến {s.sensorId}
                       </AppText>
                     </Pressable>
                   );
@@ -322,11 +324,11 @@ export const SensorDetailScreen: React.FC = () => {
               <View style={styles.cardHeaderRow}>
                 <View>
                   <AppText variant="title" weight="bold">
-                    {getFloorInfo(selectedSensor).label} — Cảm biến {selectedSensor.sensorId}
+                    {selection.label} — Cảm biến {selectedSensor.sensorId}
                   </AppText>
                   <AppText variant="caption" color={theme.colors.text.secondary}>
-                    {getFloorInfo(selectedSensor).floorName
-                      ? `${getFloorInfo(selectedSensor).floorName} • `
+                    {selection.floorName
+                      ? `${selection.floorName} • `
                       : ''}
                     Phần cứng: Node #{selectedSensor.nodeId} • Master: {selectedSensor.masterId}
                   </AppText>
@@ -416,7 +418,7 @@ export const SensorDetailScreen: React.FC = () => {
           ) : (
             <View style={styles.emptyCard}>
               <AppText variant="bodySmall" color={theme.colors.text.secondary}>
-                Không tìm thấy cảm biến trên Master này.
+                {loading ? 'Đang tải cảm biến…' : floors === null ? 'Chưa tải được thông tin tầng.' : 'Master này chưa có dữ liệu cảm biến từ node đã gán tầng.'}
               </AppText>
             </View>
           )}

@@ -114,6 +114,7 @@ export interface CustomerCultivationStatus {
     harvest_method?: 'PICKUP' | 'DELIVERY' | null;
     harvest_request_status?: string | null;
     scheduled_at?: string | null;
+    canConfirmReceipt?: boolean;
     delivery_address?: string | null;
     shipment_id?: number | null;
     shipment_status?: string | null;

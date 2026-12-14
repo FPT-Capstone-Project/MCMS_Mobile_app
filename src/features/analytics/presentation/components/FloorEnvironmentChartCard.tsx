@@ -15,6 +15,7 @@ import {
 
 export interface FloorEnvironmentChartCardProps {
   floor: FloorEnvironmentHistory;
+  roomName: string;
   from?: number;
   to?: number;
   bucketMs?: number;
@@ -149,6 +150,7 @@ function buildMonotoneSegments(points: SplinePoint[]): string {
 
 export const FloorEnvironmentChartCard: React.FC<FloorEnvironmentChartCardProps> = ({
   floor,
+  roomName,
   from,
   to,
   bucketMs,
@@ -358,7 +360,7 @@ export const FloorEnvironmentChartCard: React.FC<FloorEnvironmentChartCardProps>
           </AppText>
         </View>
         <AppText style={styles.floorMetaText}>
-          Phòng #{floor.roomId} • Node #{floor.nodeId}
+          {roomName} • Node #{floor.nodeId}
         </AppText>
       </View>
 
@@ -634,6 +636,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 0 },
   },
   headerRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',

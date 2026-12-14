@@ -25,7 +25,7 @@ export interface GrowthOverview {
   synchronization: { total_trays: number; updated_trays: number; is_synchronized: boolean };
 }
 const admin = '/api/cultivation-sessions/admin';
-async function trayForm(
+export async function trayForm(
   fields: Record<string, string>,
   photos: ImagePickerAsset[],
   field = 'images'
