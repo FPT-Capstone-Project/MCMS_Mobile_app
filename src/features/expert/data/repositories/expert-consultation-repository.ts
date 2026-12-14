@@ -48,13 +48,6 @@ export class ExpertConsultationRepository {
     return response.data.data;
   }
 
-  async getSuggestedSolution(issueId: number | string): Promise<string | null> {
-    const response = await axiosClient.post<{ data: { solution: string }[] }>(
-      `${API_ENDPOINTS.EXPERT.ISSUE(issueId)}/match-knowledge`
-    );
-    return response.data.data[0]?.solution ?? null;
-  }
-
   async assignToSelf(consultationId: number | string): Promise<ExpertConsultation> {
     const response = await axiosClient.patch<{ data: ExpertConsultation }>(
       API_ENDPOINTS.EXPERT.ASSIGN_CONSULTATION(consultationId),

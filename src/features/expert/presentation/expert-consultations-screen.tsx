@@ -8,7 +8,7 @@ import { AppAlert as Alert, AppModal as Modal } from '../../../shared/components
 import { Ionicons } from '@expo/vector-icons';
 import { TicketConclusion, TicketHeading, TicketPhotoPreview, TicketReport, ticketStyles } from './TicketDetails';
 import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -86,7 +86,7 @@ export function ExpertConsultationsScreen() {
   const [selectedIssue, setSelectedIssue] = useState<ExpertIssue | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
-  const [suggestion, setSuggestion] = useState('');
+  const detailRequest = useRef(0);
   const [diagnosis, setDiagnosis] = useState('');
   const [solution, setSolution] = useState('');
   const [reviewComment, setReviewComment] = useState('');
@@ -144,7 +144,7 @@ export function ExpertConsultationsScreen() {
     setDetailError(null);
     setSelectedConsultation(consultation);
     setSelectedIssue(null);
-    setSuggestion('');
+    const request = ++detailRequest.current;
     setDiagnosis('');
     setSolution('');
     setReviewComment('');
@@ -153,16 +153,25 @@ export function ExpertConsultationsScreen() {
         expertConsultationRepository.getConsultation(consultation.consultation_id),
         expertConsultationRepository.getIssue(consultation.issue_id),
       ]);
+      if (request !== detailRequest.current) return;
       setSelectedConsultation(detail);
       setSelectedIssue(issue);
-      setDiagnosis(detail.diagnosis ?? '');
-      setSolution(detail.solution ?? '');
+      setDiagnosis(detail.diagnosis ?? detail.response_suggestion?.diagnosis ?? '');
+      setSolution(detail.solution ?? detail.response_suggestion?.solution ?? '');
     } catch (error: unknown) {
+      if (request !== detailRequest.current) return;
       setDetailError(getErrorMessage(error, 'Không thể tải chi tiết yêu cầu tư vấn.'));
     } finally {
-      setDetailLoading(false);
+      if (request === detailRequest.current) setDetailLoading(false);
     }
   }, []);
+
+  const closeDetails = () => {
+    ++detailRequest.current;
+    setSelectedConsultation(null);
+    setSelectedIssue(null);
+    setDetailError(null);
+  };
 
   const refreshSelectedDetails = useCallback(async () => {
     if (!selectedConsultation) return;
@@ -204,8 +213,8 @@ export function ExpertConsultationsScreen() {
 
   const handleRespond = async () => {
     if (!selectedConsultation) return;
-    if (!diagnosis.trim()) {
-      setDetailError('Vui lòng nhập nội dung chẩn đoán trước khi gửi.');
+    if (!diagnosis.trim() || !solution.trim()) {
+      setDetailError('Vui lòng kiểm tra và điền đủ chẩn đoán, hướng xử lý trước khi gửi.');
       return;
     }
     setActionLoading(true);
@@ -215,7 +224,7 @@ export function ExpertConsultationsScreen() {
         selectedConsultation.consultation_id,
         {
           diagnosis: diagnosis.trim(),
-          solution: solution.trim() || undefined,
+          solution: solution.trim(),
           needsMoreInfo: false,
         }
       );
@@ -226,7 +235,7 @@ export function ExpertConsultationsScreen() {
     } catch (error: unknown) {
       const message = getErrorMessage(error, 'Không thể gửi phản hồi chẩn đoán.');
       setDetailError(message.includes('solution is required')
-        ? 'Chưa có hướng xử lý phù hợp trong kho kiến thức. Vui lòng nhập hướng xử lý.'
+        ? 'Vui lòng nhập hướng xử lý trước khi xác nhận.'
         : message);
     } finally {
       setActionLoading(false);
@@ -304,23 +313,8 @@ export function ExpertConsultationsScreen() {
     : false;
   const readOnly = selectedIssue?.status === 'RESOLVED' ||
     selectedConsultation?.issue_status === 'RESOLVED';
-  const canRespond =
-    selectedIssue?.status === 'WAITING_EXPERT' && (
-      (selectedConsultation?.status === 'PENDING' && selectedConsultation.expert_id == null) ||
-      (selectedConsultation?.status === 'IN_PROGRESS' && assignedToCurrentUser)
-    );
-  const suggestionIssueId = canRespond ? selectedIssue?.issue_id : undefined;
-  useEffect(() => {
-    let active = true;
-    if (suggestionIssueId != null) {
-      expertConsultationRepository.getSuggestedSolution(suggestionIssueId).then(solution => {
-        if (active) setSuggestion(solution ?? 'Chưa tìm thấy hướng xử lý phù hợp.');
-      }).catch(() => {
-        if (active) setSuggestion('Chưa tải được gợi ý từ kho kiến thức.');
-      });
-    }
-    return () => { active = false; };
-  }, [suggestionIssueId]);
+  const canRespond = selectedIssue?.status === 'WAITING_EXPERT' &&
+    selectedConsultation?.status === 'IN_PROGRESS' && assignedToCurrentUser;
 
   const canCloseDirectly = canRespond && assignedToCurrentUser && selectedIssue != null &&
     !selectedConsultation?.treatments?.length &&
@@ -457,11 +451,7 @@ export function ExpertConsultationsScreen() {
       <Modal
         visible={Boolean(selectedConsultation)}
         animationType="slide"
-        onRequestClose={() => {
-          setSelectedConsultation(null);
-          setSelectedIssue(null);
-          setDetailError(null);
-        }}
+        onRequestClose={closeDetails}
       >
         <KeyboardAvoidingView
           style={styles.modalRoot}
@@ -476,11 +466,7 @@ export function ExpertConsultationsScreen() {
                 : undefined
             }
             showBack
-            onBack={() => {
-              setSelectedConsultation(null);
-              setSelectedIssue(null);
-              setDetailError(null);
-            }}
+            onBack={closeDetails}
           />
           <ScrollView
             contentContainerStyle={styles.modalContent}
@@ -551,7 +537,7 @@ export function ExpertConsultationsScreen() {
 
                 <ConsultationChat key={selectedConsultation.consultation_id}
                   id={selectedConsultation.consultation_id} expert onUpdate={updateConversation}
-                  readOnly={readOnly} actionBusy={actionLoading} onReplyAndClose={canCloseDirectly ? closeConsultation : undefined} />
+                  readOnly={readOnly || !assignedToCurrentUser} actionBusy={actionLoading} onReplyAndClose={canCloseDirectly ? closeConsultation : undefined} />
 
                 {canRespond ? (
                   <AppCard elevation="none" style={ticketStyles.card}>
@@ -566,10 +552,6 @@ export function ExpertConsultationsScreen() {
                       multiline
                       inputStyle={styles.multilineInput}
                     />
-                    {!!suggestion && <View>
-                      <AppText variant="label" weight="bold">Gợi ý từ kho kiến thức đã duyệt</AppText>
-                      <AppText variant="bodySmall" selectable>{suggestion}</AppText>
-                    </View>}
                     <AppInput
                       label="Hướng xử lý"
                       placeholder="Đề xuất biện pháp xử lý cho trang trại"
@@ -577,16 +559,17 @@ export function ExpertConsultationsScreen() {
                       onChangeText={setSolution}
                       multiline
                       inputStyle={styles.multilineInput}
-                      helperText="Hệ thống ưu tiên hướng xử lý phù hợp trong kho kiến thức đã duyệt. Nếu chưa có kết quả, hãy nhập hướng xử lý."
+                      helperText={selectedConsultation.response_suggestion ? "Gợi ý từ kho kiến thức đã duyệt. Kiểm tra và chỉnh sửa trước khi gửi." : "Nhập hướng xử lý để gửi cho trang trại."}
                     />
                     <AppButton
-                      title="Gửi hướng xử lý và đóng sự cố"
+                      title="Xác nhận gửi và đóng sự cố"
+                      disabled={!diagnosis.trim() || !solution.trim() || actionLoading}
                       fullWidth
                       loading={actionLoading}
                       onPress={() => void handleRespond()}
                     />
                     {canCloseDirectly &&
-                      <AppButton title="Gửi kết luận và kết thúc yêu cầu" variant="outline" disabled={!diagnosis.trim() || actionLoading} onPress={() => void closeConsultation(diagnosis)} />}
+                      <AppButton title="Kết thúc khi không cần xử lý" variant="outline" disabled={!diagnosis.trim() || actionLoading} onPress={() => void closeConsultation(diagnosis)} />}
                   </AppCard>
                 ) : null}
 

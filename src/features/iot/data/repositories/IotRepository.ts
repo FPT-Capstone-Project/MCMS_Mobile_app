@@ -1,3 +1,5 @@
+import type { ImagePickerAsset } from 'expo-image-picker';
+import { trayForm } from '../../../cultivation/data/trayQr';
 import { getMushroomImages, findMushroomImage } from '../../../../core/api/mushroomImages';
 import { axiosClient } from '../../../../core/api/axiosClient';
 import { API_ENDPOINTS } from '../../../../core/api/endpoints';
@@ -59,16 +61,15 @@ export class IotRepository {
    */
   async getMasterSensors(masterId: string): Promise<IotSensor[]> {
     try {
-      const response = await axiosClient.get<{ data: { masterId: string; sensors: IotSensor[] } } | { sensors: IotSensor[] }>(
+      type SensorList = { masterId?: string; sensors: Omit<IotSensor, 'masterId'>[] };
+      const response = await axiosClient.get<{ data: SensorList } | SensorList>(
         API_ENDPOINTS.IOT.MASTER_SENSORS(masterId)
       );
-      if ('data' in response.data && response.data.data.sensors) {
-        return response.data.data.sensors;
-      }
-      if ('sensors' in response.data) {
-        return response.data.sensors;
-      }
-      return [];
+      const list = 'data' in response.data ? response.data.data : response.data;
+      return (list?.sensors ?? []).map(sensor => ({
+        ...sensor,
+        masterId: list.masterId ?? masterId,
+      }));
     } catch (error) {
       throw error instanceof AppError ? error : handleApiError(error);
     }
@@ -1257,11 +1258,18 @@ export class IotRepository {
    * POST /api/harvests
    * Body: { sessionId: number }
    */
-  async createHarvest(sessionId: number | string, data: RecordYieldRequest): Promise<HarvestItem> {
+  async createHarvest(sessionId: number | string, data: RecordYieldRequest, photos: ImagePickerAsset[]): Promise<HarvestItem> {
     try {
+      const form = await trayForm({
+        sessionId: String(sessionId),
+        totalWeightKg: String(data.totalWeightKg),
+        usableWeightKg: String(data.usableWeightKg),
+        rejectedWeightKg: String(data.rejectedWeightKg),
+      }, photos);
+      form.append('notes', data.notes?.trim() ?? '');
       const response = await axiosClient.post<{ data: HarvestItem; message?: string } | HarvestItem>(
         API_ENDPOINTS.HARVESTS.CREATE,
-        { sessionId: Number(sessionId), ...data, notes: data.notes?.trim() ?? '' }
+        form
       );
       if ('data' in response.data && response.data.data) {
         return response.data.data;
@@ -1361,7 +1369,7 @@ export class IotRepository {
   }
 
   async saveHarvestReceiving(sessionId: number, requestId: number | null | undefined, input: {
-    harvestMethod: 'PICKUP' | 'DELIVERY'; scheduledAt?: string; customerNote?: string; deliveryAddress?: string;
+    harvestMethod: 'PICKUP' | 'DELIVERY'; scheduledAt?: string; customerNote?: string;
   }): Promise<void> {
     try {
       if (requestId) await axiosClient.patch(API_ENDPOINTS.HARVEST_REQUESTS.DETAIL(requestId), input);

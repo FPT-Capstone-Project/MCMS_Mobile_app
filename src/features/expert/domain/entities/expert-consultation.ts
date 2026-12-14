@@ -43,6 +43,7 @@ export interface TreatmentReview {
 }
 
 export interface ExpertConsultation {
+  response_suggestion?: { diagnosis: string | null; solution: string } | null;
   consultation_id: number | string;
   issue_id: number | string;
   status: ExpertConsultationStatus;
@@ -75,6 +76,15 @@ export interface ExpertIssueMedia {
 }
 
 export interface ExpertIssue {
+  knowledge_checked_at?: string | null;
+  knowledge_guidance?: {
+    knowledge_id: number | string;
+    problem_title: string;
+    diagnosis: string | null;
+    solution: string;
+  } | null;
+  action_taken?: string | null;
+  knowledge_result?: string | null;
   session_status?: string | null;
   session_start_at?: string | null;
   expected_harvest_date?: string | null;

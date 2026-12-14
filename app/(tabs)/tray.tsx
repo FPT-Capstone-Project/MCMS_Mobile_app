@@ -57,7 +57,8 @@ export default function TrayScreen() {
   const { canControlIot } = useAuth();
   const [expectedTray, setExpectedTray] = useState<CustomerTrayCard | null>(null);
   const [racks, setRacks] = useState<CustomerFloorRack[]>([]);
-  const visibleRacks = canControlIot
+  const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
+  const accessibleRacks = canControlIot
     ? racks
     : racks.filter((rack) => rack.trays.some((tray) => tray.usage === 'MY_CULTIVATION'));
   const actionTray = actionTrayId === null ? undefined : racks.flatMap(rack => rack.trays).find(tray => tray.id === actionTrayId && isGrowing(tray));
@@ -71,6 +72,13 @@ export default function TrayScreen() {
   const [assigningSession, setAssigningSession] = useState<CultivationSessionAdmin | null>(null);
   const [selectedFloorIdForAssign, setSelectedFloorIdForAssign] = useState<number | null>(null);
   const [selectedTrayIdsForAssign, setSelectedTrayIdsForAssign] = useState<number[]>([]);
+  const rooms = new Map(accessibleRacks.map(rack => [rack.roomId, rack.roomLabel]));
+  const assignmentRoomId = assigningSession
+    ? accessibleRacks.find(rack => rack.id === selectedFloorIdForAssign)?.roomId
+    : undefined;
+  const activeRoomId = assignmentRoomId ?? (selectedRoomId !== null && rooms.has(selectedRoomId)
+    ? selectedRoomId : accessibleRacks[0]?.roomId);
+  const visibleRacks = accessibleRacks.filter(rack => rack.roomId === activeRoomId);
   const [assignSubmitting, setAssignSubmitting] = useState(false);
   const [availableTrayIdsByFloor, setAvailableTrayIdsByFloor] = useState<Map<number, Set<number>>>(new Map());
 
@@ -194,6 +202,22 @@ export default function TrayScreen() {
       isMounted = false;
     };
   }, [assigningSession, selectedFloorIdForAssign, racks]);
+
+  const selectRoom = (roomId: number) => {
+    if (roomId === activeRoomId || assignSubmitting) return;
+    const switchRoom = () => {
+      setSelectedRoomId(roomId);
+      setSelectedFloorIdForAssign(null);
+      setSelectedTrayIdsForAssign([]);
+    };
+    if (assigningSession && selectedTrayIdsForAssign.length > 0) {
+      Alert.alert('Đổi phòng nuôi?', 'Đổi phòng sẽ bỏ chọn các khay đang xếp cho phiên này.', [
+        { text: 'Ở lại', style: 'cancel' }, { text: 'Đổi phòng', onPress: switchRoom },
+      ]);
+    } else {
+      switchRoom();
+    }
+  };
 
   const handleRetry = () => {
     setLoadState('loading');
@@ -440,6 +464,20 @@ export default function TrayScreen() {
           </AppCard>
         )}
 
+        {loadState === 'ready' && rooms.size > 0 && (
+          <View style={{ gap: theme.spacing.xs }}>
+            <AppText variant="label">Phòng nuôi</AppText>
+            {rooms.size === 1 ? <AppText weight="bold">{visibleRacks[0]?.roomLabel}</AppText> : (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.sm }}>
+                {Array.from(rooms, ([roomId, label]) => (
+                  <AppButton key={roomId} title={label} size="sm" disabled={assignSubmitting}
+                    accessibilityLabel={roomId === activeRoomId ? `${label}, đang chọn` : label}
+                    variant={roomId === activeRoomId ? 'primary' : 'outline'} onPress={() => selectRoom(roomId)} />
+                ))}
+              </ScrollView>
+            )}
+          </View>
+        )}
         <TrayLegend isStaff={canControlIot} />
 
         {loadState === 'loading' ? (

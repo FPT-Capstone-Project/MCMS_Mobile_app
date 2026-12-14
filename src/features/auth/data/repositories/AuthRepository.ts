@@ -137,6 +137,7 @@ export function mapBackendUserToAuthUser(backendUser: any): AuthUser {
     phoneNumber: phone || undefined,
     phone,
     address,
+    deliveryAddressDetails: backendUser.delivery_address_details,
     role: resolveUserRole(backendUser),
     status,
     createdAt,
@@ -291,8 +292,8 @@ export class AuthRepository implements IAuthRepository {
 
       await this.persistSession(session);
 
-      // If user was synthesized without ID, attempt to enrich via GET /api/auth/me in background
-      if (!authUser.user_id || authUser.user_id === 0) {
+      // Login may omit the structured delivery address returned by the profile endpoint.
+      if (!authUser.user_id || (authUser.role === 'CUSTOMER' && authUser.deliveryAddressDetails === undefined)) {
         try {
           const freshUser = await this.getCurrentUser();
           session.user = freshUser;
@@ -433,11 +434,11 @@ export class AuthRepository implements IAuthRepository {
   }
 
   /**
-   * Fetch current authenticated user via GET /api/auth/me
+   * Fetch current authenticated profile via GET /api/users/me
    */
   async getCurrentUser(): Promise<AuthUser> {
     try {
-      const response = await axiosClient.get<any>(API_ENDPOINTS.AUTH.ME);
+      const response = await axiosClient.get<any>(API_ENDPOINTS.USERS.ME);
       const raw = response.data;
       const rawUser =
         raw?.user ||

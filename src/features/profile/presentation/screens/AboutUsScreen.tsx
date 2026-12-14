@@ -25,7 +25,7 @@ import {
 
 /**
  * AboutUsScreen
- * Hiển thị giới thiệu SmartMush và toàn bộ 7 chính sách, điều khoản theo thứ tự chuẩn.
+ * Hiển thị giới thiệu SmartMush và các chính sách, điều khoản theo thứ tự chuẩn.
  * Tiêu đề bên trong văn bản hiển thị màu xanh lá + in đậm, nội dung còn lại màu đen.
  */
 export const AboutUsScreen: React.FC = () => {
@@ -231,7 +231,7 @@ export const AboutUsScreen: React.FC = () => {
           </View>
         </View>
 
-        {/* Policies List - Tất cả 7 chính sách hiển thị trực tiếp theo thứ tự chuẩn */}
+        {/* Policies List - Các chính sách hiển thị trực tiếp theo thứ tự chuẩn */}
         <View style={styles.policiesList}>
           {POLICIES_DATA.map((policy, index) => (
             <AppCard

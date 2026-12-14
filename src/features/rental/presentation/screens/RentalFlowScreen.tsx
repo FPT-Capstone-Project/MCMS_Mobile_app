@@ -13,6 +13,7 @@ import {
 import { AppError } from '../../../../core/errors/appError';
 import { theme } from '../../../../core/theme';
 import { formatVND } from '../../../../core/utils/currency';
+import { useGetSpawnCountPerTrayQuery } from '../../data/traySpawnConfigApi';
 import { selectAutomaticRentalPackage } from '../../domain/automaticPackage';
 import {
   AppButton,
@@ -57,6 +58,11 @@ export const RentalFlowScreen: React.FC = () => {
 
   const [selectedMushroom, setSelectedMushroom] = useState<MushroomType | null>(null);
   const [trayQuantity, setTrayQuantity] = useState(1);
+  const spawnConfig = useGetSpawnCountPerTrayQuery(undefined, { refetchOnMountOrArgChange: true });
+  const spawnCount = spawnConfig.isError ? undefined : spawnConfig.data;
+  const spawnSummary = spawnCount != null
+    ? `${spawnCount} phôi/khay × ${trayQuantity} khay = ${spawnCount * trayQuantity} phôi`
+    : spawnConfig.isFetching ? 'Đang tải số phôi…' : 'Chưa tải được số phôi';
   const automaticPackage = selectedMushroom
     ? selectAutomaticRentalPackage(selectedMushroom.growing_days, packages)
     : null;
@@ -280,7 +286,7 @@ export const RentalFlowScreen: React.FC = () => {
                             <AppDivider spacing="xs" />
                             <View style={styles.priceRow}>
                               <AppText variant="caption" color={theme.colors.text.muted}>
-                                Phôi nấm / khay
+                                {spawnCount != null ? `Giá phôi / khay (${spawnCount} phôi)` : 'Giá phôi / khay'}
                               </AppText>
                               <AppText
                                 variant="title"
@@ -329,8 +335,8 @@ export const RentalFlowScreen: React.FC = () => {
                     <AppText variant="h3">Chọn số lượng khay</AppText>
                     <AppText variant="bodySmall" color={theme.colors.text.secondary}>
                       {automaticPackage.package_name} ({automaticPackage.duration_days} ngày) được
-                      tự chọn theo giống nấm. Mỗi khay cần 2 đơn vị phôi; hệ thống sẽ kiểm tra khay
-                      và phôi trước khi giữ chỗ. Sản lượng nấm ước tính cho mỗi khay dao động từ 300–400g trong mỗi đợt thu hoạch.  
+                      tự chọn theo giống nấm. Hệ thống sẽ kiểm tra khay
+                      và phôi trước khi giữ chỗ. Sản lượng nấm ước tính cho mỗi khay dao động từ 300–400g trong mỗi đợt thu hoạch.
                     </AppText>
                   </View>
                   <AppCard elevation="sm" style={styles.quantityCard}>
@@ -369,6 +375,8 @@ export const RentalFlowScreen: React.FC = () => {
                       </Pressable>
                     </View>
                     <AppDivider spacing="sm" />
+                    <SummaryRow label="Số lượng phôi" value={spawnSummary} />
+                    {spawnConfig.isError && <AppButton title="Tải lại số phôi" variant="ghost" onPress={() => void spawnConfig.refetch()} />}
                     <View style={styles.priceRow}>
                       <AppText variant="body">Tạm tính / khay</AppText>
                       <AppText variant="body" weight="bold">
@@ -404,6 +412,8 @@ export const RentalFlowScreen: React.FC = () => {
                       value={`${automaticPackage.package_name} (${automaticPackage.duration_days} ngày)`}
                     />
                     <SummaryRow label="Số lượng khay" value={`${trayQuantity} khay`} />
+                    <SummaryRow label="Số lượng phôi" value={spawnSummary} />
+                    {spawnConfig.isError && <AppButton title="Tải lại số phôi" variant="ghost" onPress={() => void spawnConfig.refetch()} />}
                     <AppDivider spacing="xs" />
                     <SummaryRow
                       label={`Gói trồng (${trayQuantity} khay)`}

@@ -141,7 +141,7 @@ Khách hàng không:
 - Can thiệp, phá hoại, gây quá tải hoặc gián đoạn hệ thống.
 - Khai thác lỗ hổng hoặc sử dụng công cụ bất hợp pháp.
 - Đăng nội dung vi phạm pháp luật hoặc xâm phạm quyền người khác.
-- Lạm dụng thanh toán, khiếu nại hoặc dịch vụ để gian lận.
+- Lạm dụng thanh toán hoặc dịch vụ để gian lận.
 
 SmartMush có thể xác minh, hạn chế chức năng hoặc tạm khóa tài khoản theo mức độ vi phạm và căn cứ cụ thể.
 
@@ -158,7 +158,7 @@ SmartMush có thể xác minh, hạn chế chức năng hoặc tạm khóa tài 
 - Tổ chức trồng, chăm sóc, thu hoạch theo nội dung đã xác nhận.
 - Cập nhật dữ liệu mùa vụ trong phạm vi hệ thống ghi nhận.
 - Bảo vệ thông tin cá nhân theo Chính sách bảo mật.
-- Tiếp nhận hỗ trợ, khiếu nại và thực hiện khắc phục khi có căn cứ trách nhiệm.
+- Tiếp nhận yêu cầu hỗ trợ và thực hiện khắc phục khi có căn cứ trách nhiệm.
 
 7. Quyền và nghĩa vụ của khách hàng
 7.1. Quyền
@@ -166,7 +166,7 @@ SmartMush có thể xác minh, hạn chế chức năng hoặc tạm khóa tài 
 - Theo dõi tiến độ và dữ liệu được hệ thống hỗ trợ.
 - Nhận thông báo về thay đổi quan trọng.
 - Sử dụng thu hoạch/giao nhận theo phạm vi đã đăng ký.
-- Yêu cầu hỗ trợ, khiếu nại và giải quyết tranh chấp.
+- Yêu cầu hỗ trợ và giải quyết tranh chấp.
 
 7.2. Nghĩa vụ
 - Cung cấp thông tin chính xác, thanh toán đúng hạn.
@@ -178,8 +178,8 @@ SmartMush có thể xác minh, hạn chế chức năng hoặc tạm khóa tài 
 8. Hủy dịch vụ và hoàn tiền
 Khách hàng có thể yêu cầu hủy hoặc thay đổi theo điều kiện liên quan. Nếu đã bắt đầu chuẩn bị hoặc triển khai, yêu cầu được xem xét theo phần dịch vụ đã thực hiện, chi phí hợp lệ và trách nhiệm các bên. Giao dịch lỗi, trùng hoặc dịch vụ không được cung cấp sẽ được xử lý theo Chính sách thanh toán và Chính sách hoàn hàng, hoàn tiền.
 
-9. Khiếu nại và giải quyết tranh chấp
-Khách hàng có thể khiếu nại về chăm sóc, sản lượng, chất lượng, thanh toán hoặc giao nhận. SmartMush tiếp nhận, xác minh và phản hồi dựa trên dữ liệu và bằng chứng liên quan. Các bên ưu tiên trao đổi; khách hàng vẫn có quyền sử dụng phương thức giải quyết hợp pháp nếu không đạt thỏa thuận.
+9. Giải quyết tranh chấp
+Khách hàng có thể liên hệ SmartMush về chăm sóc, sản lượng, chất lượng, thanh toán hoặc giao nhận. SmartMush tiếp nhận, xác minh và phản hồi dựa trên dữ liệu và bằng chứng liên quan. Các bên ưu tiên trao đổi; khách hàng vẫn có quyền sử dụng phương thức giải quyết hợp pháp nếu không đạt thỏa thuận.
 
 10. Quyền sở hữu trí tuệ
 Giao diện, thiết kế, biểu tượng và nội dung SmartMush được bảo vệ theo pháp luật. Khách hàng không được sao chép, sửa đổi hoặc khai thác khi chưa được phép, trừ trường hợp pháp luật cho phép. Sử dụng hệ thống không chuyển giao quyền sở hữu trí tuệ.
@@ -204,7 +204,6 @@ SmartMush có thể cập nhật để phù hợp hoạt động và pháp luậ
 - Email hỗ trợ: Smartmush194@gmail.com
 - Số điện thoại: 0379896749
 - Địa chỉ: Cầu Vồng, Long Bình, TP. Thủ Đức, Hồ Chí Minh, Việt Nam
-- Kênh hỗ trợ: Hỗ trợ/Khiếu nại trên ứng dụng
 
 SmartMush – Cung cấp dịch vụ minh bạch, hỗ trợ khách hàng và tôn trọng quyền lợi hợp pháp của các bên.`,
   },
@@ -255,7 +254,7 @@ Khi đăng ký tài khoản hoặc sử dụng SmartMush, khách hàng nên đ�
 
 2.4. Thông tin giao nhận và hỗ trợ
 - Tên người nhận, số điện thoại và địa chỉ giao hàng hoặc nhận hàng.
-- Nội dung khiếu nại, phản hồi, yêu cầu hỗ trợ và minh chứng đính kèm.
+- Nội dung phản hồi, yêu cầu hỗ trợ và minh chứng đính kèm.
 - Lịch sử trao đổi giữa khách hàng với bộ phận hỗ trợ, chuyên gia hoặc nhân sự vận hành.
 
 2.5. Dữ liệu kỹ thuật
@@ -269,7 +268,7 @@ SmartMush sử dụng thông tin trong phạm vi cần thiết cho các mục đ
 - Tiếp nhận, xử lý và quản lý đơn thuê, mùa vụ, thu hoạch, nhận hàng và giao hàng.
 - Hiển thị tiến độ trồng, hình ảnh, dữ liệu môi trường và thông báo liên quan đến dịch vụ.
 - Xác nhận trạng thái thanh toán và đối soát giao dịch qua phương thức được khách hàng lựa chọn.
-- Tiếp nhận, phân tích và xử lý câu hỏi, phản hồi, khiếu nại hoặc yêu cầu hỗ trợ.
+- Tiếp nhận, phân tích và xử lý câu hỏi, phản hồi hoặc yêu cầu hỗ trợ.
 - Duy trì an toàn hệ thống, kiểm soát truy cập, phát hiện hành vi bất thường và xử lý sự cố.
 - Phân tích hoạt động ở mức phù hợp nhằm cải thiện chất lượng dịch vụ và trải nghiệm sử dụng.
 - Thực hiện nghĩa vụ theo hợp đồng, yêu cầu của cơ quan có thẩm quyền hoặc quy định pháp luật.
@@ -282,7 +281,7 @@ SmartMush không mua bán thông tin cá nhân của khách hàng. Thông tin ch
 4.1. Nhân sự vận hành SmartMush
 - Quản trị viên có thể truy cập dữ liệu cần thiết để quản lý tài khoản, đơn hàng và hệ thống.
 - Farm Operator có thể tiếp cận thông tin mùa vụ, khay trồng, hình ảnh và dữ liệu vận hành phục vụ chăm sóc, theo dõi và thu hoạch.
-- Nhân viên hỗ trợ hoặc chuyên gia chỉ được tiếp cận thông tin liên quan đến yêu cầu hỗ trợ, tư vấn hoặc khiếu nại được giao xử lý.
+- Nhân viên hỗ trợ hoặc chuyên gia chỉ được tiếp cận thông tin liên quan đến yêu cầu hỗ trợ hoặc tư vấn được giao xử lý.
 - Quyền truy cập được phân theo vai trò và phạm vi công việc.
 
 4.2. Đơn vị thanh toán
@@ -322,10 +321,10 @@ Không phương thức truyền tải hoặc lưu trữ điện tử nào có th
 Thông tin cá nhân được lưu trữ trong thời gian cần thiết để:
 - Duy trì tài khoản và cung cấp dịch vụ.
 - Hoàn tất đơn hàng, giao dịch, mùa vụ và các yêu cầu hỗ trợ.
-- Giải quyết tranh chấp, khiếu nại hoặc yêu cầu pháp lý.
+- Giải quyết tranh chấp hoặc yêu cầu pháp lý.
 - Thực hiện nghĩa vụ lưu trữ kế toán, thuế, chứng từ và nghĩa vụ khác theo pháp luật.
 
-Khi thông tin không còn cần thiết, SmartMush sẽ xóa, ẩn danh hoặc áp dụng biện pháp xử lý phù hợp, trừ khi pháp luật hoặc quyền lợi hợp pháp cần thiết cho phép lưu trữ lâu hơn. Một số dữ liệu giao dịch hoặc khiếu nại có thể được giữ lại dù tài khoản đã ngừng sử dụng.
+Khi thông tin không còn cần thiết, SmartMush sẽ xóa, ẩn danh hoặc áp dụng biện pháp xử lý phù hợp, trừ khi pháp luật hoặc quyền lợi hợp pháp cần thiết cho phép lưu trữ lâu hơn. Một số dữ liệu giao dịch hoặc yêu cầu hỗ trợ có thể được giữ lại dù tài khoản đã ngừng sử dụng.
 
 8. Quyền và trách nhiệm của khách hàng
 8.1. Quyền của khách hàng
@@ -334,7 +333,7 @@ Khi thông tin không còn cần thiết, SmartMush sẽ xóa, ẩn danh hoặc 
 - Được yêu cầu chỉnh sửa thông tin không chính xác hoặc không đầy đủ.
 - Được yêu cầu truy cập, hạn chế, phản đối hoặc xóa dữ liệu trong phạm vi pháp luật cho phép và không ảnh hưởng đến nghĩa vụ lưu trữ bắt buộc.
 - Được yêu cầu giải thích việc chia sẻ dữ liệu với bên thứ ba.
-- Được phản ánh hoặc khiếu nại khi nghi ngờ thông tin bị sử dụng sai mục đích.
+- Được phản ánh khi nghi ngờ thông tin bị sử dụng sai mục đích.
 - Được rút lại sự đồng ý đối với hoạt động xử lý dựa trên sự đồng ý, với điều kiện không ảnh hưởng đến xử lý đã thực hiện hợp pháp trước đó.
 
 Một số yêu cầu có thể cần xác minh danh tính và sẽ được xử lý trong thời gian phù hợp theo nội dung yêu cầu, phạm vi dữ liệu và quy định pháp luật.
@@ -482,9 +481,9 @@ SmartMush sẽ kiểm tra lịch sử đơn hàng và giao dịch liên quan. Vi
 - Bảo vệ thông tin giao dịch theo Chính sách bảo mật và hạn chế truy cập theo vai trò.
 - Không cam kết thời gian xử lý cố định khi kết quả còn phụ thuộc vào ngân hàng, PayOS hoặc đơn vị thanh toán khác.
 
-10. Hoàn tiền và khiếu nại
+10. Hoàn tiền và hỗ trợ thanh toán
 - Yêu cầu hoàn tiền, hủy đơn hoặc điều chỉnh thanh toán được xem xét theo Chính sách Hủy đơn và Hoàn tiền.
-- Khiếu nại thanh toán cần nêu mã đơn hàng, mã giao dịch, thời gian, số tiền và nội dung sự cố.
+- Yêu cầu hỗ trợ thanh toán cần nêu mã đơn hàng, mã giao dịch, thời gian, số tiền và nội dung sự cố.
 - Việc xác nhận giao dịch trùng, sai hoặc không thành công phụ thuộc vào đối chiếu dữ liệu thực tế.
 
 11. Thay đổi chính sách
@@ -577,23 +576,23 @@ Sản phẩm nấm tươi có thời gian bảo quản hạn chế nên khách h
 Sau khi xác minh, SmartMush có thể từ chối hoàn hàng nếu:
 - Sản phẩm đã được sử dụng hoặc bảo quản sai hướng dẫn sau khi bàn giao và nguyên nhân hư hỏng thuộc về điều đó.
 - Hư hỏng phát sinh do tác động hoặc bảo quản từ phía khách hàng.
-- Khiếu nại không liên quan đến số lượng, chất lượng hoặc nội dung đã xác nhận.
+- Yêu cầu không liên quan đến số lượng, chất lượng hoặc nội dung đã xác nhận.
 - Yêu cầu không có thông tin hoặc bằng chứng đủ để xác minh trong điều kiện hợp lý.
 
 Việc từ chối phải dựa trên kết quả xác minh cụ thể và không làm mất quyền hợp pháp của khách hàng theo quy định pháp luật.
 
 5. Thời hạn gửi yêu cầu
-- Khách hàng được khuyến nghị kiểm tra sản phẩm ngay khi nhận và gửi khiếu nại trong vòng 24 giờ đối với vấn đề có thể nhận biết khi bàn giao.
+- Khách hàng được khuyến nghị kiểm tra sản phẩm ngay khi nhận và thông báo cho SmartMush trong vòng 24 giờ đối với vấn đề có thể nhận biết khi bàn giao.
 - Với lỗi chất lượng tiềm ẩn không thể phát hiện ngay, khách hàng nên thông báo ngay khi phát hiện.
-- Thời hạn khuyến nghị giúp bảo toàn tình trạng sản phẩm và tăng khả năng xác minh; thời hạn này không tự động loại trừ quyền khiếu nại hoặc quyền khác theo pháp luật.
+- Thời hạn khuyến nghị giúp bảo toàn tình trạng sản phẩm và tăng khả năng xác minh; thời hạn này không tự động loại trừ các quyền của khách hàng theo pháp luật.
 - Khi gửi yêu cầu, khách hàng nên cung cấp hình ảnh/video, mã đơn hàng, thời gian nhận và mô tả rõ vấn đề.
 
 6. Quy trình xử lý
 Bước 1: Gửi yêu cầu
-Khách hàng sử dụng chức năng khiếu nại/hỗ trợ và cung cấp mã đơn, loại yêu cầu, lý do, mô tả và hình ảnh minh chứng nếu có.
+Khách hàng liên hệ SmartMush qua email hỗ trợ, cung cấp mã đơn, loại yêu cầu, lý do, mô tả và hình ảnh minh chứng nếu có.
 
 Bước 2: Tiếp nhận
-SmartMush ghi nhận yêu cầu và chuyển đến bộ phận phụ trách. Khách hàng có thể theo dõi trạng thái trong phạm vi chức năng được hỗ trợ.
+SmartMush ghi nhận yêu cầu và chuyển đến bộ phận phụ trách.
 
 Bước 3: Xác minh
 SmartMush có thể kiểm tra:
@@ -652,14 +651,13 @@ Các trường hợp này vẫn được tiếp nhận xem xét nếu khách hà
 - Thực hiện khoản hoàn theo phương án đã được xác nhận.
 - Cập nhật trạng thái và bảo vệ thông tin cá nhân, giao dịch của khách hàng.
 
-12. Khiếu nại về kết quả xử lý
-Khách hàng có thể gửi thêm khiếu nại hoặc yêu cầu xem xét lại khi chưa đồng ý với kết quả, kèm thông tin mới hoặc căn cứ liên quan.
+12. Xem xét lại kết quả xử lý
+Khách hàng có thể yêu cầu xem xét lại khi chưa đồng ý với kết quả, kèm thông tin mới hoặc căn cứ liên quan.
 
 13. Thông tin liên hệ
 - Đơn vị vận hành: SmartMush Farm
 - Email hỗ trợ: Smartmush194@gmail.com
 - Số điện thoại: 0379896749
-- Kênh hỗ trợ: Chức năng Khiếu nại/Hỗ trợ trên ứng dụng SmartMush
 - Địa chỉ: Cầu Vồng, Long Bình, TP. Thủ Đức, Hồ Chí Minh, Việt Nam
 
 Khi liên hệ, khách hàng nên cung cấp mã đơn hàng, thời gian nhận hàng hoặc thanh toán, lý do yêu cầu và thông tin liên quan để SmartMush có thể kiểm tra.
@@ -741,7 +739,7 @@ Trong phạm vi chức năng và dữ liệu hệ thống có sẵn, khách hàn
 - Xem hình ảnh, tiến độ và thông số môi trường được ghi nhận.
 - Xem sản lượng thu hoạch thực tế sau khi được cập nhật.
 - Nhận thông báo về thay đổi hoặc sự cố đáng kể.
-- Gửi câu hỏi, yêu cầu hỗ trợ hoặc khiếu nại về hoạt động mùa vụ.
+- Gửi câu hỏi, yêu cầu hỗ trợ về hoạt động mùa vụ.
 
 6. Trách nhiệm của SmartMush
 SmartMush chịu trách nhiệm:
@@ -752,7 +750,7 @@ SmartMush chịu trách nhiệm:
 - Cập nhật thông tin mùa vụ, thu hoạch và sự cố khi được ghi nhận.
 - Thông báo thay đổi đáng kể hoặc vấn đề có thể ảnh hưởng quyền lợi khách hàng.
 - Thu hoạch và bàn giao sản phẩm theo dịch vụ đã đăng ký.
-- Tiếp nhận và xử lý phản hồi, yêu cầu hỗ trợ hoặc khiếu nại.
+- Tiếp nhận và xử lý phản hồi, yêu cầu hỗ trợ.
 
 7. Trách nhiệm của khách hàng
 Khách hàng cần:
@@ -804,7 +802,6 @@ Sản lượng thực tế có thể khác dự kiến do đặc tính sinh họ
 - Đơn vị vận hành: SmartMush Farm
 - Email hỗ trợ: Smartmush194@gmail.com
 - Số điện thoại: 0379896749
-- Kênh hỗ trợ: Chức năng Hỗ trợ/Khiếu nại trên ứng dụng
 - Địa chỉ: Cầu Vồng, Long Bình, Hồ Chí Minh, Việt Nam
 
 Khi liên hệ, khách hàng nên cung cấp mã đơn hàng hoặc mã mùa vụ để SmartMush kiểm tra chính xác.
@@ -985,7 +982,7 @@ Nếu khách hàng không có mặt, địa chỉ không chính xác hoặc phá
 - Giao lại, đổi địa chỉ hoặc chi phí phát sinh, nếu có, được xử lý theo thông báo và thỏa thuận cụ thể.
 
 8.2. Sản phẩm bị hư hỏng hoặc sai thông tin
-Khách hàng nên thông báo kèm hình ảnh hoặc thông tin liên quan. SmartMush kiểm tra thu hoạch, bàn giao và vận chuyển rồi xem xét đổi hàng, giao bổ sung, hoàn tiền hoặc phương án khác theo Chính sách Khiếu nại và Hoàn hàng, Hoàn tiền.
+Khách hàng nên thông báo kèm hình ảnh hoặc thông tin liên quan. SmartMush kiểm tra thu hoạch, bàn giao và vận chuyển rồi xem xét đổi hàng, giao bổ sung, hoàn tiền hoặc phương án khác theo Chính sách Hoàn hàng, Hoàn tiền.
 
 8.3. Sản lượng khác dự kiến
 SmartMush đối chiếu sản lượng thực tế với đơn hàng/gói dịch vụ. Farm Operator kiểm tra dữ liệu khi có phản ánh và SmartMush giải thích chênh lệch theo thỏa thuận đã xác nhận.
@@ -999,14 +996,14 @@ Hoạt động được ghi nhận hoàn tất khi:
 
 Việc xác nhận nhận hàng không làm mất quyền phản ánh về vấn đề không thể phát hiện hợp lý tại thời điểm bàn giao.
 
-10. Phản ánh và khiếu nại
+10. Phản ánh về giao nhận
 Khách hàng có thể gửi phản ánh về:
 - Sản lượng, chất lượng hoặc tình trạng sản phẩm.
 - Sai lệch thông tin bàn giao.
 - Chậm trễ, thất lạc hoặc sự cố giao hàng.
 - Quy trình và thái độ giao nhận.
 
-SmartMush tiếp nhận, kiểm tra dữ liệu hệ thống, bàn giao và bằng chứng trước khi phản hồi theo quy trình khiếu nại.
+SmartMush tiếp nhận, kiểm tra dữ liệu hệ thống, bàn giao và bằng chứng trước khi phản hồi cho khách hàng.
 
 11. Điều khoản áp dụng
 - Khách hàng nên đọc chính sách trước khi sử dụng dịch vụ.
@@ -1016,149 +1013,5 @@ SmartMush tiếp nhận, kiểm tra dữ liệu hệ thống, bàn giao và bằ
 - Việc xử lý lỗi sản phẩm không tự động đồng nghĩa bồi thường hoặc hoàn tiền trước khi xác minh.
 
 SmartMush – Minh bạch thông tin thu hoạch, rõ ràng trong bàn giao và hỗ trợ khách hàng trong quá trình nhận sản phẩm.`,
-  },
-
-  // 7. Chính sách khiếu nại và giải quyết tranh chấp
-  {
-    id: 'complaint-dispute-policy',
-    title: 'Chính sách khiếu nại và giải quyết tranh chấp',
-    documentTitle: 'CHÍNH SÁCH KHIẾU NẠI VÀ GIẢI QUYẾT TRANH CHẤP',
-    subtitle: 'COMPLAINT & DISPUTE RESOLUTION POLICY – SMARTMUSH',
-    effectiveDate: '21/11/2026',
-    badge: 'Khiếu nại & Hỗ trợ',
-    icon: 'alert-circle-outline',
-    summary:
-      'Quy định phạm vi khiếu nại, quy trình tiếp nhận, xác minh, xem xét lại và giải quyết tranh chấp minh bạch.',
-    content: `# CHÍNH SÁCH KHIẾU NẠI VÀ GIẢI QUYẾT TRANH CHẤP
-Hệ thống SmartMush
-
-Cập nhật lần cuối: 21/11/2026
-Ngày có hiệu lực: 21/11/2026
-
-Chính sách được xây dựng nhằm bảo vệ quyền lợi hợp pháp của khách hàng, thiết lập phương thức tiếp nhận và giải quyết phản ánh liên quan đến dịch vụ thuê trồng, chăm sóc, thu hoạch, giao nhận và thanh toán trên SmartMush.
-
-1. Phạm vi áp dụng
-Chính sách áp dụng cho khách hàng sử dụng các dịch vụ của SmartMush và các vấn đề phát sinh trong quá trình quản lý tài khoản, đơn hàng, mùa vụ, thanh toán, thu hoạch hoặc giao nhận.
-
-2. Các trường hợp được tiếp nhận
-2.1. Trồng và chăm sóc
-- Quy trình chăm sóc không phù hợp với nội dung gói dịch vụ đã xác nhận.
-- Tiến độ hoặc thông tin mùa vụ sai lệch, thiếu hoặc không được cập nhật phù hợp.
-- Môi trường có dấu hiệu bất thường nhưng không được kiểm tra, xử lý hoặc thông báo trong phạm vi cần thiết.
-- Dịch vụ thực tế khác với đơn hàng hoặc thỏa thuận đã xác nhận.
-
-2.2. Chất lượng và sản lượng
-- Sản phẩm không đúng loại nấm đã đăng ký.
-- Chất lượng không phù hợp với tiêu chuẩn đã công bố hoặc xác nhận.
-- Sản lượng khác với cam kết cụ thể được ghi trong gói dịch vụ/đơn hàng.
-- Sản phẩm hư hỏng hoặc không đảm bảo tình trạng khi bàn giao.
-
-2.3. Thanh toán
-- Tài khoản bị trừ tiền nhưng hệ thống không ghi nhận thanh toán hợp lệ.
-- Phí không đúng với thông tin đã xác nhận.
-- Thanh toán trùng lặp hoặc vượt số tiền phải trả.
-- Yêu cầu hoàn tiền chưa được xử lý theo phương án đã thống nhất.
-
-2.4. Giao nhận
-- Giao hàng chậm so với lịch đã xác nhận mà không có thông báo phù hợp.
-- Hàng thất lạc, giao sai hoặc bị hư hỏng trong quá trình vận chuyển.
-- Thái độ hoặc quy trình giao nhận không phù hợp.
-
-2.5. Tài khoản và hỗ trợ
-- Thông tin tài khoản hoặc đơn hàng hiển thị sai.
-- Khách hàng gặp lỗi sử dụng chức năng hệ thống.
-- Yêu cầu hỗ trợ không được phản hồi hoặc xử lý phù hợp.
-- Vấn đề khác ảnh hưởng đến quyền lợi hoặc trải nghiệm sử dụng.
-
-3. Quyền và trách nhiệm của khách hàng
-3.1. Quyền của khách hàng
-- Gửi khiếu nại qua chức năng Hỗ trợ/Khiếu nại hoặc kênh liên hệ chính thức.
-- Theo dõi trạng thái và nhận phản hồi trong phạm vi hệ thống hỗ trợ.
-- Bổ sung thông tin, hình ảnh hoặc bằng chứng khi cần.
-- Nhận kết quả xác minh, căn cứ và phương án được đề xuất.
-- Yêu cầu xem xét lại khi có căn cứ hoặc thông tin mới.
-- Được bảo vệ thông tin cá nhân và sử dụng các phương thức giải quyết tranh chấp hợp pháp.
-
-3.2. Trách nhiệm của khách hàng
-- Cung cấp nội dung trung thực, rõ ràng và đầy đủ trong khả năng có thể.
-- Ghi rõ mã đơn hàng/mùa vụ, loại vấn đề và mong muốn giải quyết.
-- Cung cấp hình ảnh, video, hóa đơn hoặc tài liệu liên quan nếu có.
-- Phối hợp trả lời yêu cầu xác minh và bổ sung thông tin.
-- Không sử dụng quy trình khiếu nại nhằm cung cấp thông tin sai hoặc gây ảnh hưởng không chính đáng.
-
-4. Quy trình xử lý khiếu nại
-Bước 1: Gửi khiếu nại
-Khách hàng cung cấp loại khiếu nại, đơn hàng hoặc phiên trồng liên quan, mô tả vấn đề, bằng chứng và yêu cầu xử lý. Sau khi gửi thành công, hệ thống ghi nhận hồ sơ để khách hàng theo dõi nếu chức năng được hỗ trợ.
-
-Bước 2: Tiếp nhận và phân loại
-Nhân sự có thẩm quyền kiểm tra nội dung, xác định phạm vi và chuyển cho bộ phận/phụ trách phù hợp.
-
-Bước 3: Xác minh
-Tùy vấn đề, SmartMush có thể kiểm tra:
-- Lịch sử đơn hàng và thanh toán.
-- Nhật ký chăm sóc và dữ liệu phiên trồng.
-- Dữ liệu môi trường IoT.
-- Hình ảnh, thông tin thu hoạch và bàn giao.
-- Lịch sử vận chuyển và nội dung trao đổi liên quan.
-
-SmartMush có thể liên hệ Farm Operator, Shipper hoặc bên liên quan khi cần xác minh. Khách hàng có thể được yêu cầu bổ sung thông tin.
-
-Bước 4: Đề xuất phương án
-Sau khi xác minh, phương án có thể gồm giải thích, điều chỉnh dữ liệu, hỗ trợ kỹ thuật, khắc phục sự cố, giao bổ sung, đổi sản phẩm, hoàn tiền hoặc biện pháp phù hợp khác theo chính sách liên quan.
-
-Bước 5: Phản hồi
-SmartMush thông báo kết quả, căn cứ và phương án được đề xuất. Nếu cần xác nhận hoặc thông tin bổ sung, nhân sự phụ trách sẽ hướng dẫn khách hàng.
-
-Bước 6: Hoàn tất hoặc xem xét lại
-Khi vấn đề được xử lý, hệ thống cập nhật trạng thái. Nếu khách hàng chưa đồng ý, khách hàng có thể yêu cầu xem xét lại và cung cấp căn cứ mới; hồ sơ sẽ được chuyển đến người có thẩm quyền đánh giá lại.
-
-5. Thời gian xử lý
-- Hệ thống ghi nhận khiếu nại khi yêu cầu được gửi thành công.
-- Thời gian xử lý phụ thuộc loại vấn đề, tính đầy đủ của thông tin và mức độ phức tạp.
-- Việc kiểm tra dữ liệu IoT, hoạt động trang trại, thanh toán hoặc vận chuyển bên thứ ba có thể cần thêm thời gian.
-- Nếu việc xử lý kéo dài hơn dự kiến, SmartMush sẽ thông báo tình trạng hiện tại và lý do trong phạm vi có thể.
-- Trường hợp khẩn cấp có nguy cơ đáng kể đến sản phẩm, giao dịch hoặc quyền lợi sẽ được ưu tiên kiểm tra.
-
-SmartMush không cam kết thời hạn cố định nếu chưa xem xét yêu cầu cụ thể; mọi thời hạn quy định trong thỏa thuận hoặc thông báo riêng vẫn được áp dụng.
-
-6. Khiếu nại lặp lại hoặc liên quan
-- SmartMush kiểm tra lịch sử để tránh xử lý trùng một vấn đề.
-- Khiếu nại cùng nguyên nhân có thể được liên kết để xem xét tổng thể.
-- Vấn đề mới hoặc bằng chứng mới vẫn được tiếp nhận xem xét.
-- Khi phát hiện nguyên nhân thuộc quy trình SmartMush, SmartMush xem xét biện pháp khắc phục và hạn chế tái diễn.
-- Hành vi cố ý cung cấp thông tin sai hoặc lạm dụng có thể được xử lý theo điều khoản sử dụng, nhưng không được dùng để loại bỏ khiếu nại chính đáng.
-
-7. Giải quyết tranh chấp
-7.1. Trong hệ thống SmartMush
-Các bên ưu tiên trao đổi và thương lượng; SmartMush tiếp nhận ý kiến, kiểm tra bằng chứng khách quan, đưa ra phương án theo dịch vụ và chính sách đã áp dụng.
-
-7.2. Xem xét lại
-Khách hàng có thể nêu phần chưa đồng ý và căn cứ liên quan. SmartMush chuyển hồ sơ đến người có thẩm quyền để đánh giá lại và thông báo kết quả.
-
-7.3. Phương thức ngoài SmartMush
-Nếu không đạt được thỏa thuận, khách hàng có quyền sử dụng cơ quan có thẩm quyền hoặc phương thức giải quyết tranh chấp khác theo pháp luật Việt Nam.
-
-8. Bảo mật thông tin khiếu nại
-- Thông tin cá nhân và nội dung khiếu nại chỉ dùng cho tiếp nhận, xác minh, giải quyết và cải thiện quy trình.
-- Chỉ nhân sự có thẩm quyền và bên liên quan cần thiết được tiếp cận.
-- Thông tin được bảo vệ theo Chính sách bảo mật và lưu trữ trong thời gian cần thiết để tra cứu, đối chiếu hoặc đáp ứng nghĩa vụ pháp lý.
-- Không phương thức lưu trữ nào được mô tả là bảo mật tuyệt đối ngoài khả năng kỹ thuật và nghĩa vụ thực tế.
-
-9. Điều khoản áp dụng
-- Chính sách có hiệu lực kể từ khi được công bố trên hệ thống.
-- SmartMush có thể cập nhật và thông báo những thay đổi quan trọng.
-- Vấn đề chưa quy định được xử lý theo đơn hàng, các chính sách liên quan và pháp luật Việt Nam.
-- Nếu chính sách khác với quy định pháp luật bắt buộc, quy định pháp luật được ưu tiên.
-
-10. Thông tin liên hệ
-- Đơn vị vận hành: SmartMush Farm
-- Email hỗ trợ: Smartmush194@gmail.com
-- Số điện thoại: 0379896749
-- Địa chỉ: Cầu Vồng, Long Bình, TP. Thủ Đức, Hồ Chí Minh, Việt Nam
-- Kênh hỗ trợ: Chức năng Khiếu nại/Hỗ trợ trên ứng dụng
-
-Khi gửi yêu cầu, khách hàng nên cung cấp mã đơn hàng hoặc mùa vụ, mô tả vấn đề và bằng chứng liên quan.
-
-SmartMush cam kết tiếp nhận và xử lý khiếu nại minh bạch, khách quan, tôn trọng quyền lợi hợp pháp của khách hàng và không né tránh trách nhiệm đối với vấn đề phát sinh từ dịch vụ do SmartMush cung cấp.`,
   },
 ];

@@ -17,7 +17,7 @@ import { useAuth } from '../../../auth';
 import { CompletedSessionReportData, CultivationProgressEntry, CustomerCultivationStatus, OrderHarvestHistory } from '../../domain/entities/Order';
 import { orderRepository } from '../../data/repositories/OrderRepository';
 import { useGetOrderShipmentsQuery } from '../../data/shipmentApi';
-import { latestShipment, shipmentForRequest, shipmentLabel } from '../../domain/shipment';
+import { latestShipment, shipmentForRequest, shipmentLabel, shipmentFee } from '../../domain/shipment';
 import { lifecycleStatusLabel } from '../../../cultivation/domain/sessionWorkflow';
 import { CustomerEnvironmentHistoryChart } from '../../../tray/presentation/components/CustomerEnvironmentHistoryChart';
 
@@ -335,15 +335,12 @@ function HandoverDetails({ orderId, session, method }: {
   const { user } = useAuth();
   const { currentData, isFetching, isError, refetch } = useGetOrderShipmentsQuery(
     { orderId: orderId ?? 0, accountId: user?.id || '' },
-    { skip: !user || orderId === null || method !== 'DELIVERY', refetchOnMountOrArgChange: true }
+    { skip: !user || orderId === null || method !== 'DELIVERY', refetchOnMountOrArgChange: true, pollingInterval: 30000 }
   );
   const shipment = currentData?.some(item => item.harvest_request_id != null)
     ? shipmentForRequest(currentData, session.harvest_request_id)
     : latestShipment(currentData ?? []);
-  const fee = shipment?.shipping_fee;
-  const feeValue = fee != null && String(fee).trim() !== '' && Number.isFinite(Number(fee))
-    ? formatVND(Number(fee))
-    : 'Chưa ghi nhận';
+  const fee = shipmentFee(shipment);
 
   return (
     <>
@@ -379,7 +376,7 @@ function HandoverDetails({ orderId, session, method }: {
               <ReportRow label="Số điện thoại" value={shipment.recipient_phone || 'Chưa ghi nhận'} />
               <ReportRow label="Địa chỉ vận đơn" value={shipment.address || 'Chưa ghi nhận'} />
               <ReportRow label="Đơn vị vận chuyển" value={shipment.carrier || 'Chưa cập nhật'} />
-              <ReportRow label="Phí giao hàng" value={feeValue} />
+              <ReportRow label={fee.label} value={fee.amount == null ? 'Chưa cập nhật' : formatVND(fee.amount)} />
               <ReportRow label="Gửi vận chuyển" value={formatTimestamp(shipment.shipped_at)} />
               {shipment.status === 'DELIVERED' || shipment.status === 'RETURNED' ? (
                 <ReportRow label={shipment.status === 'RETURNED' ? 'Lần giao trước' : 'Đã giao lúc'} value={formatTimestamp(shipment.delivered_at)} />

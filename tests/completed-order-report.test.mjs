@@ -129,3 +129,14 @@ test('delivery distinguishes loading from an empty shipment list', () => {
   const empty = handover({ currentData: [] }).render({}, 'DELIVERY').tree;
   assert.ok(text(empty).includes('Chưa có vận đơn cho đơn hàng.'));
 });
+
+test('customer handover report updates the fee label and amount as GHN confirms prices', () => {
+  const base = { shipment_id: 11, harvest_request_id: 3, shipping_fee: 0, status: 'PENDING' };
+  const show = fields => rows(handover({ currentData: [{ ...base, ...fields }] })
+    .render({ harvest_request_id: 3 }, 'DELIVERY').tree);
+  assert.equal(show({})['Phí giao hàng'], 'Chưa cập nhật');
+  assert.equal(show({ approved_estimated_fee: 18000 })['Phí giao hàng dự kiến'], '18000đ');
+  const actual = show({ approved_estimated_fee: 18000, ghn_order_code: 'GHN1', ghn_actual_fee: 23000 });
+  assert.equal(actual['Phí giao hàng GHN'], '23000đ');
+  assert.equal(actual['Phí giao hàng dự kiến'], undefined);
+});

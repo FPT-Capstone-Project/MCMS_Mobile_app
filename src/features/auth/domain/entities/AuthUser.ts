@@ -1,3 +1,5 @@
+import type { DeliveryAddress, SavedDeliveryAddress } from '../../../../shared/utils/address';
+
 export interface AuthTokens {
   accessToken: string;
   refreshToken?: string;
@@ -14,6 +16,7 @@ export interface BackendUser {
   full_name: string;
   phone: string | null;
   address: string | null;
+  delivery_address_details?: SavedDeliveryAddress | null;
   status: string;
   created_at?: string;
   updated_at?: string;
@@ -32,6 +35,7 @@ export interface AuthUser {
   phoneNumber?: string;
   phone?: string | null;
   address?: string | null;
+  deliveryAddressDetails?: SavedDeliveryAddress | null;
   role?: UserRole;
   status?: string;
   avatarUrl?: string;
@@ -40,6 +44,7 @@ export interface AuthUser {
 }
 
 export interface UpdateUserProfileData {
+  deliveryAddressDetails?: DeliveryAddress | null;
   fullName: string;
   phone: string | null;
   address: string | null;

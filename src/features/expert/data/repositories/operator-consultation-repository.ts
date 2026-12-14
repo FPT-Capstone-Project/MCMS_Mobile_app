@@ -30,14 +30,16 @@ export const operatorConsultationRepository = {
     );
     return response.data.data;
   },
-  async requestForQrIssue(issueId: number, question: string) {
+  async sendSavedIssue(issueId: number | string, question: string) {
     try {
       await this.request(issueId, question);
     } catch (error) {
-      // The server may have accepted the consultation before the connection dropped.
-      const issue = await axiosClient.get<{ data: ExpertIssue }>(endpoints.ISSUE(issueId)).catch(() => null);
-      if (!issue?.data.data.latest_consultation_id) throw error;
+      const saved = await axiosClient.get<{ data: ExpertIssue }>(endpoints.ISSUE(issueId)).catch(() => null);
+      if (!saved?.data.data.latest_consultation_id || saved.data.data.status === 'OPEN') throw error;
     }
+  },
+  async recordKnowledgeTreatment(issueId: string, actionDescription: string, resultDescription: string) {
+    await axiosClient.post(`${endpoints.ISSUE(issueId)}/knowledge-treatment`, { actionDescription, resultDescription });
   },
   async addMessage(id: number | string, message: string) {
     await axiosClient.post(endpoints.MESSAGES(id), { message });

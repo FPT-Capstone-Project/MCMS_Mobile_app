@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { theme } from '../../../../core/theme';
 import { useAuth } from '../../../auth';
-import { emptyAddressParts, formatAddress, parseAddress } from '../../../../shared/utils/address';
+import { emptyAddressParts, formatAddress, addressPartsFrom, deliveryAddressInput } from '../../../../shared/utils/address';
 import {
   AppButton,
   AppCard,
@@ -59,7 +59,7 @@ export function ProfileScreen() {
     setProfileForm({
       fullName: user?.fullName || user?.full_name || '',
       phone: user?.phone || user?.phoneNumber || '',
-      address: parseAddress(user?.address),
+      address: addressPartsFrom(user?.deliveryAddressDetails, user?.address),
     });
     setProfileError(null);
     setEditProfileModalVisible(true);
@@ -73,12 +73,19 @@ export function ProfileScreen() {
     }
 
     setProfileError(null);
+    const details = deliveryAddressInput(profileForm.address);
+    const addressChanged = formatAddress(profileForm.address) !== formatAddress(addressPartsFrom(user?.deliveryAddressDetails, user?.address));
+    if (addressChanged && formatAddress(profileForm.address) && !details) {
+      setProfileError('Vui lòng chọn tỉnh/thành phố, phường/xã và nhập địa chỉ cụ thể.');
+      return;
+    }
     setIsUpdatingProfile(true);
     try {
       await updateProfile({
         fullName,
         phone: profileForm.phone.trim() || null,
-        address: formatAddress(profileForm.address) || null,
+        address: addressChanged || details ? formatAddress(profileForm.address) || null : user?.address ?? null,
+        ...(details || addressChanged ? { deliveryAddressDetails: details ?? null } : {}),
       });
       setEditProfileModalVisible(false);
       Alert.alert('Thành công', 'Thông tin hồ sơ đã được cập nhật.');
@@ -201,9 +208,9 @@ export function ProfileScreen() {
                   Số điện thoại: {user.phone || user.phoneNumber}
                 </AppText>
               ) : null}
-              {user?.address ? (
+              {(user?.deliveryAddressDetails?.fullAddress || user?.address) ? (
                 <AppText variant="caption" color={theme.colors.text.muted}>
-                  Địa chỉ: {user.address}
+                  Địa chỉ: {user?.deliveryAddressDetails?.fullAddress || user?.address}
                 </AppText>
               ) : null}
               <View
@@ -446,10 +453,12 @@ export function ProfileScreen() {
                       keyboardType="phone-pad"
                       textContentType="telephoneNumber"
                     />
-                    <VietnamAddressFields
+                    <VietnamAddressFields useGhnCatalogue
                       value={profileForm.address}
                       onChange={(address) => setProfileForm((current) => ({ ...current, address }))}
                     />
+                    {!!formatAddress(profileForm.address) && <AppButton title="Xóa địa chỉ" variant="ghost"
+                      onPress={() => setProfileForm(current => ({ ...current, address: emptyAddressParts() }))} />}
                     <AppText variant="caption" color={theme.colors.text.muted}>
                       Để trống số điện thoại hoặc địa chỉ nếu bạn muốn xóa thông tin đó.
                     </AppText>

@@ -206,11 +206,12 @@ export class TrayRepository implements ITrayRepository {
   }
 
   async getCustomerFloorRacks(): Promise<CustomerFloorRack[]> {
-    const [floors, trays, orders, mushroomImages] = await Promise.all([
+    const [floors, trays, orders, mushroomImages, rooms] = await Promise.all([
       iotRepository.getFloors(),
       cultivationRepository.getTrays(),
       orderRepository.getCustomerOrders(),
       getMushroomImages(),
+      cultivationRepository.getRooms().catch(() => []),
     ]);
 
     const activeOrders = orders.filter(
@@ -302,6 +303,7 @@ export class TrayRepository implements ITrayRepository {
       // Ignored for non-staff / customers who don't have access to admin endpoints
     }
 
+    const roomsById = new Map(rooms.map(room => [room.room_id, room]));
     const activeFloors = floors.filter((floor) => floor.status === 'ACTIVE' && floor.floor_id);
 
     return activeFloors
@@ -347,7 +349,10 @@ export class TrayRepository implements ITrayRepository {
           };
         });
 
+        const room = roomsById.get(floor.room_id);
         return {
+          roomId: floor.room_id,
+          roomLabel: room?.room_name ? [room.room_name, room.room_code].filter(Boolean).join(' · ') : `Phòng #${floor.room_id}`,
           id: floorId,
           floorNumber: floor.floor_number,
           floorName: floor.floor_name,
@@ -356,7 +361,7 @@ export class TrayRepository implements ITrayRepository {
           trays: rackTrays,
         };
       })
-      .sort((left, right) => left.floorNumber - right.floorNumber);
+      .sort((left, right) => left.roomId - right.roomId || left.floorNumber - right.floorNumber);
   }
 
   /**

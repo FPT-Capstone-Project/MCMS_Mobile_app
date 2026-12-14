@@ -1,3 +1,4 @@
+import { emptyAddressParts, formatAddress, isAddressComplete } from '../../../../shared/utils/address';
 import { Ionicons } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Href, useRouter } from 'expo-router';
@@ -11,6 +12,7 @@ import {
   AppHeader,
   AppInput,
   AppText,
+  VietnamAddressFields,
   ScreenContainer,
 } from '../../../../shared/components';
 import {
@@ -31,6 +33,7 @@ export const RegisterScreen: React.FC = () => {
   const { registerOtp, verifyRegistrationOtp, loading, error, clearError } = useAuth();
 
   // Step state: 1 = Form, 2 = OTP Verification
+  const [addressParts, setAddressParts] = useState(emptyAddressParts);
   const [step, setStep] = useState<1 | 2>(1);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successInfo, setSuccessInfo] = useState<string | null>(null);
@@ -62,7 +65,6 @@ export const RegisterScreen: React.FC = () => {
       fullName: '',
       email: '',
       phoneNumber: '',
-      address: '',
       password: '',
       confirmPassword: '',
     },
@@ -90,17 +92,22 @@ export const RegisterScreen: React.FC = () => {
   const onRegisterFormSubmit = async (data: RegisterFormData) => {
     setErrorMessage(null);
     clearError();
+    const address = formatAddress(addressParts) || undefined;
+    if (address && !isAddressComplete(addressParts)) {
+      setErrorMessage('Vui lòng chọn tỉnh/thành phố, phường/xã và nhập địa chỉ cụ thể.');
+      return;
+    }
     try {
       await registerOtp({
         name: data.fullName,
         email: data.email,
         password: data.password,
         phone: data.phoneNumber || undefined,
-        address: data.address || undefined,
+        address,
       });
 
       // Keep registration data in memory for resending if needed
-      setInMemoryRegData(data);
+      setInMemoryRegData({ ...data, address });
       setOtpValue('email', data.email);
       setStep(2);
       setResendCooldown(60);
@@ -129,7 +136,7 @@ export const RegisterScreen: React.FC = () => {
         email: inMemoryRegData.email,
         password: inMemoryRegData.password,
         phone: inMemoryRegData.phoneNumber || undefined,
-        address: inMemoryRegData.address || undefined,
+        address: inMemoryRegData.address,
       });
       setResendCooldown(60);
       setSuccessInfo('Mã OTP mới đã được gửi lại vào email của bạn.');
@@ -296,22 +303,9 @@ export const RegisterScreen: React.FC = () => {
                 )}
               />
 
-              <Controller
-                control={regControl}
-                name="address"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <AppInput
-                    label="Địa chỉ (tùy chọn)"
-                    placeholder="Quận/Huyện, Tỉnh/TP"
-                    value={value || ''}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={regErrors.address?.message}
-                    leftIcon={<Ionicons name="location-outline" size={20} color={theme.colors.text.muted} />}
-                    autoCapitalize="sentences"
-                  />
-                )}
-              />
+              <AppText variant="label">Địa chỉ giao hàng (tùy chọn)</AppText>
+              <VietnamAddressFields value={addressParts} onChange={setAddressParts} disabled={isRegSubmitting} />
+              {!!formatAddress(addressParts) && <AppButton title="Xóa địa chỉ" variant="ghost" onPress={() => setAddressParts(emptyAddressParts())} />}
 
               <Controller
                 control={regControl}

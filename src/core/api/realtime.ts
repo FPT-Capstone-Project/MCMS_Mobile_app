@@ -1,7 +1,7 @@
 import { io } from 'socket.io-client';
 
 export type RealtimeEvent = 'consultation:updated' | 'consultation:queue.updated' | 'notification:new' | 'payment:status.updated' | 'cultivation:session.updated'
-  | 'complaint:updated' | 'order:updated' | 'consultation:created' | 'iot:auto.updated'
+  | 'order:updated' | 'consultation:created' | 'iot:auto.updated'
   | 'iot:sensor.updated' | 'iot:master.status.updated' | 'iot:ssr.state.updated';
 export interface RefreshSignal {
   floorId?: number;

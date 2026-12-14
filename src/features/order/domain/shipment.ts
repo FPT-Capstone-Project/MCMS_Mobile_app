@@ -1,5 +1,6 @@
 export const SHIPMENT_LABELS = {
   PENDING: 'Chờ giao hàng',
+  IN_TRANSIT: 'Đang giao hàng',
   SHIPPED: 'Đã bàn giao cho đơn vị vận chuyển',
   DELIVERED: 'Đã giao hàng thành công',
   CANCELLED: 'Đã hủy giao hàng',
@@ -21,6 +22,7 @@ export function canTrackSessionShipment(session: {
 
 const NEXT_SHIPMENT_STATUSES: Record<ShipmentStatus, readonly ShipmentStatus[]> = {
   PENDING: ['SHIPPED', 'CANCELLED'],
+  IN_TRANSIT: [],
   SHIPPED: ['RETURNED'],
   DELIVERED: ['RETURNED'],
   CANCELLED: [],
@@ -49,7 +51,29 @@ export interface UpdateShipmentDetails {
   deliveredAt?: string | null;
 }
 
+export const ghnDeliveryInstructions = {
+  KHONGCHOXEMHANG: 'Không cho xem hàng',
+  CHOXEMHANGKHONGTHU: 'Cho xem hàng, không thử',
+  CHOTHUHANG: 'Cho thử hàng',
+} as const;
+export type GhnInstruction = keyof typeof ghnDeliveryInstructions;
+
+export interface GhnQuote {
+  shipmentId: number;
+  revision: number;
+  estimatedShippingFee: number;
+  expiresAt: string;
+  approvalStatus: 'APPROVED' | 'PENDING';
+}
+
+export interface Parcel { weight: number; length: number; width: number; height: number }
+
 export interface Shipment {
+  approved_estimated_fee?: number | string | null;
+  ghn_actual_fee?: number | string | null;
+  ghn_order_code?: string | null;
+  ghn_raw_status?: string | null;
+  adminConfirmation?: { eligible: boolean | null };
   harvest_request_id?: number | null;
   shipment_id: number;
   order_id: number;
@@ -62,6 +86,34 @@ export interface Shipment {
   tracking_code: string | null;
   shipped_at: string | null;
   delivered_at: string | null;
+}
+
+export function shipmentFee(shipment?: Shipment) {
+  const amount = (value: number | string | null | undefined) =>
+    value != null && String(value).trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= 0
+      ? Number(value) : null;
+  const actual = amount(shipment?.ghn_actual_fee);
+  if (actual !== null) return { label: 'Phí giao hàng GHN', amount: actual };
+  const estimate = amount(shipment?.approved_estimated_fee);
+  if (estimate !== null) return { label: 'Phí giao hàng dự kiến', amount: estimate };
+  const legacy = amount(shipment?.shipping_fee);
+  const pendingFee = shipment?.ghn_order_code || (shipment?.harvest_request_id != null &&
+    (shipment.status === 'PENDING' || legacy === 0));
+  return { label: 'Phí giao hàng', amount: pendingFee ? null : legacy };
+}
+
+const ghnStatusLabels: Record<string, string> = {
+  ready_to_pick: 'Chờ GHN lấy hàng', picking: 'GHN đang lấy hàng', money_collect_picking: 'Đang thu tiền khi lấy hàng',
+  picked: 'GHN đã lấy hàng', storing: 'Đã nhập kho', sorting: 'Đang phân loại', transporting: 'Đang luân chuyển',
+  delivering: 'Shipper đang giao hàng', money_collect_delivering: 'Đang thu tiền khi giao hàng',
+  delivered: 'GHN đã giao hàng', delivery_fail: 'Giao hàng chưa thành công', waiting_to_return: 'Chờ hoàn hàng',
+  return: 'Chờ chuyển hoàn', return_transporting: 'Đang chuyển hoàn', return_sorting: 'Đang phân loại hàng hoàn',
+  returning: 'Đang trả hàng', return_fail: 'Trả hàng chưa thành công', returned: 'Đã hoàn hàng',
+  cancel: 'Đã hủy', exception: 'GHN đang xử lý sự cố', lost: 'Thất lạc', damage: 'Hư hỏng', scrap: 'Đã tiêu hủy',
+};
+
+export function ghnStatusLabel(status: string): string {
+  return ghnStatusLabels[status] ?? status;
 }
 
 export function shipmentLabel(status: string): string {
@@ -103,29 +155,17 @@ export function canCustomerConfirmDeliveryReceipt(
   ) {
     return false;
   }
+  return receiptAvailable(shipment);
+}
+
+export function receiptAvailable(shipment: Shipment): boolean {
+  if (shipment.ghn_order_code) return shipment.adminConfirmation?.eligible === true;
   return shipment.status === 'SHIPPED';
 }
 
 // Shipments belong to an order, not an individual cultivation session.
 export function deliveryHandoverAllowed(shipments: readonly Shipment[]): boolean {
   return latestShipment(shipments)?.status === 'DELIVERED';
-}
-
-const COMPLAINT_WINDOW_MS = 2 * 24 * 60 * 60 * 1000;
-
-export function canComplainAfterHandover(value: string | null | undefined, now = Date.now()): boolean {
-  if (!value) return false;
-  const completedAt = new Date(value).getTime();
-  return Number.isFinite(completedAt) && completedAt <= now && now - completedAt <= COMPLAINT_WINDOW_MS;
-}
-
-export function canComplainAboutShipment(
-  shipment: Shipment | undefined,
-  now = Date.now()
-): boolean {
-  if (shipment?.status !== 'DELIVERED' || !shipment.delivered_at) return false;
-
-  return canComplainAfterHandover(shipment.delivered_at, now);
 }
 
 export function shipmentError(error: unknown): string {

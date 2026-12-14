@@ -12,10 +12,18 @@ test('rack occupancy follows tray status even with missing or stale assignments'
   const dependencies = {
     trayMockData: { MOCK_TRAYS: [] },
     IotRepository: { iotRepository: {
-      getFloors: async () => [{ floor_id: 1, status: 'ACTIVE' }],
+      getFloors: async () => [
+        { floor_id: 1, room_id: 10, floor_number: 1, status: 'ACTIVE' },
+        { floor_id: 2, room_id: 10, floor_number: 2, status: 'ACTIVE' },
+        { floor_id: 3, room_id: 20, floor_number: 1, status: 'ACTIVE' },
+      ],
       getAdminCultivationSessions: async () => [session],
     } },
-    CultivationRepository: { cultivationRepository: { getTrays: async () => trays } },
+    CultivationRepository: { cultivationRepository: {
+      getTrays: async () => trays,
+      getRooms: async () => [{ room_id: 10, room_name: 'Phòng A', room_code: 'A' },
+        { room_id: 20, room_name: 'Phòng B', room_code: 'B' }],
+    } },
     OrderRepository: { orderRepository: {
       getCustomerOrders: async () => [{ order_id: 2, payment_status: 'PAID' }],
       getCustomerCultivationStatus: async () => ({ orderId: 2, sessions: [session] }),
@@ -29,7 +37,11 @@ test('rack occupancy follows tray status even with missing or stale assignments'
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText, 'TrayRepository.js');
 
-  const [rack] = await loaded.exports.trayRepository.getCustomerFloorRacks();
+  const racks = await loaded.exports.trayRepository.getCustomerFloorRacks();
+  assert.deepEqual(racks.map(r => [r.roomId, r.roomLabel, r.floorNumber]), [
+    [10, 'Phòng A · A', 1], [10, 'Phòng A · A', 2], [20, 'Phòng B · B', 1],
+  ]);
+  const [rack] = racks;
   assert.deepEqual(rack.trays.map(tray => tray.usage),
     ['OTHER_CULTIVATION', 'MAINTENANCE', 'AVAILABLE', 'INACTIVE', 'MY_CULTIVATION']);
   assert.deepEqual(rack.trays.map(tray => tray.sessionId), [undefined, undefined, undefined, undefined, 8]);

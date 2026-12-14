@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { useGetLatestEnvironmentQuery } from '../../data/environmentHistoryApi';
+import { useGetEnvironmentRoomNamesQuery, useGetLatestEnvironmentQuery } from '../../data/environmentHistoryApi';
 import { liveEnvironmentChart } from '../../domain/liveEnvironment';
 
 /** Share one lightweight query; poll only while this screen and app are active. */
@@ -17,6 +17,11 @@ export function useLiveEnvironment(accountId: string, enabled: boolean) {
     return () => subscription.remove();
   }, []);
   const running = enabled && focused && active;
+  const { currentData: roomNames } = useGetEnvironmentRoomNamesQuery({ accountId }, {
+    skip: !running,
+    refetchOnMountOrArgChange: 60,
+  });
+  const getRoomName = (id: number) => roomNames?.[id] || 'Chưa có tên phòng';
   const [clock, setClock] = useState(Date.now);
   useEffect(() => {
     if (!running) return;
@@ -33,5 +38,5 @@ export function useLiveEnvironment(accountId: string, enabled: boolean) {
     ? query.currentData : undefined;
   const serverNow = query.currentData
     ? query.currentData.fetchedAt + Math.max(0, clock - (query.fulfilledTimeStamp || clock)) : clock;
-  return { ...query, data, chart: liveEnvironmentChart(query.currentData, serverNow) };
+  return { ...query, data, getRoomName, chart: liveEnvironmentChart(query.currentData, serverNow) };
 }

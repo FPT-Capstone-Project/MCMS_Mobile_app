@@ -332,7 +332,7 @@ export class OrderRepository {
   async saveCustomerHarvestReceiving(
     sessionId: number,
     requestId: number | null | undefined,
-    input: { harvestMethod: 'PICKUP' | 'DELIVERY'; scheduledAt?: string; deliveryAddress?: string }
+    input: { harvestMethod: 'PICKUP' | 'DELIVERY'; scheduledAt?: string; alternateDeliveryAddress?: import('../../../../shared/utils/address').DeliveryAddress & { recipientPhone?: string } }
   ): Promise<void> {
     try {
       if (requestId) {

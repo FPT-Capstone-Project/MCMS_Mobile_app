@@ -3,10 +3,18 @@ import { API_ENDPOINTS } from '../../../core/api/endpoints';
 import type { EnvironmentHistoryData, LatestEnvironmentData } from '../domain/entities/EnvironmentHistory';
 import type { CustomerEnvironmentHistoryPoint } from '../../tray/domain/entities/Tray';
 import { trayRepository } from '../../tray/data/repositories/TrayRepository';
+import type { CultivationRoom } from '../../cultivation/domain/entities/Cultivation';
 import { appendLiveEnvironment } from '../domain/liveEnvironment';
 
 export const environmentHistoryApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    getEnvironmentRoomNames: builder.query<Record<string, string>, { accountId: string }>({
+      query: () => ({ url: API_ENDPOINTS.ROOMS.BASE }),
+      transformResponse: (response: CultivationRoom[] | { data: CultivationRoom[] }) => {
+        const rooms = Array.isArray(response) ? response : response.data;
+        return Object.fromEntries(rooms.map(room => [room.room_id, room.room_name.trim()]));
+      },
+    }),
     getLatestEnvironment: builder.query<LatestEnvironmentData, { accountId: string }>({
       query: () => ({ url: '/api/analytics/dashboard/environment-latest' }),
       transformResponse: (response: { data: LatestEnvironmentData }) => appendLiveEnvironment(undefined, response.data),
@@ -44,4 +52,4 @@ export const environmentHistoryApi = baseApi.injectEndpoints({
   }),
 });
 
-export const { useGetDashboardEnvironmentQuery, useGetTrayEnvironmentQuery, useGetLatestEnvironmentQuery } = environmentHistoryApi;
+export const { useGetEnvironmentRoomNamesQuery, useGetDashboardEnvironmentQuery, useGetTrayEnvironmentQuery, useGetLatestEnvironmentQuery } = environmentHistoryApi;

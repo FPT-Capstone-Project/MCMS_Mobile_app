@@ -3,16 +3,19 @@ import React, { useMemo, useState } from 'react';
 import { FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { theme } from '../../core/theme';
 import type { AddressParts } from '../utils/address';
-import { VIETNAM_ADMINISTRATIVE_UNITS } from '../data/vietnamAdministrativeUnits';
+import { useGhnProvincesQuery, useGhnWardsQuery, type LocationOption } from '../data/ghnCatalogue';
 import { AppBottomSheet } from './layout/AppBottomSheet';
 import { AppInput } from './primitives/AppInput';
 import { AppText } from './primitives/AppText';
+
+import { VIETNAM_ADMINISTRATIVE_UNITS } from '../data/vietnamAdministrativeUnits';
 
 type LocationTab = 'province' | 'ward';
 
 export interface VietnamAddressFieldsProps {
   value: AddressParts;
   onChange: (address: AddressParts) => void;
+  useGhnCatalogue?: boolean;
   disabled?: boolean;
   error?: string | null;
 }
@@ -29,24 +32,26 @@ export function VietnamAddressFields({
   value,
   onChange,
   disabled = false,
+  useGhnCatalogue = false,
   error,
 }: VietnamAddressFieldsProps) {
   const [pickerVisible, setPickerVisible] = useState(false);
   const [activeTab, setActiveTab] = useState<LocationTab>('province');
   const [searchText, setSearchText] = useState('');
-  const selectedProvince = VIETNAM_ADMINISTRATIVE_UNITS.find(
-    (item) => item.province === value.province,
-  );
-  const options = useMemo(
-    () => activeTab === 'province'
-      ? VIETNAM_ADMINISTRATIVE_UNITS.map((item) => item.province)
-      : selectedProvince?.wards ?? [],
-    [activeTab, selectedProvince],
-  );
+  const provinces = useGhnProvincesQuery(undefined, { skip: !useGhnCatalogue || !pickerVisible });
+  const wards = useGhnWardsQuery(value.provinceId ?? 0, { skip: !useGhnCatalogue || !pickerVisible || activeTab !== 'ward' || !value.provinceId });
+  const queryState = activeTab === 'province' ? provinces : wards;
+  const options = useMemo(() => {
+    if (useGhnCatalogue) return queryState.currentData;
+    const names = activeTab === 'province' ? VIETNAM_ADMINISTRATIVE_UNITS.map(row => row.province)
+      : VIETNAM_ADMINISTRATIVE_UNITS.find(row => row.province === value.province)?.wards ?? [];
+    return names.map(name => ({ name }));
+  }, [useGhnCatalogue, queryState.currentData, activeTab, value.province]);
   const filteredOptions = useMemo(() => {
     const query = normalizeSearch(searchText.trim());
+    if (!options) return [];
     if (!query) return options;
-    return options.filter((option) => normalizeSearch(option).includes(query));
+    return options.filter((option) => normalizeSearch(option.name).includes(query));
   }, [options, searchText]);
   const selectedLocation = [value.province, value.ward].filter(Boolean).join(' · ');
 
@@ -56,16 +61,16 @@ export function VietnamAddressFields({
     setPickerVisible(true);
   };
 
-  const selectOption = (option: string) => {
+  const selectOption = (option: Pick<LocationOption, 'name'> & Partial<Pick<LocationOption, '_id'>>) => {
     Keyboard.dismiss();
     if (activeTab === 'province') {
-      onChange({ ...value, province: option, ward: '' });
+      onChange({ ...value, province: option.name, provinceId: option._id, ward: '', wardId: undefined });
       setActiveTab('ward');
       setSearchText('');
       return;
     }
 
-    onChange({ ...value, ward: option });
+    onChange({ ...value, ward: option.name, wardId: option._id });
     setPickerVisible(false);
     setSearchText('');
   };
@@ -163,10 +168,16 @@ export function VietnamAddressFields({
           maxLength={80}
         />
 
-        {activeTab === 'ward' && !selectedProvince ? (
+        {activeTab === 'ward' && !(useGhnCatalogue ? value.provinceId : value.province) ? (
           <AppText variant="bodySmall" color={theme.colors.text.secondary} style={styles.empty}>
             Vui lòng chọn tỉnh/thành phố trước.
           </AppText>
+        ) : useGhnCatalogue && queryState.isFetching ? (
+          <AppText style={styles.empty}>Đang tải danh mục GHN…</AppText>
+        ) : useGhnCatalogue && queryState.isError ? (
+          <Pressable accessibilityRole="button" onPress={() => void queryState.refetch()}>
+            <AppText style={styles.empty}>Chưa tải được danh mục GHN. Nhấn để thử lại.</AppText>
+          </Pressable>
         ) : filteredOptions.length === 0 ? (
           <AppText variant="bodySmall" color={theme.colors.text.secondary} style={styles.empty}>
             Không tìm thấy địa chỉ phù hợp.
@@ -174,14 +185,14 @@ export function VietnamAddressFields({
         ) : (
           <FlatList
             data={filteredOptions}
-            keyExtractor={(item) => item}
+            keyExtractor={(item) => ('_id' in item ? String(item._id) : item.name)}
             keyboardShouldPersistTaps="handled"
             style={styles.optionList}
             contentContainerStyle={styles.options}
             renderItem={({ item }) => {
               const selected = activeTab === 'province'
-                ? value.province === item
-                : value.ward === item;
+                ? value.province === item.name
+                : value.ward === item.name;
               return (
                 <Pressable
                   accessibilityRole="button"
@@ -189,7 +200,7 @@ export function VietnamAddressFields({
                   onPress={() => selectOption(item)}
                   style={[styles.option, selected && styles.selectedOption]}
                 >
-                  <AppText variant="bodySmall" style={styles.optionText}>{item}</AppText>
+                  <AppText variant="bodySmall" style={styles.optionText}>{item.name}</AppText>
                   {selected ? (
                     <Ionicons name="checkmark" size={18} color={theme.colors.primary[700]} />
                   ) : null}
