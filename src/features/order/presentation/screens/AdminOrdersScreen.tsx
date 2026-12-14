@@ -5,7 +5,7 @@ import { completedOrdersLast } from '../../domain/orderList';
 import type { CustomerOrder } from '../../domain/entities/Order';
 import { formatVND } from '../../../../core/utils/currency';
 import { ShipmentTrackingButton } from '../components/ShipmentTracking';
-import { canTrackSessionShipment } from '../../domain/shipment';
+import { canTrackSessionShipment, shipmentError } from '../../domain/shipment';
 import { SESSION_FILTERS, GROWTH_FILTERS, HARVEST_SESSION_GROUPS, isHarvestSession, sessionGroup, growthStage, compareSessions, statusLabel, orderMatchesGroup } from '../../../cultivation/domain/sessionWorkflow';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -212,7 +212,7 @@ export const AdminOrdersScreen: React.FC<{
       hasLoaded.current = true;
     } catch (err: any) {
       setErrorMessage(
-        err?.message || 'Không thể tải danh sách dữ liệu từ máy chủ. Vui lòng thử lại.'
+        shipmentError(err, 'Không thể tải danh sách dữ liệu từ máy chủ. Vui lòng thử lại.')
       );
     } finally {
       setLoading(false);

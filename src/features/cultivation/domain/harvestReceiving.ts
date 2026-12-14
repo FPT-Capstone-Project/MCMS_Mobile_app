@@ -1,4 +1,5 @@
 import type { HarvestItem } from '../../iot/domain/entities/Iot';
+import { shipmentError } from '../../order/domain/shipment';
 export function receivingBlocker(harvest: Partial<HarvestItem>): string | null {
   if (harvest.harvest_request_status === 'COMPLETED') return 'Yêu cầu nhận nấm đã hoàn tất. Vui lòng kiểm tra lại đợt thu hoạch.';
   if (!['PICKUP', 'DELIVERY'].includes(harvest.harvest_method || '')) return 'Chưa lưu phương thức nhận nấm. Chọn cách nhận và lưu trước khi bắt đầu thu hoạch.';
@@ -19,11 +20,11 @@ export function harvestError(error: unknown, fallback: string): string {
   const message = error instanceof Error ? error.message : '';
   const translations: Record<string, string> = {
     'Choose a receiving method and schedule pickup before starting harvest': 'Chưa đủ thông tin nhận nấm. Hãy lưu phương thức nhận; nếu khách đến nhận, cần có ngày và giờ hẹn.',
-    'Resolve quality and severe incidents before harvesting': 'Cần xử lý xong sự cố chất lượng hoặc sự cố nghiêm trọng trước khi thu hoạch.',
+    'Resolve quality and severe incidents before harvesting': 'Khay trong phiên còn sự cố chất lượng hoặc sự cố nghiêm trọng. Hãy kiểm tra và xử lý các sự cố đang mở, sau đó ghi nhận lại sản lượng.',
     'A receiving request already exists for this cultivation session': 'Phiên đã có yêu cầu nhận nấm. Bấm Tải lại thông tin để xem và chỉnh sửa yêu cầu hiện có.',
     'Completed harvest requests cannot be changed': 'Yêu cầu nhận nấm đã hoàn tất, không thể chỉnh sửa.',
     'Only planned harvests can be started': 'Đợt thu hoạch không còn ở trạng thái chờ bắt đầu. Hãy tải lại thông tin.',
     'Cultivation session must be harvest ready before starting a harvest': 'Phiên chưa được xác nhận sẵn sàng thu hoạch. Hãy kiểm tra lại đánh giá thu hoạch.',
   };
-  return translations[message] || fallback;
+  return translations[message] || shipmentError(error, fallback);
 }

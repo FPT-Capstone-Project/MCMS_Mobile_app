@@ -23,7 +23,7 @@ import { CustomerTrayDetail } from '../../../tray/presentation/components/Custom
 import { useGetAllCustomerSessionsQuery } from '../../data/customerSessionApi';
 import { orderRepository } from '../../data/repositories/OrderRepository';
 import { completedOrdersLast } from '../../domain/orderList';
-import { useCancelHarvestRequestMutation, useGetOrderShipmentsQuery, useLazyGetOrderShipmentsQuery } from '../../data/shipmentApi';
+import { useCancelHarvestRequestMutation, useGetOrderShipmentsQuery } from '../../data/shipmentApi';
 import { CompletedOrderReportModal } from '../components/CompletedOrderReportModal';
 import { HarvestReceivingModal } from '../components/HarvestReceivingModal';
 import { OrderDeliveryActions } from '../components/OrderDeliveryActions';
@@ -31,6 +31,7 @@ import { SpawnProgressDetail } from '../components/SpawnProgressTimeline';
 import { canCustomerUpdateHarvestMethod } from '../../domain/harvestSchedule';
 import {
   canCustomerConfirmDeliveryReceipt,
+  shipmentError,
   canTrackSessionShipment,
   harvestShipmentIssueMessage,
   shipmentForRequest,
@@ -184,7 +185,7 @@ function SessionHandoverDetails({
   if (isFetching && !shipment) {
     return <AppText variant="caption" color={theme.colors.text.secondary}>Đang tải thông tin vận chuyển...</AppText>;
   }
-  if (isError) {
+  if (isError && !shipment) {
     return <AppText variant="caption" color={theme.colors.error.main}>Không tải được thông tin vận chuyển.</AppText>;
   }
   if (!shipment) {
@@ -215,7 +216,7 @@ function SessionHandoverDetails({
         {fee.label}: {fee.amount == null ? 'Chưa cập nhật' : formatVND(fee.amount)}
       </AppText>
       {shipment.ghn_order_code && <AppText variant="caption">Mã vận đơn GHN: {shipment.ghn_order_code}</AppText>}
-      {shipment.ghn_raw_status && <AppText variant="caption">Trạng thái GHN: {ghnStatusLabel(shipment.ghn_raw_status)}</AppText>}
+      {shipment.ghn_raw_status && <AppText variant="caption">Trạng thái GHN: {ghnStatusLabel(shipment.ghn_raw_status, shipment)}</AppText>}
       {shipment.shipped_at ? (
         <AppText variant="caption" color={theme.colors.text.secondary}>
           Bàn giao vận chuyển: {formatDateTime(shipment.shipped_at)}
@@ -238,7 +239,7 @@ function SessionTimelineCard({
   session,
   imageUri,
   sessionDetail,
-  accountId,
+  shipmentQuery,
   onReceiptConfirmed,
   onOpen,
 }: {
@@ -246,15 +247,10 @@ function SessionTimelineCard({
   session: CultivationSession;
   imageUri?: string;
   sessionDetail?: CustomerSession;
-  accountId: string;
+  shipmentQuery: ReturnType<typeof useGetOrderShipmentsQuery>;
   onReceiptConfirmed: () => void;
   onOpen: () => void;
 }) {
-  const isDelivery = session.harvest_method === 'DELIVERY';
-  const shipmentQuery = useGetOrderShipmentsQuery(
-    { orderId, accountId },
-    { skip: !isDelivery || !accountId, refetchOnMountOrArgChange: true, pollingInterval: 30000 },
-  );
   const sessionShipment = shipmentForRequest(shipmentQuery.currentData ?? [], session.harvest_request_id);
   const [cancelRequest, cancelState] = useCancelHarvestRequestMutation();
   const canConfirmReceipt = canCustomerConfirmDeliveryReceipt(
@@ -304,7 +300,7 @@ function SessionTimelineCard({
                     onReceiptConfirmed();
                     AppAlert.alert('Chưa hủy được', 'Yêu cầu không còn hợp lệ hoặc tiến độ nuôi trồng đã thay đổi. Vui lòng kiểm tra lại.');
                   } else {
-                    AppAlert.alert('Chưa hủy được', typeof e === 'object' && e && 'message' in e ? String(e.message) : 'Vui lòng tải lại đơn hàng.');
+                    AppAlert.alert('Chưa hủy được', shipmentError(e, 'Vui lòng tải lại đơn hàng.'));
                   }
                 }
               } },
@@ -357,11 +353,23 @@ function OrderTimelineCard({
   onOpenReport: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const sessions = cultivation?.data?.sessions ?? [];
-  const visibleSessions = sessions.filter((session) => customerSessionMatchesFilter(session, sessionFilter));
-  const deliverySelected = sessions.some((session) =>
+  const orderSessions = cultivation?.data?.sessions ?? [];
+  const deliverySelected = orderSessions.some(session =>
     session.harvest_method === 'DELIVERY' && canTrackSessionShipment(session)
   );
+  const shipmentQuery = useGetOrderShipmentsQuery(
+    { orderId: order.order_id, accountId },
+    { skip: !accountId || !deliverySelected || (!expanded && sessionFilter !== 'SHIPMENTS'),
+      refetchOnMountOrArgChange: true, pollingInterval: 30000 },
+  );
+  const sessions = orderSessions.map(session => {
+    if (session.harvest_method !== 'DELIVERY') return session;
+    const shipment = shipmentForRequest(shipmentQuery.currentData ?? [], session.harvest_request_id);
+    if (!shipment) return session;
+    return { ...session, shipment_id: shipment.shipment_id, shipment_status: shipment.status,
+      canConfirmReceipt: canCustomerConfirmDeliveryReceipt(session, [shipment]) };
+  });
+  const visibleSessions = sessions.filter(session => customerSessionMatchesFilter(session, sessionFilter));
   const completed = order.order_status === 'COMPLETED' &&
     sessions.length > 0 && sessions.every(session => customerSessionMatchesFilter(session, 'COMPLETED'));
 
@@ -446,7 +454,7 @@ function OrderTimelineCard({
           session={session}
           imageUri={sessionMushroomImage(order, session)}
           sessionDetail={sessionDetails.get(session.session_id)}
-          accountId={accountId}
+          shipmentQuery={shipmentQuery}
           onReceiptConfirmed={() => onReceiptConfirmed(order.order_id)}
           onOpen={() => {
             const detail = sessionDetails.get(session.session_id);
@@ -636,7 +644,6 @@ function CustomerOrderTimeline() {
     });
   }, [cultivationByOrder, orders, sessionFilter]);
 
-  const [fetchOrderShipments] = useLazyGetOrderShipmentsQuery();
   const loadCultivationStatus = useCallback(async (orderId: number) => {
     const version = (detailVersions.current.get(orderId) ?? 0) + 1;
     detailVersions.current.set(orderId, version);
@@ -648,33 +655,7 @@ function CustomerOrderTimeline() {
       const isCurrent = () => detailVersions.current.get(orderId) === version;
       const data = await retryOrderRead(() => orderRepository.getCustomerCultivationStatus(orderId), isCurrent);
       if (detailVersions.current.get(orderId) !== version) return;
-      const delivery = data.sessions.some(s => s.harvest_method === 'DELIVERY' &&
-        (s.status === 'COMPLETED' || s.shipment_id != null));
-      if (delivery) {
-        try {
-          const shipments = await retryOrderRead(() => fetchOrderShipments({ orderId, accountId }).unwrap(), isCurrent);
-          if (!isCurrent()) return;
-          const sessions = data.sessions.map(session => {
-            if (session.harvest_method !== 'DELIVERY') return session;
-            const shipment = shipmentForRequest(shipments, session.harvest_request_id);
-            return { ...session, shipment_id: shipment?.shipment_id, shipment_status: shipment?.status, canConfirmReceipt: canCustomerConfirmDeliveryReceipt(session, shipments) };
-          });
-          setCultivationByOrder(current => ({ ...current, [orderId]: { data: { ...data, sessions } } }));
-        } catch {
-          if (!isCurrent()) return;
-          setCultivationByOrder(current => {
-            const sessions = data.sessions.map(session => {
-              const previous = current[orderId]?.data?.sessions.find(item => item.session_id === session.session_id &&
-                item.harvest_request_id === session.harvest_request_id);
-              if (session.shipment_status || !previous?.shipment_status) return session;
-              return { ...session, shipment_status: previous.shipment_status, shipment_id: previous.shipment_id };
-            });
-            return { ...current, [orderId]: { data: { ...data, sessions }, error: 'Chưa cập nhật được thông tin vận đơn.' } };
-          });
-        }
-      } else {
-        setCultivationByOrder(current => ({ ...current, [orderId]: { data } }));
-      }
+      setCultivationByOrder(current => ({ ...current, [orderId]: { data } }));
     } catch (error: unknown) {
       if (detailVersions.current.get(orderId) !== version) return;
       setCultivationByOrder((current) => ({
@@ -682,11 +663,11 @@ function CustomerOrderTimeline() {
         [orderId]: {
           ...current[orderId],
           loading: false,
-          error: error instanceof Error ? error.message : 'Không thể tải trạng thái nuôi trồng.',
+          error: shipmentError(error, 'Không thể tải trạng thái nuôi trồng.'),
         },
       }));
     }
-  }, [accountId, fetchOrderShipments]);
+  }, []);
 
   const loadTimeline = useCallback(async () => {
     if (!accountId) {
@@ -710,7 +691,7 @@ function CustomerOrderTimeline() {
       }
     } catch (error: unknown) {
       if (version !== timelineVersion.current) return;
-      setOrdersError(error instanceof Error ? error.message : 'Không thể tải danh sách đơn hàng.');
+      setOrdersError(shipmentError(error, 'Không thể tải danh sách đơn hàng.'));
     } finally {
       if (version === timelineVersion.current) setLoadingOrders(false);
     }

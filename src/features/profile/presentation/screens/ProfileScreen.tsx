@@ -1,4 +1,5 @@
 import { AppAlert as Alert, AppModal as Modal } from '../../../../shared/components/feedback/AppDialog';
+import { shipmentError } from '../../../order/domain/shipment';
 import { Ionicons } from '@expo/vector-icons';
 import { Href, useRouter } from 'expo-router';
 import React, { useState } from 'react';
@@ -90,13 +91,7 @@ export function ProfileScreen() {
       setEditProfileModalVisible(false);
       Alert.alert('Thành công', 'Thông tin hồ sơ đã được cập nhật.');
     } catch (err: unknown) {
-      setProfileError(
-        typeof err === 'string'
-          ? err
-          : err instanceof Error
-          ? err.message
-          : 'Không thể cập nhật hồ sơ. Vui lòng thử lại.'
-      );
+      setProfileError(shipmentError(err, 'Không thể cập nhật hồ sơ. Vui lòng thử lại.'));
     } finally {
       setIsUpdatingProfile(false);
     }

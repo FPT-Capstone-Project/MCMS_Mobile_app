@@ -91,15 +91,21 @@ export const shipmentApi = baseApi.injectEndpoints({
     quoteGhn: builder.mutation<GhnQuote, { shipmentId: number; requiredNote: GhnInstruction }>({
       query: ({ shipmentId, requiredNote }) => ({ url: API_ENDPOINTS.SHIPMENTS.GHN_QUOTE(shipmentId), method: 'POST', data: { requiredNote } }),
       transformResponse: (result: { data: GhnQuote }) => result.data,
+      invalidatesTags: ['Shipment'],
     }),
     approveGhn: builder.mutation<GhnQuote, { shipmentId: number; revision: number }>({
       query: ({ shipmentId, revision }) => ({ url: API_ENDPOINTS.SHIPMENTS.GHN_APPROVE(shipmentId), method: 'POST', data: { revision } }),
       transformResponse: (result: { data: GhnQuote }) => result.data,
+      invalidatesTags: ['Shipment'],
     }),
     createGhn: builder.mutation<{ state: string; ghnOrderCode?: string | null }, number>({
       query: id => ({ url: API_ENDPOINTS.SHIPMENTS.GHN_CREATE(id), method: 'POST', data: {} }),
       transformResponse: (result: { data: { state: string; ghnOrderCode?: string | null } }) => result.data,
       invalidatesTags: ['Shipment'],
+    }),
+    syncGhnStatus: builder.mutation<unknown, { shipmentId: number; orderId: number }>({
+      query: ({ shipmentId }) => ({ url: `/api/shipments/${shipmentId}/sync-ghn-status`, method: 'POST', data: {} }),
+      invalidatesTags: (_result, _error, { orderId }) => [{ type: 'Shipment', id: orderId }],
     }),
     confirmDeliveryReceipt: builder.mutation<void, { orderId: number; shipmentId: number; verificationNote?: string; deliveryVerified?: boolean }>({
       query: ({ shipmentId, verificationNote, deliveryVerified }) => ({
@@ -131,6 +137,7 @@ export const {
   useQuoteGhnMutation,
   useApproveGhnMutation,
   useCreateGhnMutation,
+  useSyncGhnStatusMutation,
   useConfirmDeliveryReceiptMutation,
   useCancelHarvestRequestMutation,
 } = shipmentApi;

@@ -91,6 +91,12 @@ test('registered text addresses remain usable and GHN delivery sends validated I
 
 test('linked GHN shipments require delivery evidence before confirming receipt', () => {
   const linked = { status: 'IN_TRANSIT', ghn_order_code: 'TEST' };
+  assert.equal(shipmentDomain.ghnStatusLabel('delivered', linked), 'Chờ xác minh giao thành công từ GHN');
+  assert.equal(shipmentDomain.ghnStatusLabel('delivered', { ...linked, ghn_delivery_reported_at: '2026-12-15T01:00:00Z' }), 'GHN đã giao hàng');
+  const unverified = { ...linked, ghn_delivery_reported_at: '2026-12-15T01:00:00Z',
+    adminConfirmation: { eligible: false, reason: 'GHN_DELIVERY_UNVERIFIED' } };
+  assert.equal(shipmentDomain.ghnStatusLabel('delivered', unverified), shipmentDomain.ghnStatusLabel('delivered', linked));
+  assert.equal(shipmentDomain.receiptAvailable(unverified), false);
   assert.equal(shipmentDomain.receiptAvailable({ ...linked, status: 'SHIPPED' }), false);
   assert.equal(shipmentDomain.receiptAvailable({ ...linked, adminConfirmation: { eligible: true } }), true);
 });

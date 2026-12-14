@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { shipmentError } from '../../domain/shipment';
 import { AppButton } from '../../../../shared/components';
 import { AppAlert } from '../../../../shared/components/feedback/AppDialog';
 import { useAuth } from '../../../auth';
@@ -17,7 +18,7 @@ export function ConfirmPickupButton({ requestId, onConfirmed }: { requestId: num
         onConfirmed();
         AppAlert.alert('Đã bàn giao', 'Đã ghi nhận khách nhận nấm tại trại.');
       } catch (error) {
-        AppAlert.alert('Chưa xác nhận được', error instanceof Error ? error.message : 'Vui lòng tải lại thông tin bàn giao.');
+        AppAlert.alert('Chưa xác nhận được', shipmentError(error, 'Vui lòng tải lại thông tin bàn giao.'));
       } finally { setSaving(false); }
     } },
   ]);

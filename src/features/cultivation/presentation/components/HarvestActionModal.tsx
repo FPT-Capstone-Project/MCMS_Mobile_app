@@ -8,6 +8,7 @@ import { canTrackSessionShipment } from '../../../order/domain/shipment';
 import { PickupSchedulePicker } from '../../../order/presentation/components/PickupSchedulePicker';
 import { getCustomerPickupDateKeys, getCustomerPickupTimeOptions, getVietnamDateKey } from '../../../order/domain/harvestSchedule';
 import { receivingBlocker, parsePickupTime, harvestError } from '../../domain/harvestReceiving';
+import { harvestWeights } from '../../domain/harvestWeights';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -147,7 +148,8 @@ const HarvestActionModalContent: React.FC<{
   // Yield inputs
   const [totalWeight, setTotalWeight] = useState('');
   const [usableWeight, setUsableWeight] = useState('');
-  const [rejectedWeight, setRejectedWeight] = useState('');
+  const weights = harvestWeights(totalWeight, usableWeight);
+  const rejectedWeight = weights ? String(weights.rejectedWeightKg).replace('.', ',') : '';
   const [photos, setPhotos] = useState<ImagePicker.ImagePickerAsset[]>([]);
   const [yieldNotes, setYieldNotes] = useState('');
 
@@ -176,9 +178,6 @@ const HarvestActionModalContent: React.FC<{
           if (detail.usable_weight_kg != null) {
             setUsableWeight(String(detail.usable_weight_kg));
           }
-          if (detail.rejected_weight_kg != null) {
-            setRejectedWeight(String(detail.rejected_weight_kg));
-          }
           if (detail.notes) {
             setYieldNotes(detail.notes);
           }
@@ -190,7 +189,7 @@ const HarvestActionModalContent: React.FC<{
         setHarvest(null);
       }
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Không thể tải thông tin đợt thu hoạch.');
+      setErrorMessage(harvestError(err, 'Không thể tải thông tin đợt thu hoạch.'));
     } finally {
       setLoading(false);
     }
@@ -290,48 +289,21 @@ const HarvestActionModalContent: React.FC<{
   // 3. Record Yield
   const handleRecordYield = async () => {
     if (actionLoading || harvest || blocker || receivingChanged || !photos.length) return;
-    const total = parseFloat(totalWeight.replace(',', '.'));
-    const usable = parseFloat(usableWeight.replace(',', '.'));
-    const rejected = parseFloat(rejectedWeight.replace(',', '.'));
-
-    if (isNaN(total) || total <= 0) {
-      Alert.alert('Lỗi nhập liệu', 'Vui lòng nhập tổng khối lượng thu hoạch hợp lệ (> 0 kg).');
-      return;
-    }
-    if (isNaN(usable) || usable < 0) {
-      Alert.alert('Lỗi nhập liệu', 'Vui lòng nhập khối lượng đạt chuẩn hợp lệ (>= 0 kg).');
-      return;
-    }
-    if (isNaN(rejected) || rejected < 0) {
-      Alert.alert('Lỗi nhập liệu', 'Vui lòng nhập khối lượng loại bỏ hợp lệ (>= 0 kg).');
-      return;
-    }
-
-    // Backend validation: usable + rejected must equal total (allowing slight float epsilon)
-    if (Math.abs(usable + rejected - total) > 0.001) {
-      Alert.alert(
-        'Sai lệch khối lượng',
-        `Tổng khối lượng (${total} kg) phải bằng chính xác: Đạt chuẩn (${usable} kg) + Loại bỏ (${rejected} kg) = ${Number((usable + rejected).toFixed(3))} kg.`
-      );
-      return;
-    }
+    if (!weights) return;
 
     setActionLoading(true);
     setErrorMessage(null);
     try {
-      const weights = {
-        totalWeightKg: total,
-        usableWeightKg: usable,
-        rejectedWeightKg: rejected,
+      const saved = await iotRepository.createHarvest(session.session_id, {
+        ...weights,
         notes: yieldNotes.trim() || 'Không có ghi chú',
-      };
-      const saved = await iotRepository.createHarvest(session.session_id, weights, photos);
+      }, photos);
       setHarvest(saved);
       Alert.alert('Đã ghi nhận sản lượng', isDelivery ? 'Theo dõi vận đơn tại mục Chờ giao hàng.' : 'Xác nhận bàn giao khi khách đến nhận nấm tại trại.');
       await fetchHarvestInfo();
       await onSuccess(saved.status === 'COMPLETED' ? (isDelivery ? 'DELIVERY' : 'PICKUP') : undefined);
-    } catch (err: any) {
-      const msg = err?.message || 'Không thể ghi nhận sản lượng.';
+    } catch (err) {
+      const msg = harvestError(err, 'Không thể ghi nhận sản lượng. Vui lòng tải lại phiên và thử lại.');
       setErrorMessage(msg);
       Alert.alert('Lỗi ghi nhận sản lượng', msg);
     } finally {
@@ -375,7 +347,7 @@ const HarvestActionModalContent: React.FC<{
               await fetchHarvestInfo();
               await onSuccess(isDelivery ? 'DELIVERY' : 'PICKUP');
             } catch (err: any) {
-              const msg = err?.message || 'Không thể hoàn tất đợt thu hoạch.';
+              const msg = harvestError(err, 'Không thể hoàn tất đợt thu hoạch.');
               setErrorMessage(msg);
               Alert.alert('Lỗi hoàn tất thu hoạch', msg);
             } finally {
@@ -386,15 +358,6 @@ const HarvestActionModalContent: React.FC<{
       ]
     );
   };
-
-  const calcSum = () => {
-    const u = parseFloat(usableWeight.replace(',', '.')) || 0;
-    const r = parseFloat(rejectedWeight.replace(',', '.')) || 0;
-    return Number((u + r).toFixed(3));
-  };
-
-  const parsedTotal = parseFloat(totalWeight.replace(',', '.')) || 0;
-  const isYieldBalanced = parsedTotal > 0 && Math.abs(calcSum() - parsedTotal) <= 0.001;
 
   return (
     <Modal
@@ -559,38 +522,38 @@ const HarvestActionModalContent: React.FC<{
                           {/* Rejected weight */}
                           <View style={[styles.inputGroup, { flex: 1 }]}>
                             <AppText variant="caption" weight="medium">
-                              Loại bỏ (kg) *
+                              Loại bỏ (kg)
                             </AppText>
                             <TextInput
                               style={styles.input}
-                              placeholder="VD: 0.5"
+                              placeholder="Tự tính"
                               placeholderTextColor={theme.colors.text.muted}
                               keyboardType="numeric"
                               value={rejectedWeight}
-                              onChangeText={setRejectedWeight}
+                              editable={false}
                             />
                           </View>
                         </View>
 
                         {/* Balance verification indicator */}
-                        {parsedTotal > 0 && (
+                        {!!totalWeight && !!usableWeight && !weights && (
                           <View
                             style={[
                               styles.balanceNotice,
-                              isYieldBalanced ? styles.balanceValid : styles.balanceInvalid,
+                              styles.balanceInvalid,
                             ]}
                           >
                             <Ionicons
-                              name={isYieldBalanced ? 'checkmark-circle' : 'close-circle'}
+                              name="alert-circle"
                               size={16}
-                              color={isYieldBalanced ? theme.colors.success.dark : theme.colors.error.dark}
+                              color={theme.colors.error.dark}
                             />
                             <AppText
                               variant="caption"
-                              color={isYieldBalanced ? theme.colors.success.dark : theme.colors.error.dark}
+                              color={theme.colors.error.dark}
                               weight="medium"
                             >
-                              Đạt chuẩn ({usableWeight || 0}) + Loại bỏ ({rejectedWeight || 0}) = {calcSum()} kg / Tổng ({parsedTotal} kg)
+                              Nhập tổng khối lượng lớn hơn 0 và khối lượng đạt chuẩn từ 0 đến tổng khối lượng.
                             </AppText>
                           </View>
                         )}
@@ -630,7 +593,7 @@ const HarvestActionModalContent: React.FC<{
                           variant="secondary"
                           size="sm"
                           onPress={handleRecordYield}
-                          disabled={actionLoading || !photos.length || !isYieldBalanced || !!blocker || receivingChanged}
+                          disabled={actionLoading || !photos.length || !weights || !!blocker || receivingChanged}
                           leftIcon={<Ionicons name="save-outline" size={16} color={theme.colors.primary[600]} />}
                         />
 
@@ -941,9 +904,6 @@ const styles = StyleSheet.create({
     gap: 6,
     padding: 8,
     borderRadius: theme.borderRadius.sm,
-  },
-  balanceValid: {
-    backgroundColor: 'rgba(34, 197, 94, 0.1)',
   },
   balanceInvalid: {
     backgroundColor: 'rgba(239, 68, 68, 0.1)',

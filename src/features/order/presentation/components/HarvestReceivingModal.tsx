@@ -1,3 +1,4 @@
+import { shipmentError } from '../../domain/shipment';
 import { AppModal as Modal } from '../../../../shared/components/feedback/AppDialog';
 import { PickupSchedulePicker } from './PickupSchedulePicker';
 import { Ionicons } from '@expo/vector-icons';
@@ -69,7 +70,7 @@ export function HarvestReceivingModal({ visible, session, profileAddress, profil
       setPhone(normalizedPhone);
       setStep('address');
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Không thể lưu số điện thoại. Vui lòng thử lại.');
+      setError(shipmentError(saveError, 'Không thể lưu số điện thoại. Vui lòng thử lại.'));
     } finally {
       setSaving(false);
     }
@@ -124,7 +125,7 @@ export function HarvestReceivingModal({ visible, session, profileAddress, profil
         : { method, address: deliveryAddress });
       close();
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Không thể lưu lựa chọn nhận nấm. Vui lòng thử lại.');
+      setError(shipmentError(submitError, 'Không thể lưu lựa chọn nhận nấm. Vui lòng thử lại.'));
     } finally {
       setSaving(false);
     }

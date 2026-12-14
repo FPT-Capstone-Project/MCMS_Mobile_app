@@ -20,6 +20,27 @@ function load(path, dependencies = {}) {
 
 const endpoints = load('../src/core/api/endpoints.ts');
 const identity = definition => definition;
+test('shipping errors explain the blocked step in Vietnamese for API and carrier responses', () => {
+  const { shipmentError } = load('../src/features/order/domain/shipment.ts');
+  assert.match(shipmentError(new Error('A current GHN quote and Farm approval are required')), /duyệt lại/);
+  assert.match(shipmentError({ message: 'GHN từ chối: invalid phone' }), /số điện thoại/);
+  assert.equal(shipmentError({ message: 'GHN từ chối: Tuyến giao tạm ngừng' }), 'GHN từ chối: Tuyến giao tạm ngừng');
+  assert.match(shipmentError({ message: 'GHN delivery must be reported before confirming receipt' }), /GHN chưa xác nhận/);
+  assert.equal(shipmentError({ message: 'Unexpected gateway response' }, 'Chưa thể lưu kiện.'), 'Chưa thể lưu kiện.');
+});
+
+test('address selector requests provinces and the wards of the selected province', () => {
+  let queries;
+  load('../src/shared/data/ghnCatalogue.ts', {
+    '../../core/api/endpoints': endpoints,
+    '../../core/api/baseApi': { baseApi: {
+      injectEndpoints: ({ endpoints: build }) => (queries = build({ query: identity })),
+    } },
+  });
+  assert.deepEqual(queries.ghnProvinces.query(), { url: '/api/ghn/master-data/provinces' });
+  assert.deepEqual(queries.ghnWards.query(42), { url: '/api/ghn/master-data/provinces/42/wards' });
+});
+
 const { shipmentApi } = load('../src/features/order/data/shipmentApi.ts', {
   '../../../core/api/endpoints': endpoints,
   '../../../core/api/baseApi': { baseApi: {
