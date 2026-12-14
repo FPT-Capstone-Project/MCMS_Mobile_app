@@ -4,19 +4,21 @@
  */
 
 export const API_ENDPOINTS = {
-  GHN: {
-    PROVINCES: '/api/ghn/master-data/provinces',
-    WARDS: (provinceId: number) => `/api/ghn/master-data/provinces/${provinceId}/wards`,
-  },
   SHIPMENTS: {
-    GHN_QUOTE: (id: number) => `/api/shipments/${id}/ghn/quote`,
-    GHN_APPROVE: (id: number) => `/api/shipments/${id}/ghn/approve`,
-    GHN_CREATE: (id: number) => `/api/shipments/${id}/ghn/create`,
     BASE: '/api/shipments',
     ADMIN_LIST: '/api/shipments/admin',
     ORDER: (orderId: number) => `/api/shipments/orders/${orderId}`,
     DETAILS: (shipmentId: number) => `/api/shipments/${shipmentId}/details`,
     STATUS: (shipmentId: number) => `/api/shipments/${shipmentId}/status`,
+  },
+  COMPLAINTS: {
+    ADMIN: '/api/complaints',
+    DETAIL: (complaintId: number) => `/api/complaints/${complaintId}`,
+    REPLIES: (complaintId: number) => `/api/complaints/${complaintId}/replies`,
+    STATUS: (complaintId: number) => `/api/complaints/${complaintId}/status`,
+    MY: '/api/complaints/my',
+    MY_DETAIL: (complaintId: number) => `/api/complaints/my/${complaintId}`,
+    ORDER: (orderId: number) => `/api/orders/${orderId}/complaints`,
   },
   // Authentication & Profile
   AUTH: {
@@ -62,7 +64,6 @@ export const API_ENDPOINTS = {
   },
   // Rental Packages
   // Rental Packages & Admin Rentals
-  TRAY_SPAWN_CONFIG: '/api/tray-spawn-config',
   RENTAL_PACKAGES: {
     BASE: '/api/rental-packages',
     DETAIL: (id: string | number) => `/api/rental-packages/${id}`,
@@ -79,6 +80,7 @@ export const API_ENDPOINTS = {
     ADMIN_LIST: '/api/orders/admin',
     DETAIL: (id: string | number) => `/api/orders/${id}`,
     CULTIVATION: '/api/orders/cultivation',
+    CULTIVATION_AVAILABILITY: '/api/orders/cultivation/availability',
     CANCEL: (orderId: string | number) => `/api/orders/${orderId}/cancel`,
   },
   CUSTOMER: {
@@ -133,7 +135,6 @@ export const API_ENDPOINTS = {
     SEPAY_QR: (orderId: string | number) => `/api/payments/orders/${orderId}/payos`,
   },
   CAMERAS: {
-    LOCATIONS: '/api/cameras/locations',
     IMOU_PLAYER_TOKEN: (cameraId: number) => `/api/cameras/${cameraId}/imou-player-token`,
     LIVE_STREAM: (cameraId: number) => `/api/cameras/${cameraId}/live-stream`,
     STOP_LIVE_STREAM: (cameraId: number) => `/api/cameras/${cameraId}/live-stream/stop`,
