@@ -190,6 +190,21 @@ export class OrderRepository {
     }
   }
 
+  async getAvailableCultivationTrayQuantity(): Promise<number> {
+    try {
+      const response = await axiosClient.get<{
+        data: { available_tray_quantity: number };
+      }>(API_ENDPOINTS.ORDERS.CULTIVATION_AVAILABILITY);
+      const quantity = Number(response.data?.data?.available_tray_quantity);
+      if (!Number.isSafeInteger(quantity) || quantity < 0) {
+        throw new AppError('Số khay còn trống từ máy chủ không hợp lệ.', 'API_ERROR', 500);
+      }
+      return quantity;
+    } catch (error) {
+      throw error instanceof AppError ? error : handleApiError(error);
+    }
+  }
+
   /**
    * Create a cultivation order; the backend selects the rental package.
    */
@@ -332,7 +347,7 @@ export class OrderRepository {
   async saveCustomerHarvestReceiving(
     sessionId: number,
     requestId: number | null | undefined,
-    input: { harvestMethod: 'PICKUP' | 'DELIVERY'; scheduledAt?: string; alternateDeliveryAddress?: import('../../../../shared/utils/address').DeliveryAddress & { recipientPhone?: string } }
+    input: { harvestMethod: 'PICKUP' | 'DELIVERY'; scheduledAt?: string; deliveryAddress?: string }
   ): Promise<void> {
     try {
       if (requestId) {

@@ -13,7 +13,6 @@ import {
 import { AppError } from '../../../../core/errors/appError';
 import { theme } from '../../../../core/theme';
 import { formatVND } from '../../../../core/utils/currency';
-import { useGetSpawnCountPerTrayQuery } from '../../data/traySpawnConfigApi';
 import { selectAutomaticRentalPackage } from '../../domain/automaticPackage';
 import {
   AppButton,
@@ -58,11 +57,11 @@ export const RentalFlowScreen: React.FC = () => {
 
   const [selectedMushroom, setSelectedMushroom] = useState<MushroomType | null>(null);
   const [trayQuantity, setTrayQuantity] = useState(1);
-  const spawnConfig = useGetSpawnCountPerTrayQuery(undefined, { refetchOnMountOrArgChange: true });
-  const spawnCount = spawnConfig.isError ? undefined : spawnConfig.data;
-  const spawnSummary = spawnCount != null
-    ? `${spawnCount} phôi/khay × ${trayQuantity} khay = ${spawnCount * trayQuantity} phôi`
-    : spawnConfig.isFetching ? 'Đang tải số phôi…' : 'Chưa tải được số phôi';
+  const [availableTrayQuantity, setAvailableTrayQuantity] = useState<number | null>(null);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  const [availabilityError, setAvailabilityError] = useState<string | null>(null);
+  const [availabilityRetry, setAvailabilityRetry] = useState(0);
+  const selectedMushroomId = selectedMushroom?.mushroom_type_id;
   const automaticPackage = selectedMushroom
     ? selectAutomaticRentalPackage(selectedMushroom.growing_days, packages)
     : null;
@@ -97,15 +96,52 @@ export const RentalFlowScreen: React.FC = () => {
     return () => clearTimeout(request);
   }, [loadCatalog]);
 
+  useEffect(() => {
+    if (step !== 2 || !selectedMushroomId) return;
+
+    let active = true;
+    void orderRepository.getAvailableCultivationTrayQuantity()
+      .then((quantity) => {
+        if (!active) return;
+        setAvailableTrayQuantity(quantity);
+        setTrayQuantity((currentQuantity) =>
+          quantity > 0 ? Math.min(Math.max(currentQuantity, 1), quantity) : 0
+        );
+      })
+      .catch((error: unknown) => {
+        if (active) setAvailabilityError(getErrorMessage(error));
+      })
+      .finally(() => {
+        if (active) setAvailabilityLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [availabilityRetry, selectedMushroomId, step]);
+
+  const refreshAvailability = () => {
+    setAvailableTrayQuantity(null);
+    setAvailabilityError(null);
+    setAvailabilityLoading(true);
+    setAvailabilityRetry((retry) => retry + 1);
+  };
+
   const handleRetryCatalog = () => {
     setLoadError(null);
     setLoading(true);
     void loadCatalog();
   };
 
+  const handleRetryAvailability = () => {
+    refreshAvailability();
+  };
+
   const navigateBack = () => {
     if (step > 1) {
-      setStep((currentStep) => (currentStep - 1) as RentalStep);
+      const previousStep = (step - 1) as RentalStep;
+      if (previousStep === 2) refreshAvailability();
+      setStep(previousStep);
       return;
     }
     if (router.canGoBack()) router.back();
@@ -113,7 +149,13 @@ export const RentalFlowScreen: React.FC = () => {
   };
 
   const handleCreateOrder = async () => {
-    if (!automaticPackage || !selectedMushroom) return;
+    if (
+      !automaticPackage ||
+      !selectedMushroom ||
+      availableTrayQuantity === null ||
+      trayQuantity < 1 ||
+      trayQuantity > availableTrayQuantity
+    ) return;
 
     try {
       setSubmitting(true);
@@ -192,7 +234,10 @@ export const RentalFlowScreen: React.FC = () => {
                       accessibilityRole="button"
                       accessibilityState={{ selected: step === item.number }}
                       disabled={item.number > step}
-                      onPress={() => setStep(item.number)}
+                      onPress={() => {
+                        if (item.number === 2 && step !== 2) refreshAvailability();
+                        setStep(item.number);
+                      }}
                       style={styles.stepItem}
                     >
                       <View
@@ -286,7 +331,7 @@ export const RentalFlowScreen: React.FC = () => {
                             <AppDivider spacing="xs" />
                             <View style={styles.priceRow}>
                               <AppText variant="caption" color={theme.colors.text.muted}>
-                                {spawnCount != null ? `Giá phôi / khay (${spawnCount} phôi)` : 'Giá phôi / khay'}
+                                Phôi nấm / khay
                               </AppText>
                               <AppText
                                 variant="title"
@@ -335,7 +380,7 @@ export const RentalFlowScreen: React.FC = () => {
                     <AppText variant="h3">Chọn số lượng khay</AppText>
                     <AppText variant="bodySmall" color={theme.colors.text.secondary}>
                       {automaticPackage.package_name} ({automaticPackage.duration_days} ngày) được
-                      tự chọn theo giống nấm. Hệ thống sẽ kiểm tra khay
+                      tự chọn theo giống nấm. Mỗi khay cần 2 đơn vị phôi; hệ thống sẽ kiểm tra khay
                       và phôi trước khi giữ chỗ. Sản lượng nấm ước tính cho mỗi khay dao động từ 300–400g trong mỗi đợt thu hoạch.
                     </AppText>
                   </View>
@@ -343,40 +388,77 @@ export const RentalFlowScreen: React.FC = () => {
                     <AppText variant="label" color={theme.colors.text.muted}>
                       {selectedMushroom.name} · {automaticPackage.duration_days} ngày
                     </AppText>
-                    <View style={styles.quantityRow}>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="Giảm số khay"
-                        accessibilityState={{ disabled: trayQuantity <= 1 }}
-                        disabled={trayQuantity <= 1}
-                        onPress={() => setTrayQuantity((quantity) => Math.max(1, quantity - 1))}
-                        style={[
-                          styles.quantityButton,
-                          trayQuantity <= 1 && styles.quantityButtonDisabled,
-                        ]}
-                      >
-                        <Ionicons name="remove" size={24} color={theme.colors.primary[700]} />
-                      </Pressable>
-                      <View style={styles.quantityValue}>
-                        <AppText variant="h2" weight="bold">
-                          {trayQuantity}
-                        </AppText>
-                        <AppText variant="caption" color={theme.colors.text.secondary}>
-                          khay
-                        </AppText>
-                      </View>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="Tăng số khay"
-                        onPress={() => setTrayQuantity((quantity) => quantity + 1)}
-                        style={styles.quantityButton}
-                      >
-                        <Ionicons name="add" size={24} color={theme.colors.primary[700]} />
-                      </Pressable>
+                    <View style={styles.availableQuantityRow}>
+                      <AppText variant="body">Khay còn trống</AppText>
+                      <AppText variant="title" weight="bold" color={theme.colors.primary[600]}>
+                        {availabilityLoading
+                          ? 'Đang kiểm tra...'
+                          : availableTrayQuantity === null
+                            ? 'Chưa xác định'
+                            : `${availableTrayQuantity} khay`}
+                      </AppText>
                     </View>
+                    {availabilityError ? (
+                      <View style={styles.availabilityError}>
+                        <AppText variant="bodySmall" color={theme.colors.error.main}>
+                          Không tải được số khay còn trống: {availabilityError}
+                        </AppText>
+                        <AppButton
+                          title="Cập nhật số khay"
+                          variant="ghost"
+                          onPress={handleRetryAvailability}
+                        />
+                      </View>
+                    ) : null}
+                    {availabilityLoading ? (
+                      <ActivityIndicator size="small" color={theme.colors.primary[500]} />
+                    ) : availableTrayQuantity === 0 ? (
+                      <AppText variant="bodySmall" color={theme.colors.error.main}>
+                        Hiện không còn khay trống để đặt.
+                      </AppText>
+                    ) : availableTrayQuantity !== null ? (
+                      <View style={styles.quantityRow}>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel="Giảm số khay"
+                          accessibilityState={{ disabled: trayQuantity <= 1 }}
+                          disabled={trayQuantity <= 1}
+                          onPress={() => setTrayQuantity((quantity) => Math.max(1, quantity - 1))}
+                          style={[
+                            styles.quantityButton,
+                            trayQuantity <= 1 && styles.quantityButtonDisabled,
+                          ]}
+                        >
+                          <Ionicons name="remove" size={24} color={theme.colors.primary[700]} />
+                        </Pressable>
+                        <View style={styles.quantityValue}>
+                          <AppText variant="h2" weight="bold">
+                            {trayQuantity}
+                          </AppText>
+                          <AppText variant="caption" color={theme.colors.text.secondary}>
+                            khay
+                          </AppText>
+                        </View>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel="Tăng số khay"
+                          accessibilityState={{ disabled: trayQuantity >= availableTrayQuantity }}
+                          disabled={trayQuantity >= availableTrayQuantity}
+                          onPress={() =>
+                            setTrayQuantity((quantity) =>
+                              Math.min(availableTrayQuantity, quantity + 1)
+                            )
+                          }
+                          style={[
+                            styles.quantityButton,
+                            trayQuantity >= availableTrayQuantity && styles.quantityButtonDisabled,
+                          ]}
+                        >
+                          <Ionicons name="add" size={24} color={theme.colors.primary[700]} />
+                        </Pressable>
+                      </View>
+                    ) : null}
                     <AppDivider spacing="sm" />
-                    <SummaryRow label="Số lượng phôi" value={spawnSummary} />
-                    {spawnConfig.isError && <AppButton title="Tải lại số phôi" variant="ghost" onPress={() => void spawnConfig.refetch()} />}
                     <View style={styles.priceRow}>
                       <AppText variant="body">Tạm tính / khay</AppText>
                       <AppText variant="body" weight="bold">
@@ -390,7 +472,18 @@ export const RentalFlowScreen: React.FC = () => {
                       </AppText>
                     </View>
                   </AppCard>
-                  <AppButton title="Tiếp tục xác nhận" onPress={() => setStep(3)} />
+                  <AppButton
+                    title="Tiếp tục xác nhận"
+                    disabled={
+                      availabilityLoading ||
+                      availabilityError !== null ||
+                      availableTrayQuantity === null ||
+                      availableTrayQuantity === 0 ||
+                      trayQuantity < 1 ||
+                      trayQuantity > availableTrayQuantity
+                    }
+                    onPress={() => setStep(3)}
+                  />
                 </View>
               ) : null}
 
@@ -412,8 +505,6 @@ export const RentalFlowScreen: React.FC = () => {
                       value={`${automaticPackage.package_name} (${automaticPackage.duration_days} ngày)`}
                     />
                     <SummaryRow label="Số lượng khay" value={`${trayQuantity} khay`} />
-                    <SummaryRow label="Số lượng phôi" value={spawnSummary} />
-                    {spawnConfig.isError && <AppButton title="Tải lại số phôi" variant="ghost" onPress={() => void spawnConfig.refetch()} />}
                     <AppDivider spacing="xs" />
                     <SummaryRow
                       label={`Gói trồng (${trayQuantity} khay)`}
@@ -451,7 +542,12 @@ export const RentalFlowScreen: React.FC = () => {
                       variant="primary"
                       size="lg"
                       loading={submitting}
-                      disabled={submitting}
+                      disabled={
+                        submitting ||
+                        availableTrayQuantity === null ||
+                        trayQuantity < 1 ||
+                        trayQuantity > availableTrayQuantity
+                      }
                       leftIcon={
                         <Ionicons name="shield-checkmark-outline" size={20} color="#FFFFFF" />
                       }
@@ -472,7 +568,11 @@ export const RentalFlowScreen: React.FC = () => {
             title="Tiếp tục chọn khay"
             size="lg"
             disabled={!automaticPackage}
-            onPress={() => automaticPackage && setStep(2)}
+            onPress={() => {
+              if (!automaticPackage) return;
+              refreshAvailability();
+              setStep(2);
+            }}
           />
         </View>
       ) : null}
@@ -640,6 +740,15 @@ const styles = StyleSheet.create({
     borderRadius: theme.borderRadius.lg,
     padding: theme.spacing.lg,
     gap: theme.spacing.md,
+  },
+  availableQuantityRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
+  availabilityError: {
+    gap: theme.spacing.xs,
   },
   quantityRow: {
     flexDirection: 'row',
