@@ -52,7 +52,7 @@ export const CONTROL_STATE_MAP: Record<string, string> = {
   OFF_PENDING: 'Đang chờ xác nhận tắt',
   COOLDOWN: 'Đang chờ giữa các đợt phun',
   SENSOR_FAULT: 'Dữ liệu cảm biến không đạt yêu cầu',
-  DEVICE_OFFLINE: 'Thiết bị hoặc kết nối MQTT mất kết nối',
+  DEVICE_OFFLINE: 'Hệ thống đã mất kết nối với thiết bị',
   FAULT: 'Lỗi điều khiển',
 };
 
@@ -96,7 +96,7 @@ export const SSR_STATE_MAP: Record<string, string> = {
  */
 export const IOT_COMMAND_STATUS_MAP: Record<string, string> = {
   PENDING: 'Đang chờ gửi',
-  PUBLISHED: 'Đã gửi đến máy chủ MQTT',
+  PUBLISHED: 'Hệ thống đã tiếp nhận lệnh',
   FAILED: 'Gửi thất bại',
   TIMED_OUT: 'Quá thời gian gửi lệnh',
 };

@@ -356,7 +356,7 @@ const SpawnInspectionModalContent: React.FC<{
         : 'Kết quả kiểm tra phôi cùng hình ảnh minh chứng đã được lưu thành công vào lịch sử.',
       [
         { text: 'Báo cáo sự cố', onPress: () => setExpertContext({ sessionId: session.session_id, orderId: session.order_id,
-          spawnInspectionId: inspectionId, label: `Kiểm tra phôi #${inspectionId}` }) },
+          imageUrls: images.map(image => image.uri), spawnInspectionId: inspectionId, label: `Kiểm tra phôi #${inspectionId}` }) },
         {
           text: 'Đóng',
           onPress: () => {

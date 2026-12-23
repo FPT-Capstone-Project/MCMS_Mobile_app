@@ -73,6 +73,7 @@ function DeliveryOrdersScreen({ headerAccessory, initialFilter }: { headerAccess
   const loaded = useRef(false);
   const {
     data: shipments = [],
+    isLoading: shipmentsLoading,
     isError: shipmentsError,
     isFetching: shipmentsFetching,
     refetch: refetchShipments,
@@ -107,7 +108,7 @@ function DeliveryOrdersScreen({ headerAccessory, initialFilter }: { headerAccess
     return latest;
   }, [shipments]);
 
-  const orders = useMemo(() => {
+  const orderGroups = useMemo(() => {
     const grouped = new Map<number, TrackedOrder>();
     for (const request of requests) {
       const current = grouped.get(request.order_id);
@@ -122,12 +123,16 @@ function DeliveryOrdersScreen({ headerAccessory, initialFilter }: { headerAccess
       }
     }
 
-    return [...grouped.values()]
-      .filter((order) => {
-        if (filter === 'ALL') return true;
+    const sortedOrders = [...grouped.values()].sort((left, right) => right.orderId - left.orderId);
+    return filters.map(({ value, label }) => ({
+      value,
+      label,
+      needsShipments: value !== 'ALL' && value !== 'PICKUP',
+      orders: sortedOrders.filter(order => {
+        if (value === 'ALL') return true;
         const active = order.requests.filter(request => request.harvest_request_status !== 'CANCELLED');
-        if (filter === 'PICKUP') return active.some(request => request.harvest_method === 'PICKUP' && !request.confirmed_at);
-        if (filter === 'COMPLETED') {
+        if (value === 'PICKUP') return active.some(request => request.harvest_method === 'PICKUP' && !request.confirmed_at);
+        if (value === 'COMPLETED') {
           return active.length > 0 && active.every(request => request.harvest_method === 'PICKUP'
             ? Boolean(request.confirmed_at)
             : request.harvest_method === 'DELIVERY' && shipmentByRequest.get(Number(request.harvest_request_id))?.status === 'DELIVERED');
@@ -135,13 +140,15 @@ function DeliveryOrdersScreen({ headerAccessory, initialFilter }: { headerAccess
         return active.some(request => {
           if (request.harvest_method !== 'DELIVERY') return false;
           const status = shipmentByRequest.get(Number(request.harvest_request_id))?.status;
-          return filter === 'WAITING_DELIVERY' ? status === 'PENDING' : status === 'SHIPPED' || status === 'IN_TRANSIT';
+          return value === 'WAITING_DELIVERY' ? status === 'PENDING' : status === 'SHIPPED' || status === 'IN_TRANSIT';
         });
-      })
-      .sort((left, right) => right.orderId - left.orderId);
-  }, [requests, shipmentByRequest, filter]);
+      }),
+    }));
+  }, [requests, shipmentByRequest]);
 
-  const needsShipments = ['WAITING_DELIVERY', 'DELIVERY_IN_PROGRESS', 'COMPLETED'].includes(filter);
+  const selectedGroup = orderGroups.find(group => group.value === filter);
+  const orders = selectedGroup?.orders ?? [];
+  const needsShipments = selectedGroup?.needsShipments;
   const refresh = async () => {
     setRefreshing(true);
     await Promise.all([loadRequests(), refetchShipments()]);
@@ -205,10 +212,10 @@ function DeliveryOrdersScreen({ headerAccessory, initialFilter }: { headerAccess
                 Lọc theo hình thức nhận nấm, trạng thái đơn hoặc trạng thái vận đơn.
               </AppText>
               <View style={styles.filters}>
-                {filters.map((option) => (
+                {orderGroups.map((option) => (
                   <AppButton
                     key={option.value}
-                    title={option.label}
+                    title={`${option.label} (${loading || error || (option.needsShipments && (shipmentsLoading || shipmentsError)) ? '…' : option.orders.length})`}
                     variant={filter === option.value ? 'primary' : 'outline'}
                     size="sm"
                     accessibilityState={{ selected: filter === option.value }}

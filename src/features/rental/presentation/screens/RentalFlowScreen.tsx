@@ -25,6 +25,8 @@ import {
 import { cultivationRepository, MushroomType } from '../../../cultivation';
 import { orderRepository, PaymentQrModal, RentalPackage } from '../../../order';
 
+import { useGetSpawnCountPerTrayQuery } from '../../data/traySpawnConfigApi';
+
 type RentalStep = 1 | 2 | 3;
 
 const RENTAL_DURATIONS = [15, 20];
@@ -50,6 +52,11 @@ function getErrorMessage(error: unknown): string {
 export const RentalFlowScreen: React.FC = () => {
   const router = useRouter();
   const [step, setStep] = useState<RentalStep>(1);
+  const config = useGetSpawnCountPerTrayQuery(undefined, {
+    skip: step !== 2,
+    refetchOnMountOrArgChange: true,
+  });
+  const spawnCount = config.data;
   const [packages, setPackages] = useState<RentalPackage[]>([]);
   const [mushrooms, setMushrooms] = useState<MushroomType[]>([]);
   const [loading, setLoading] = useState(true);
@@ -380,10 +387,13 @@ export const RentalFlowScreen: React.FC = () => {
                     <AppText variant="h3">Chọn số lượng khay</AppText>
                     <AppText variant="bodySmall" color={theme.colors.text.secondary}>
                       {automaticPackage.package_name} ({automaticPackage.duration_days} ngày) được
-                      tự chọn theo giống nấm. Mỗi khay cần 2 đơn vị phôi; hệ thống sẽ kiểm tra khay
-                      và phôi trước khi giữ chỗ. Sản lượng nấm ước tính cho mỗi khay dao động từ 300–400g trong mỗi đợt thu hoạch.
+                      tự chọn theo giống nấm.{' '}
+                      {config.isFetching ? 'Đang tải số phôi trên mỗi khay…' : config.isError || !spawnCount
+                        ? 'Chưa tải được số phôi trên mỗi khay.'
+                        : `Mỗi khay có ${spawnCount} phôi, ước tính thu được ${(150 * spawnCount).toLocaleString('vi-VN')}–${(200 * spawnCount).toLocaleString('vi-VN')} g nấm mỗi đợt thu hoạch.`}
                     </AppText>
                   </View>
+                  {config.isError && <AppButton title="Tải lại cấu hình khay" variant="outline" onPress={() => config.refetch()} />}
                   <AppCard elevation="sm" style={styles.quantityCard}>
                     <AppText variant="label" color={theme.colors.text.muted}>
                       {selectedMushroom.name} · {automaticPackage.duration_days} ngày
@@ -475,7 +485,7 @@ export const RentalFlowScreen: React.FC = () => {
                   <AppButton
                     title="Tiếp tục xác nhận"
                     disabled={
-                      availabilityLoading ||
+                      config.isFetching || config.isError || !spawnCount || availabilityLoading ||
                       availabilityError !== null ||
                       availableTrayQuantity === null ||
                       availableTrayQuantity === 0 ||

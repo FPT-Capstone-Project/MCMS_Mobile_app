@@ -4,6 +4,7 @@
  */
 
 export const API_ENDPOINTS = {
+  TRAY_SPAWN_CONFIG: '/api/tray-spawn-config',
   GHN: {
     PROVINCES: '/api/ghn/master-data/provinces',
     WARDS: (provinceId: number) => `/api/ghn/master-data/provinces/${provinceId}/wards`,

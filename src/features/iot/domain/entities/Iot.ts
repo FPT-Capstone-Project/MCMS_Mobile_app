@@ -283,6 +283,7 @@ export interface UpdateHarvestReadinessRequest {
 export type HarvestStatus = 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 
 export interface HarvestItem {
+  images?: { url: string }[] | null;
   cultivation_status?: FarmSessionStatus;
   harvest_status?: string | null;
   harvest_request_id?: number | null;

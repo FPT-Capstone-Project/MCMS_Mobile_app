@@ -214,6 +214,7 @@ const SpawnInspectionHistoryModalContent: React.FC<{
                     {session.order_status !== 'COMPLETED' && ['SPAWN_RESTING', 'MYCELIAL_DEVELOPMENT'].includes(session.status) && !!(item.inspection_id || item.id) && (
                       <AppButton title="Báo cáo sự cố" variant="outline" size="sm" onPress={() => setExpertContext({
                         sessionId: session.session_id, orderId: session.order_id, spawnInspectionId: item.inspection_id || item.id,
+                        imageUrls: (item.images ?? []).map(image => image.image_url),
                         label: `Kiểm tra phôi #${item.inspection_id || item.id}`,
                       })} />
                     )}

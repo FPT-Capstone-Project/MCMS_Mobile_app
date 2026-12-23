@@ -15,6 +15,7 @@ export interface ApiErrorPayload {
 }
 
 const commonMessages: Record<string, string> = {
+  'A spawn inspection has already been recorded for this session today': 'Phiên trồng này đã có báo cáo kiểm tra phôi hôm nay.',
   'Bearer token is required': 'Vui lòng đăng nhập để tiếp tục.',
   'User is not authorized': 'Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.',
   'Unauthorized': 'Vui lòng đăng nhập lại để tiếp tục.',

@@ -82,7 +82,7 @@ type CultivationLoadState = {
 const sessionFilters: { value: SessionTimelineFilter; label: string }[] = [
   { value: 'ALL', label: 'Tất cả' },
   { value: 'GROWING', label: 'Đang nuôi' },
-  { value: 'RECEIVING_METHOD', label: 'Cần chọn cách nhận' },
+  { value: 'RECEIVING_METHOD', label: 'Chọn hình thức nhận' },
   { value: 'SHIPMENTS', label: 'Vận đơn' },
   { value: 'COMPLETED', label: 'Đã hoàn thành' },
 ];
@@ -632,17 +632,17 @@ function CustomerOrderTimeline() {
     () => new Map(sessionDetails.map((session) => [session.session_id, session])),
     [sessionDetails],
   );
-  const visibleOrders = useMemo(() => {
-    if (sessionFilter === 'ALL') {
-      return completedOrdersLast(orders, id => cultivationByOrder[id]?.data?.sessions);
-    }
-    return orders.filter((order) => {
-      if (order.payment_status !== 'PAID') return false;
-      const cultivation = cultivationByOrder[order.order_id];
-      if (!cultivation?.data) return false;
-      return cultivation.data.sessions.some((session) => customerSessionMatchesFilter(session, sessionFilter));
-    });
-  }, [cultivationByOrder, orders, sessionFilter]);
+  const orderGroups = useMemo(() => sessionFilters.map(option => ({
+    ...option,
+    orders: option.value === 'ALL'
+      ? completedOrdersLast(orders, id => cultivationByOrder[id]?.data?.sessions)
+      : orders.filter(order => order.payment_status === 'PAID' &&
+          cultivationByOrder[order.order_id]?.data?.sessions.some(session =>
+            customerSessionMatchesFilter(session, option.value))),
+  })), [orders, cultivationByOrder]);
+  const visibleOrders = orderGroups.find(group => group.value === sessionFilter)?.orders ?? [];
+  const missingCultivation = orders.some(order =>
+    order.payment_status === 'PAID' && !cultivationByOrder[order.order_id]?.data);
 
   const loadCultivationStatus = useCallback(async (orderId: number) => {
     const version = (detailVersions.current.get(orderId) ?? 0) + 1;
@@ -756,10 +756,10 @@ function CustomerOrderTimeline() {
             Theo dõi quá trình chuẩn bị, nuôi trồng, thu hoạch và nhận nấm của từng đơn hàng.
           </AppText>
           <View style={styles.filters}>
-            {sessionFilters.map((filter) => (
+            {orderGroups.map((filter) => (
               <AppButton
                 key={filter.value}
-                title={filter.label}
+                title={`${filter.label} (${ordersError || (loadingOrders && !orders.length) || (filter.value !== 'ALL' && missingCultivation) ? '…' : filter.orders.length})`}
                 variant={sessionFilter === filter.value ? 'primary' : 'outline'}
                 size="sm"
                 accessibilityState={{ selected: sessionFilter === filter.value }}
@@ -789,7 +789,7 @@ function CustomerOrderTimeline() {
                 sessionFilter === 'COMPLETED'
                   ? 'Chưa có đơn hàng hoàn thành'
                   : sessionFilter === 'RECEIVING_METHOD'
-                    ? 'Không có đơn hàng cần chọn cách nhận nấm'
+                    ? 'Không có đơn nào đang chờ bạn chọn cách nhận nấm'
                     : sessionFilter === 'SHIPMENTS' ? 'Chưa có vận đơn cần theo dõi' : 'Chưa có đơn hàng đang nuôi'
               }
               description={

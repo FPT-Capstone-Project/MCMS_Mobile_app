@@ -1,6 +1,6 @@
 import { ConfirmPickupButton } from './ConfirmPickupButton';
 import React from 'react';
-import { ActivityIndicator, ScrollView } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, View } from 'react-native';
 import { AppBottomSheet, AppButton, AppText } from '../../../../shared/components';
 import { theme } from '../../../../core/theme';
 import { useGetAdminHarvestResultsQuery } from '../../data/shipmentApi';
@@ -39,6 +39,16 @@ export function CompletedHarvestDetails({ selection, onClose, onConfirmed }: {
           <AppText>Đạt chuẩn: {weight(harvest.usable_weight_kg)}</AppText>
           <AppText>Loại bỏ: {weight(harvest.rejected_weight_kg)}</AppText>
           {harvest.notes && <AppText>Ghi chú: {harvest.notes}</AppText>}
+          {!!harvest.images?.length && <>
+            <AppText weight="bold">Ảnh thu hoạch</AppText>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.xs }}>
+              {harvest.images.map((photo, index) => (
+                <Image key={photo.url} source={{ uri: photo.url }} resizeMode="cover"
+                  style={{ width: 72, flexShrink: 1, aspectRatio: 1, borderRadius: theme.borderRadius.md, backgroundColor: theme.colors.background.subtle }}
+                  accessible accessibilityLabel={`Ảnh thu hoạch ${index + 1} của phiên ${sessionId}`} />
+              ))}
+            </View>
+          </>}
           <AppText weight="bold">Bàn giao</AppText>
           <AppText>{harvest.harvest_method === 'PICKUP' ? 'Nhận tại trại' : harvest.harvest_method === 'DELIVERY' ? 'Giao hàng tận nơi' : 'Chưa ghi nhận phương thức nhận'}</AppText>
           {harvest.harvest_method === 'PICKUP' && harvest.scheduled_at && <AppText>Lịch hẹn: {time(harvest.scheduled_at)}</AppText>}

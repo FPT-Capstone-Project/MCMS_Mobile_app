@@ -141,6 +141,7 @@ export interface ExpertResponseInput {
 }
 
 export interface ExpertRequestContext {
+  imageUrls: string[];
   sessionId: number;
   orderId?: number | null;
   sessionTrayId?: number;
