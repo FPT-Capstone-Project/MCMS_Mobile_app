@@ -6,6 +6,7 @@ import { ConsultationPhotoPicker } from './ConsultationPhotoPicker';
 import { useRouter } from 'expo-router';
 import {
   ActivityIndicator,
+  Image,
   ScrollView,
   StyleSheet,
   View,
@@ -135,6 +136,16 @@ export function RequestExpertModal({
         <AppText variant="caption" color={theme.colors.text.secondary}>
           Mô tả dấu hiệu quan sát được và nhập câu hỏi để chuyên gia tiếp nhận.
         </AppText>
+        {context.imageUrls.length > 0 && (
+          <View>
+            <AppText weight="semibold">Ảnh từ báo cáo kiểm tra</AppText>
+            <ScrollView horizontal contentContainerStyle={styles.photos}>
+              {context.imageUrls.map((uri, index) => (
+                <Image key={index} source={{ uri }} style={styles.photo} />
+              ))}
+            </ScrollView>
+          </View>
+        )}
         {checking ? (
           <ActivityIndicator />
         ) : issue ? (
@@ -207,5 +218,7 @@ export function RequestExpertModal({
 }
 const styles = StyleSheet.create({
   content: { padding: 24, paddingTop: 56, paddingBottom: 48, gap: 16 },
+  photo: { width: 92, height: 92, borderRadius: 10 },
+  photos: { gap: 8 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });
