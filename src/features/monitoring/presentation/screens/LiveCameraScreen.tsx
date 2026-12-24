@@ -27,6 +27,8 @@ import {
   NativeLivePlayer,
 } from '../components/NativeLivePlayer';
 
+const PLAYER_LOAD_TIMEOUT_MS = 20_000;
+
 export const LiveCameraScreen: React.FC = () => {
   const router = useRouter();
   const params = useLocalSearchParams<{ cameraId?: string }>();
@@ -47,7 +49,9 @@ export const LiveCameraScreen: React.FC = () => {
   const [selectedStreamId, setSelectedStreamId] = useState<number>(0);
   const [isMuted, setIsMuted] = useState(true);
   const [loading, setLoading] = useState(true);
+  const [playerLoading, setPlayerLoading] = useState(true);
   const [playbackStarted, setPlaybackStarted] = useState(false);
+  const [fallbackAttempted, setFallbackAttempted] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
@@ -59,10 +63,12 @@ export const LiveCameraScreen: React.FC = () => {
       if (!cameraId) {
         setErrorMessage('Mã camera không hợp lệ. Vui lòng kiểm tra cấu hình EXPO_PUBLIC_CAMERA_ID.');
         setLoading(false);
+        setPlayerLoading(false);
         return;
       }
 
       setLoading(true);
+      setPlayerLoading(true);
       setErrorMessage(null);
       setPlaybackStarted(false);
 
@@ -74,6 +80,7 @@ export const LiveCameraScreen: React.FC = () => {
         setLiveStream(result);
       } catch (error: unknown) {
         if (isActive) {
+          setPlayerLoading(false);
           setErrorMessage(
             error instanceof Error
               ? error.message
@@ -93,6 +100,10 @@ export const LiveCameraScreen: React.FC = () => {
   const handleToggleQuality = () => {
     if (loading) return;
     const nextStreamId = selectedStreamId === 0 ? 1 : 0;
+    setLiveStream(null);
+    setPlaybackStarted(false);
+    setPlayerLoading(true);
+    setErrorMessage(null);
     setSelectedStreamId(nextStreamId);
   };
 
@@ -108,6 +119,7 @@ export const LiveCameraScreen: React.FC = () => {
       const result = await cameraRepository.stopLiveStream(cameraId);
       setLiveStream(null);
       setPlaybackStarted(false);
+      setPlayerLoading(false);
       if (!result.stopped) {
         Alert.alert('Camera', 'Hiện không có phiên xem trực tiếp nào đang hoạt động.');
       } else {
@@ -123,10 +135,54 @@ export const LiveCameraScreen: React.FC = () => {
   };
 
   const handleRetry = () => {
+    setFallbackAttempted(false);
     setRetryKey((key) => key + 1);
   };
 
   const currentStreamUrl = liveStream?.stream?.url;
+
+  useEffect(() => {
+    if (!currentStreamUrl || loading || playbackStarted) return;
+
+    const timeout = setTimeout(() => {
+      if (selectedStreamId === 0 && !fallbackAttempted) {
+        setFallbackAttempted(true);
+        setLiveStream(null);
+        setPlayerLoading(true);
+        setErrorMessage(null);
+        setSelectedStreamId(1);
+        return;
+      }
+
+      setPlayerLoading(false);
+      setErrorMessage(
+        'Camera không phản hồi trong 20 giây. Kiểm tra kết nối mạng hoặc thử lại.'
+      );
+    }, PLAYER_LOAD_TIMEOUT_MS);
+
+    return () => clearTimeout(timeout);
+  }, [
+    currentStreamUrl,
+    fallbackAttempted,
+    loading,
+    playbackStarted,
+    selectedStreamId,
+  ]);
+
+  const handlePlayerError = (errorMsg: string) => {
+    if (selectedStreamId === 0 && !fallbackAttempted) {
+      setFallbackAttempted(true);
+      setLiveStream(null);
+      setPlayerLoading(true);
+      setErrorMessage(null);
+      setSelectedStreamId(1);
+      return;
+    }
+
+    setErrorMessage(errorMsg);
+    setPlayerLoading(false);
+    setPlaybackStarted(false);
+  };
 
   return (
     <ScreenContainer edges={['left', 'right']}>
@@ -153,17 +209,20 @@ export const LiveCameraScreen: React.FC = () => {
             <NativeLivePlayer
               streamUrl={currentStreamUrl}
               isMuted={isMuted}
-              onReadyToPlay={() => setPlaybackStarted(true)}
-              onPlaying={() => setPlaybackStarted(true)}
-              onError={(errorMsg) => {
-                setErrorMessage(errorMsg);
-                setPlaybackStarted(false);
+              onReadyToPlay={() => {
+                setPlayerLoading(false);
+                setPlaybackStarted(true);
               }}
+              onPlaying={() => {
+                setPlayerLoading(false);
+                setPlaybackStarted(true);
+              }}
+              onError={handlePlayerError}
             />
           ) : null}
 
           {/* Loading Overlay */}
-          {loading ? (
+          {loading || playerLoading ? (
             <View style={styles.overlay}>
               <ActivityIndicator size="large" color="#FFFFFF" />
               <AppText variant="bodySmall" color="#FFFFFF">
@@ -173,7 +232,7 @@ export const LiveCameraScreen: React.FC = () => {
           ) : null}
 
           {/* Error Overlay */}
-          {!loading && errorMessage ? (
+          {!loading && !playerLoading && errorMessage ? (
             <View style={styles.overlay}>
               <Ionicons name="videocam-off-outline" size={40} color={theme.colors.error.light} />
               <AppText variant="bodySmall" color="#FFFFFF" align="center">
@@ -194,7 +253,7 @@ export const LiveCameraScreen: React.FC = () => {
           ) : null}
 
           {/* Player Quick Controls (Top-Right) */}
-          {!loading && !errorMessage && currentStreamUrl ? (
+          {!loading && !playerLoading && !errorMessage && currentStreamUrl ? (
             <View style={styles.controlsBar}>
               <TouchableOpacity
                 style={styles.controlPill}

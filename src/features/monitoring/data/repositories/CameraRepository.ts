@@ -8,6 +8,8 @@ import {
   StopCameraLiveStreamResult,
 } from '../../domain/entities/CameraStream';
 
+const LIVE_STREAM_TIMEOUT_MS = 45_000;
+
 interface ApiResponse<T> {
   data: T;
 }
@@ -43,7 +45,10 @@ export class CameraRepository {
     try {
       const response = await axiosClient.get<ApiResponse<CameraLiveStream>>(
         API_ENDPOINTS.CAMERAS.LIVE_STREAM(cameraId),
-        { params: { channelId: '0', streamId: String(streamId) } }
+        {
+          params: { channelId: '0', streamId: String(streamId) },
+          timeout: LIVE_STREAM_TIMEOUT_MS,
+        }
       );
       const result = response.data?.data;
       if (!result?.stream?.url || result.stream.protocol !== 'hls') {
